@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+class ReviewCampaign extends Model
+{
+    protected $guarded = ['id', 'public_id', 'business_account_id', 'status', 'activated_at'];
+
+    protected $casts = ['languages' => 'array', 'ai_settings' => 'array', 'activated_at' => 'datetime'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (ReviewCampaign $c) {
+            // Permanent identifier: random, never derived from tenant data, never reassigned.
+            do {
+                $id = Str::lower(Str::random(10));
+            } while (static::where('public_id', $id)->exists());
+            $c->public_id = $id;
+        });
+        static::updating(function (ReviewCampaign $c) {
+            if ($c->isDirty('public_id') || $c->isDirty('business_account_id')) {
+                throw new \LogicException('QR identifiers can never be reassigned.');
+            }
+        });
+    }
+
+    public function businessAccount()
+    {
+        return $this->belongsTo(BusinessAccount::class);
+    }
+
+    public function profile()
+    {
+        return $this->belongsTo(BusinessProfile::class, 'business_profile_id');
+    }
+
+    public function productsServices()
+    {
+        return $this->belongsToMany(ProductService::class, 'campaign_product_service', 'review_campaign_id', 'business_products_service_id');
+    }
+
+    public function versions()
+    {
+        return $this->hasMany(QuestionnaireVersion::class);
+    }
+
+    public function activeVersion()
+    {
+        return $this->belongsTo(QuestionnaireVersion::class, 'active_questionnaire_version_id');
+    }
+
+    public function draftVersion(): QuestionnaireVersion
+    {
+        return $this->versions()->where('status', 'draft')->latest('version')->first()
+            ?? app(\App\Services\Questionnaire\QuestionnaireService::class)->newDraft($this);
+    }
+
+    public function subscriptions()
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function events()
+    {
+        return $this->hasMany(ReviewEvent::class);
+    }
+
+    public function publicUrl(): string
+    {
+        return url('/r/'.$this->public_id);
+    }
+
+    public function googleReviewUrl(): ?string
+    {
+        return $this->google_review_url ?: $this->profile?->google_review_url;
+    }
+}

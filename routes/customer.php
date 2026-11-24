@@ -1,0 +1,84 @@
+<?php
+
+use App\Http\Controllers\Customer;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Business customer panel. Every route: authenticated on the web guard, verified email, active account,
+| no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
+*/
+Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(function () {
+    Route::get('/onboarding/{step}', [Customer\OnboardingController::class, 'show'])->whereNumber('step')->name('onboarding.show');
+    Route::post('/onboarding/{step}', [Customer\OnboardingController::class, 'store'])->whereNumber('step')->name('onboarding.store');
+
+    Route::middleware('onboarded')->group(function () {
+        Route::get('/dashboard', [Customer\DashboardController::class, 'index'])->name('dashboard');
+
+        Route::resource('profiles', Customer\BusinessProfileController::class)->except(['show', 'destroy']);
+        Route::post('/profiles/{profile}/items', [Customer\BusinessProfileController::class, 'storeItem'])->name('profiles.items.store');
+        Route::put('/profiles/{profile}/items/{item}', [Customer\BusinessProfileController::class, 'updateItem'])->name('profiles.items.update');
+        Route::delete('/profiles/{profile}/items/{item}', [Customer\BusinessProfileController::class, 'destroyItem'])->name('profiles.items.destroy');
+        Route::post('/profiles/{profile}/items/reorder', [Customer\BusinessProfileController::class, 'reorderItems'])->name('profiles.items.reorder');
+
+        Route::resource('campaigns', Customer\CampaignController::class)->except(['destroy']);
+        Route::post('/campaigns/{campaign}/status/{status}', [Customer\CampaignController::class, 'status'])->whereIn('status', ['activate', 'pause', 'archive'])->name('campaigns.status');
+        Route::get('/campaigns/{campaign}/qr.{format}', [Customer\CampaignController::class, 'qr'])->whereIn('format', ['png', 'svg', 'pdf'])->name('campaigns.qr');
+        Route::get('/campaigns/{campaign}/artwork.pdf', [Customer\CampaignController::class, 'artwork'])->name('campaigns.artwork');
+
+        Route::get('/campaigns/{campaign}/questionnaire', [Customer\QuestionnaireController::class, 'edit'])->name('questionnaire.edit');
+        Route::post('/campaigns/{campaign}/questionnaire/generate', [Customer\QuestionnaireController::class, 'generate'])->middleware('throttle:6,10')->name('questionnaire.generate');
+        Route::post('/campaigns/{campaign}/questionnaire/template', [Customer\QuestionnaireController::class, 'template'])->name('questionnaire.template');
+        Route::post('/campaigns/{campaign}/questions', [Customer\QuestionnaireController::class, 'store'])->name('questions.store');
+        Route::put('/campaigns/{campaign}/questions/{question}', [Customer\QuestionnaireController::class, 'update'])->name('questions.update');
+        Route::delete('/campaigns/{campaign}/questions/{question}', [Customer\QuestionnaireController::class, 'destroy'])->name('questions.destroy');
+        Route::post('/campaigns/{campaign}/questions/reorder', [Customer\QuestionnaireController::class, 'reorder'])->name('questions.reorder');
+        Route::post('/campaigns/{campaign}/questionnaire/publish', [Customer\QuestionnaireController::class, 'publish'])->name('questionnaire.publish');
+        Route::get('/campaigns/{campaign}/preview', [Customer\QuestionnaireController::class, 'preview'])->name('questionnaire.preview');
+
+        Route::get('/feedback', [Customer\FeedbackController::class, 'index'])->name('feedback.index');
+        Route::get('/feedback/{session}', [Customer\FeedbackController::class, 'show'])->name('feedback.show');
+        Route::get('/review-activity', [Customer\FeedbackController::class, 'drafts'])->name('feedback.drafts');
+        Route::get('/analytics', [Customer\AnalyticsController::class, 'index'])->name('analytics');
+        Route::get('/analytics/export', [Customer\AnalyticsController::class, 'export'])->name('analytics.export');
+        Route::get('/ai-usage', [Customer\AnalyticsController::class, 'aiUsage'])->name('ai-usage');
+
+        Route::get('/subscriptions', [Customer\SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::post('/subscriptions/{subscription}/auto-renew', [Customer\SubscriptionController::class, 'enableAutoRenew'])->name('subscriptions.autorenew');
+        Route::post('/subscriptions/{subscription}/auto-renew/confirm', [Customer\SubscriptionController::class, 'confirmAutoRenew'])->name('subscriptions.autorenew.confirm');
+        Route::delete('/subscriptions/{subscription}/auto-renew', [Customer\SubscriptionController::class, 'cancelAutoRenew'])->name('subscriptions.autorenew.cancel');
+        Route::get('/buy/qr', [Customer\SubscriptionController::class, 'buyQr'])->name('buy.qr');
+        Route::get('/buy/ai', [Customer\SubscriptionController::class, 'buyAi'])->name('buy.ai');
+
+        Route::get('/stand', [Customer\StandController::class, 'index'])->name('stand.index');
+        Route::get('/stand/{campaign}/preview', [Customer\StandController::class, 'preview'])->name('stand.preview');
+        Route::post('/stand/{campaign}/approve', [Customer\StandController::class, 'approve'])->name('stand.approve');
+
+        Route::get('/checkout', [Customer\CheckoutController::class, 'show'])->name('checkout');
+        Route::post('/checkout', [Customer\CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+        Route::get('/orders', [Customer\CheckoutController::class, 'orders'])->name('orders.index');
+        Route::get('/orders/{order}', [Customer\CheckoutController::class, 'order'])->name('orders.show');
+        Route::get('/orders/{order}/pay', [Customer\CheckoutController::class, 'pay'])->name('orders.pay');
+        Route::post('/orders/{order}/callback', [Customer\CheckoutController::class, 'callback'])->name('orders.callback');
+
+        Route::get('/billing', [Customer\BillingController::class, 'index'])->name('billing.index');
+        Route::get('/billing/payments', [Customer\BillingController::class, 'payments'])->name('billing.payments');
+        Route::get('/billing/invoices/{invoice}', [Customer\BillingController::class, 'invoice'])->name('billing.invoice');
+        Route::get('/billing/invoices/{invoice}/pdf', [Customer\BillingController::class, 'invoicePdf'])->name('billing.invoice.pdf');
+        Route::get('/billing/credit-notes/{creditNote}/pdf', [Customer\BillingController::class, 'creditNotePdf'])->name('billing.creditnote.pdf');
+        Route::get('/billing/receipts/{payment}', [Customer\BillingController::class, 'receipt'])->name('billing.receipt');
+        Route::resource('billing-profiles', Customer\BillingProfileController::class)->except(['show']);
+
+        Route::get('/notifications', [Customer\AccountController::class, 'notifications'])->name('notifications');
+        Route::post('/notifications/read', [Customer\AccountController::class, 'markRead'])->name('notifications.read');
+        Route::get('/settings', [Customer\AccountController::class, 'edit'])->name('settings');
+        Route::put('/settings', [Customer\AccountController::class, 'update'])->name('settings.update');
+        Route::put('/settings/password', [Customer\AccountController::class, 'password'])->name('settings.password');
+        Route::put('/settings/reseller-access', [Customer\AccountController::class, 'resellerAccess'])->name('settings.reseller-access');
+        Route::post('/settings/delete-request', [Customer\AccountController::class, 'requestDeletion'])->name('settings.delete');
+
+        Route::get('/support', [Customer\SupportController::class, 'index'])->name('support.index');
+        Route::post('/support', [Customer\SupportController::class, 'store'])->name('support.store');
+        Route::get('/support/{ticket}', [Customer\SupportController::class, 'show'])->name('support.show');
+        Route::post('/support/{ticket}', [Customer\SupportController::class, 'reply'])->name('support.reply');
+    });
+});

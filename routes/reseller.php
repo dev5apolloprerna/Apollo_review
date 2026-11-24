@@ -1,0 +1,81 @@
+<?php
+
+use App\Http\Controllers\Auth\ResellerAuthController;
+use App\Http\Controllers\Reseller;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Reseller portal (/reseller/*) — "reseller" guard, separate session cookie.
+*/
+Route::middleware('guest:reseller')->controller(ResellerAuthController::class)->group(function () {
+    Route::get('/login', 'showLogin')->name('login');
+    Route::post('/login', 'login')->middleware('throttle:login');
+    Route::get('/apply', 'showApply')->name('apply');
+    Route::post('/apply', 'apply')->middleware('throttle:register');
+    Route::get('/forgot-password', 'showForgot')->name('password.request');
+    Route::post('/forgot-password', 'sendReset')->middleware('throttle:5,10')->name('password.email');
+    Route::get('/reset-password/{token}', 'showReset')->name('password.reset');
+    Route::post('/reset-password', 'reset')->middleware('throttle:5,10')->name('password.update');
+});
+
+Route::middleware(['auth:reseller', 'noindex'])->group(function () {
+    Route::post('/logout', [ResellerAuthController::class, 'logout'])->name('logout');
+    Route::get('/pending', [ResellerAuthController::class, 'pending'])->name('pending');
+
+    Route::middleware('reseller.active')->group(function () {
+        Route::get('/dashboard', [Reseller\DashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/customers', [Reseller\CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/customers/create', [Reseller\CustomerController::class, 'create'])->name('customers.create');
+        Route::post('/customers', [Reseller\CustomerController::class, 'store'])->middleware('throttle:20,60')->name('customers.store');
+        Route::get('/customers/invitations', [Reseller\CustomerController::class, 'invitations'])->name('customers.invitations');
+        Route::post('/customers/invitations/{user}/resend', [Reseller\CustomerController::class, 'resend'])->middleware('throttle:5,10')->name('customers.invitations.resend');
+        Route::get('/customers/{account}', [Reseller\CustomerController::class, 'show'])->name('customers.show');
+        Route::post('/customers/{account}/remind/{subscription}', [Reseller\CustomerController::class, 'remind'])->middleware('throttle:10,60')->name('customers.remind');
+
+        Route::get('/referral', [Reseller\DashboardController::class, 'referral'])->name('referral');
+        Route::get('/referral/qr.png', [Reseller\DashboardController::class, 'referralQr'])->name('referral.qr');
+        Route::get('/subscriptions', [Reseller\SalesController::class, 'subscriptions'])->name('subscriptions');
+        Route::get('/subscriptions/expiring', [Reseller\SalesController::class, 'expiring'])->name('expiring');
+        Route::get('/renewals', [Reseller\SalesController::class, 'renewals'])->name('renewals');
+        Route::get('/sales/{type}', [Reseller\SalesController::class, 'sales'])->whereIn('type', ['additional_qr', 'ai_package', 'acrylic_stand'])->name('sales');
+        Route::get('/orders', [Reseller\SalesController::class, 'orders'])->name('orders');
+        Route::get('/pricing', [Reseller\SalesController::class, 'pricing'])->name('pricing');
+
+        Route::middleware('reseller.active:commission')->group(function () {
+            Route::get('/commissions', [Reseller\CommissionController::class, 'index'])->name('commissions');
+            Route::get('/commissions/statement.pdf', [Reseller\CommissionController::class, 'statement'])->name('commissions.statement');
+            Route::get('/payouts', [Reseller\CommissionController::class, 'payouts'])->name('payouts');
+            Route::post('/payouts', [Reseller\CommissionController::class, 'requestPayout'])->middleware('throttle:3,10')->name('payouts.request');
+            Route::get('/payouts/{payout}/statement.pdf', [Reseller\CommissionController::class, 'payoutStatement'])->name('payouts.statement');
+            Route::get('/payout-profile', [Reseller\CommissionController::class, 'profile'])->name('payout-profile');
+            Route::put('/payout-profile', [Reseller\CommissionController::class, 'saveProfile'])->name('payout-profile.update');
+        });
+
+        Route::middleware('reseller.active:wallet')->group(function () {
+            Route::get('/wallet', [Reseller\WalletController::class, 'index'])->name('wallet');
+            Route::post('/wallet/topup', [Reseller\WalletController::class, 'topup'])->middleware('throttle:10,10')->name('wallet.topup');
+            Route::get('/wallet/topup/{order}/pay', [Reseller\WalletController::class, 'pay'])->name('wallet.pay');
+            Route::post('/wallet/topup/{order}/callback', [Reseller\WalletController::class, 'callback'])->name('wallet.callback');
+            Route::get('/wallet/statement.xlsx', [Reseller\WalletController::class, 'statement'])->name('wallet.statement');
+            Route::get('/customers/{account}/purchase', [Reseller\WalletController::class, 'purchaseForm'])->name('purchase.form');
+            Route::post('/customers/{account}/purchase', [Reseller\WalletController::class, 'purchase'])->middleware('throttle:20,10')->name('purchase.store');
+        });
+
+        Route::get('/documents', [Reseller\DocumentController::class, 'index'])->name('documents');
+        Route::get('/documents/invoices/{invoice}.pdf', [Reseller\DocumentController::class, 'invoice'])->name('documents.invoice');
+        Route::get('/documents/receipts/{voucher}.pdf', [Reseller\DocumentController::class, 'receipt'])->name('documents.receipt');
+        Route::get('/marketing', [Reseller\DocumentController::class, 'marketing'])->name('marketing');
+        Route::get('/marketing/{material}/download', [Reseller\DocumentController::class, 'download'])->name('marketing.download');
+
+        Route::get('/notifications', [Reseller\AccountController::class, 'notifications'])->name('notifications');
+        Route::get('/profile', [Reseller\AccountController::class, 'edit'])->name('profile');
+        Route::put('/profile', [Reseller\AccountController::class, 'update'])->name('profile.update');
+        Route::put('/profile/password', [Reseller\AccountController::class, 'password'])->name('profile.password');
+        Route::put('/profile/billing', [Reseller\AccountController::class, 'billing'])->name('profile.billing');
+        Route::get('/support', [Reseller\AccountController::class, 'support'])->name('support.index');
+        Route::post('/support', [Reseller\AccountController::class, 'createTicket'])->name('support.store');
+        Route::get('/support/{ticket}', [Reseller\AccountController::class, 'ticketShow'])->name('support.show');
+        Route::post('/support/{ticket}', [Reseller\AccountController::class, 'replyTicket'])->name('support.reply');
+    });
+});

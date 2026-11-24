@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Admin;
+
+/**
+ * Every Admin-editable commercial/operational setting with its seeded default.
+ * Money values are paise. "restricted" settings need the tax.settings permission (statutory/accounting).
+ */
+class SettingsSchema
+{
+    public static function all(): array
+    {
+        return [
+            'Free trial' => [
+                'trial.enabled' => ['Free trial enabled', 'bool', true],
+                'trial.days' => ['Trial duration (days)', 'int', 14],
+                'trial.ai_generations' => ['Successful AI generations in trial', 'int', 5],
+                'trial.business_profiles' => ['Business profiles in trial', 'int', 1],
+                'trial.regenerations_per_session' => ['Regenerations per feedback session (trial)', 'int', 1],
+                'trial.notify_days_before' => ['Notify owner N days before trial expiry', 'int', 2],
+                'trial.notify_ai_remaining' => ['Notify when N AI generations remain', 'int', 1],
+            ],
+            'Subscriptions' => [
+                'subscription.grace_days' => ['Grace period after failed auto-renewal (days)', 'int', 3],
+                'subscription.reminder_days' => ['Renewal reminder days before expiry (comma list)', 'intlist', [7, 3, 1]],
+                'subscription.auto_renew_cycles' => ['Max auto-renew cycles per mandate', 'int', 10],
+                'commerce.intro_renews_as_plan_code' => ['Introductory plan renews as plan code', 'string', 'annual'],
+                'commerce.combos' => ['Combination offers (JSON: code,name,plan_code,product_slug,price in paise,active)', 'json', [
+                    ['code' => 'ANNUAL_STAND', 'name' => 'Annual subscription + Premium Acrylic Desk Stand', 'plan_code' => 'annual', 'product_slug' => 'premium-acrylic-desk-stand', 'price' => 179900, 'active' => true],
+                    ['code' => 'INTRO_STAND', 'name' => 'Introductory annual + Premium Acrylic Desk Stand', 'plan_code' => 'intro_annual', 'product_slug' => 'premium-acrylic-desk-stand', 'price' => 129900, 'active' => true],
+                ]],
+            ],
+            'Resellers' => [
+                'reseller.auto_approve' => ['Auto-approve reseller applications', 'bool', false],
+                'reseller.referral_cookie_days' => ['Referral cookie duration (days)', 'int', 30],
+                'reseller.attribution_months' => ['Attribution duration in months (0 = lifetime)', 'int', 0],
+                'reseller.commission_hold_days' => ['Commission hold period (days)', 'int', 15],
+                'reseller.auto_approve_commissions' => ['Auto-approve commissions after hold', 'bool', true],
+                'reseller.min_payout' => ['Minimum payout (paise)', 'money', 50000],
+                'reseller.commission_on_wallet_orders' => ['Also pay commission on wallet (wholesale) orders', 'bool', false],
+                'reseller.invite_valid_days' => ['Customer invitation validity (days)', 'int', 7],
+                'reseller.show_public_rates' => ['Show commission rates on public reseller page', 'bool', false],
+            ],
+            'Reseller tax (CA-approved)' => [
+                'reseller.commission_gst_rate' => ['GST rate on commission for GST-registered resellers (%)', 'decimal', '0', true],
+                'reseller.tds_rate' => ['TDS rate on commission (%)', 'decimal', '0', true],
+                'reseller.tds_threshold' => ['TDS annual threshold (paise)', 'money', 0, true],
+            ],
+            'Reseller wallet' => [
+                'wallet.min_topup' => ['Minimum top-up (paise)', 'money', 100000],
+                'wallet.max_topup' => ['Maximum top-up (paise)', 'money', 50000000],
+                'wallet.low_balance_alert' => ['Low-balance alert threshold (paise)', 'money', 200000],
+            ],
+            'Tax & invoicing' => [
+                'tax.shipping_follows_principal' => ['Shipping taxed as part of the principal supply (composite)', 'bool', true, true],
+                'gst.b2cl_threshold' => ['B2C (large) inter-state invoice threshold for GSTR-1 (paise)', 'money', 10000000, true],
+            ],
+            'Finance planning assumptions' => [
+                'finance.ai_cost_per_generation' => ['AI cost budget per generation (paise)', 'money', 20],
+                'finance.support_cost_per_customer_month' => ['Support allocation per customer per month (paise)', 'money', 1500],
+                'finance.fixed_infra_month' => ['Fixed infrastructure per month (paise)', 'money', 500000],
+                'finance.gateway_fee_percent' => ['Planning gateway fee (%)', 'decimal', '2'],
+                'finance.gateway_fee_gst_percent' => ['GST on gateway fee (%)', 'decimal', '18'],
+            ],
+            'Security & retention' => [
+                'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],
+                'retention.incomplete_feedback_days' => ['Delete incomplete feedback sessions after (days)', 'int', 30],
+            ],
+        ];
+    }
+
+    public static function flat(): array
+    {
+        $out = [];
+        foreach (self::all() as $group => $items) {
+            foreach ($items as $k => $def) {
+                $out[$k] = ['group' => $group, 'label' => $def[0], 'type' => $def[1], 'default' => $def[2], 'restricted' => $def[3] ?? false];
+            }
+        }
+
+        return $out;
+    }
+}

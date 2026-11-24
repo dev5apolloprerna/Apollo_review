@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Models\BusinessProfile;
+use App\Models\Industry;
+use App\Models\QuestionTemplate;
+use App\Services\Ai\AiException;
+use App\Services\Ai\QuestionGenerator;
+use App\Services\CampaignService;
+use App\Services\Questionnaire\QuestionnaireService;
+use App\Support\Gstin;
+use App\Support\SafeRedirect;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+class OnboardingController extends Controller
+{
+    public function __construct(private CampaignService $campaigns, private QuestionnaireService $questionnaires) {}
+
+    private function profile(): ?BusinessProfile
+    {
+        return current_business()->profiles()->oldest()->first();
+    }
+
+    public function show(int $step)
+    {
+        $account = current_business();
+        $profile = $this->profile();
+        if ($step > 1 && ! $profile) {
+            return redirect()->route('onboarding.show', 1);
+        }
+        $campaign = $account->campaigns()->oldest()->first();
+        $draft = $campaign?->draftVersion();
+
+        return view('customer.onboarding', [
+            'step' => min(max($step, 1), 5), 'account' => $account, 'profile' => $profile, 'campaign' => $campaign, 'draft' => $draft?->load('questions'),
+            'industries' => Industry::where('is_active', true)->orderBy('sort_order')->get(),
+            'templates' => $profile?->industry_id ? QuestionTemplate::where('industry_id', $profile->industry_id)->where('is_active', true)->get() : collect(),
+            'states' => Gstin::STATES, 'languages' => config('apollo.supported_languages'),
+        ]);
+    }
+
+    public function store(Request $request, int $step, QuestionGenerator $generator)
+    {
+        $account = current_business();
+        $profile = $this->profile();
+
+        switch ($step) {
+            case 1:
+                $data = $request->validate([
+                    'name' => 'required|string|max:160', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
+                    'category' => 'nullable|string|max:100', 'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+                    'address' => 'nullable|string|max:255', 'city' => 'required|string|max:100', 'state' => 'required|string|max:100', 'country' => 'required|string|max:80',
+                    'website' => 'nullable|url|max:190', 'contact_number' => 'nullable|string|max:20', 'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
+                ]);
+                if ($request->hasFile('logo')) {
+                    $data['logo_path'] = $request->file('logo')->store('logos', 'public');
+                }
+                unset($data['logo']);
+                $profile = $profile ? tap($profile)->update($data) : $account->profiles()->create($data);
+                if ($profile->wasRecentlyCreated && $profile->industry) {
+                    foreach (array_merge((array) $profile->industry->default_services, (array) $profile->industry->default_products) as $i => $name) {
+                        $profile->productsServices()->create(['name' => $name, 'type' => in_array($name, (array) $profile->industry->default_products, true) ? 'product' : 'service', 'sort_order' => $i]);
+                    }
+                }
+                break;
+
+            case 2:
+                $data = $request->validate(['items' => 'array|max:50', 'items.*.name' => 'required|string|max:120', 'items.*.type' => 'required|in:product,service', 'items.*.id' => 'nullable|integer']);
+                $keep = [];
+                foreach (array_values($data['items'] ?? []) as $i => $row) {
+                    $item = $profile->productsServices()->updateOrCreate(['id' => $row['id'] ?? null], ['name' => $row['name'], 'type' => $row['type'], 'sort_order' => $i]);
+                    $keep[] = $item->id;
+                }
+                $profile->productsServices()->whereNotIn('id', $keep)->delete();
+                if (! $keep) {
+                    throw ValidationException::withMessages(['items' => 'Add at least one product or service.']);
+                }
+                break;
+
+            case 3:
+                $data = $request->validate(['google_review_url' => ['required', 'string', 'max:500', fn ($a, $v, $f) => SafeRedirect::isAllowedGoogleReviewUrl($v) ? null : $f('Enter your https Google review link (g.page, search.google.com or maps.app.goo.gl).')]]);
+                $profile->update($data);
+                if (! $account->campaigns()->exists()) {
+                    $this->campaigns->create($account, $profile, ['name' => $profile->name.' — Main QR']);
+                }
+                break;
+
+            case 4:
+                $campaign = $account->campaigns()->oldest()->firstOrFail();
+                $draft = $campaign->draftVersion();
+                if ($request->input('action') === 'ai') {
+                    try {
+                        $this->questionnaires->replaceDraftQuestions($draft, $generator->generate($profile), 'ai');
+                    } catch (AiException $e) {
+                        return back()->withErrors(['ai' => $e->getMessage().' You can use a template or add questions manually.']);
+                    }
+
+                    return back()->with('status', 'Questions generated. Review and edit them below.');
+                }
+                if ($request->input('action') === 'template') {
+                    $this->questionnaires->applyTemplate($draft, QuestionTemplate::where('is_active', true)->findOrFail($request->integer('template_id')));
+
+                    return back()->with('status', 'Template applied.');
+                }
+                $this->questionnaires->publish($draft);
+                break;
+
+            case 5:
+                $campaign = $account->campaigns()->oldest()->firstOrFail();
+                $result = $this->campaigns->activate($campaign);
+                $account->update(['onboarded_at' => $account->onboarded_at ?? now()]);
+                $msg = match ($result) {
+                    'trial_started' => 'Your QR campaign is live and your free trial has started!',
+                    'active', 'complimentary' => 'Your QR campaign is live!',
+                    default => 'Your QR is ready. Choose a plan to enable AI review drafting.',
+                };
+
+                return redirect()->route('campaigns.show', $campaign)->with('status', $msg);
+        }
+
+        return redirect()->route('onboarding.show', $step + 1);
+    }
+}
