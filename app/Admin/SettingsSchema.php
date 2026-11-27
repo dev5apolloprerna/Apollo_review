@@ -64,6 +64,7 @@ class SettingsSchema
             ],
             'Security & retention' => [
                 'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],
+                'abuse.register_per_ip_per_hour' => ['Signup attempts allowed per IP per hour', 'int', 30],
                 'retention.incomplete_feedback_days' => ['Delete incomplete feedback sessions after (days)', 'int', 30],
             ],
         ];

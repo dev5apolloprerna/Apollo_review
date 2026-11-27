@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Use the visitor's real IP behind cPanel/Cloudflare/load-balancer proxies (otherwise everyone shares one IP for rate limits).
+        $middleware->trustProxies(at: '*');
         // Each portal gets its own session cookie so customer, reseller and admin sessions never share state.
         $middleware->web(prepend: [PortalSessionCookie::class], append: [SecurityHeaders::class, CaptureResellerReferral::class]);
         $middleware->alias([
