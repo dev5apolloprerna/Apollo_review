@@ -57,7 +57,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by(strtolower((string) $r->input('email')).'|'.$r->ip()),
             Limit::perHour(20)->by($r->ip()),
         ]);
-        RateLimiter::for('register', fn (Request $r) => Limit::perHour(5)->by($r->ip()));
+        // Signup: generous per-IP limit (offices/shared networks), strict per-email limit. IP limit is an Admin setting.
+        RateLimiter::for('register', fn (Request $r) => [
+            Limit::perHour(max(1, (int) \App\Models\Setting::get('abuse.register_per_ip_per_hour', 30)))->by('reg-ip:'.$r->ip()),
+            Limit::perHour(5)->by('reg-email:'.strtolower((string) $r->input('email'))),
+        ]);
         RateLimiter::for('public-qr', fn (Request $r) => Limit::perMinute(30)->by($r->ip()));
         RateLimiter::for('ai-generate', fn (Request $r) => [Limit::perMinute(4)->by($r->ip()), Limit::perHour(30)->by($r->ip())]);
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(300));
