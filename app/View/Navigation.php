@@ -51,7 +51,7 @@ class Navigation
         $m = fn ($key, $label) => [$label, 'admin.resources.index', ['resource' => $key]];
 
         return [
-            'Overview' => [['Dashboard', 'admin.dashboard']],
+            'Overview' => [['Dashboard', 'admin.dashboard'], ['My Profile & Password', 'admin.profile']],
             'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
                 ['Customer Subscriptions', 'admin.subscriptions.index', [], 'customers.view'], ['Subscription Extensions', 'admin.extensions.index', [], 'customers.view'], ['Complimentary', 'admin.complimentary.index', [], 'customers.view']],
             'Catalogue' => [$m('industries', 'Industries') + [3 => 'cms.manage'], $m('question_templates', 'Question Templates') + [3 => 'cms.manage'], ['AI Management', 'admin.ai.index', [], 'ai.manage'],

@@ -28,6 +28,11 @@ Route::middleware(['auth:admin', 'noindex'])->group(function () {
         Route::get('/', fn () => redirect()->route('admin.dashboard'));
         Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
 
+        // My profile & password (every admin, no extra permission)
+        Route::get('/profile', [Admin\ProfileController::class, 'edit'])->name('profile');
+        Route::put('/profile', [Admin\ProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profile/password', [Admin\ProfileController::class, 'password'])->middleware('throttle:5,10')->name('profile.password');
+
         // Customers & subscriptions
         Route::middleware('admin.can:customers.view')->group(function () {
             Route::get('/customers', [Admin\CustomerController::class, 'index'])->name('customers.index');

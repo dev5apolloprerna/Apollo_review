@@ -15,17 +15,21 @@
 </form>
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
     <div class="card"><h2 class="h2">Model rate history</h2>
-        <table class="table mt-2"><thead><tr><th>Model</th><th>In</th><th>Out</th><th>FX</th><th>From</th></tr></thead><tbody>@foreach ($rates as $r)<tr><td>{{ $r->model }}</td><td>{{ $r->input_per_million_usd }}</td><td>{{ $r->output_per_million_usd }}</td><td>{{ $r->usd_inr }}</td><td>{{ $r->effective_from->format('d M Y') }}</td></tr>@endforeach</tbody></table></div>
+        <table class="table mt-2"><thead><tr><th>Model</th><th>In</th><th>Out</th><th>FX</th><th>From</th></tr></thead><tbody>@foreach ($rates as $r)<tr><td>{{ $r->model }}</td><td>{{ $r->input_per_million_usd }}</td><td>{{ $r->output_per_million_usd }}</td><td>{{ $r->usd_inr }}</td><td>{{ $r->effective_from?->format('d M Y') }}</td></tr>@endforeach</tbody></table></div>
     <div class="card"><h2 class="h2">Usage (30 days)</h2>
         <table class="table mt-2"><thead><tr><th>Date</th><th>Type</th><th>OK</th><th>Failed</th><th>Tokens</th><th>₹</th><th>ms</th></tr></thead><tbody>@foreach ($usage as $u)<tr><td>{{ $u->d }}</td><td>{{ $u->request_type }}</td><td>{{ $u->ok }}</td><td>{{ $u->failed }}</td><td>{{ number_format($u->i + $u->o) }}</td><td>{{ number_format($u->cost, 2) }}</td><td>{{ (int) $u->ms }}</td></tr>@endforeach</tbody></table></div>
 </div>
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
     @foreach (['question_generation' => 'Question generation prompt', 'review_generation' => 'Review generation prompt'] as $purpose => $title)
+        @php
+            // No saved versions yet for this purpose → the grouped collection has no key; fall back to the default prompt.
+            $active = ($prompts[$purpose] ?? collect())->firstWhere('is_active', true);
+        @endphp
         <form method="POST" action="{{ route('admin.ai.prompts') }}" class="card space-y-2">@csrf
             <h2 class="h2">{{ $title }}</h2>
-            <p class="help">Active: v{{ $prompts[$purpose]?->firstWhere('is_active', true)?->version ?? 'default' }}. Saving creates a new version. Keep the no-fabrication, sentiment-preservation and prompt-injection rules.</p>
+            <p class="help">Active: {{ $active ? 'v'.$active->version : 'default' }}. Saving creates a new version. Keep the no-fabrication, sentiment-preservation and prompt-injection rules.</p>
             <input type="hidden" name="purpose" value="{{ $purpose }}">
-            <textarea name="system_prompt" rows="14" class="input font-mono text-xs">{{ $prompts[$purpose]?->firstWhere('is_active', true)?->system_prompt ?? $defaults[$purpose] }}</textarea>
+            <textarea name="system_prompt" rows="14" class="input font-mono text-xs">{{ $active?->system_prompt ?? $defaults[$purpose] }}</textarea>
             <button class="btn-secondary">Save new version</button>
         </form>
     @endforeach
