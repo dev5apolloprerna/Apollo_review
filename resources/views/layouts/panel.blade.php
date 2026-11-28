@@ -43,7 +43,8 @@
         <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur">
             <button @click="open = true" class="lg:hidden" aria-label="Open menu">☰</button>
             <div class="text-sm font-semibold text-slate-700">@yield('title')</div>
-            <div class="text-right text-xs text-slate-500">{{ $user?->name }}<br><span class="text-slate-400">{{ $user?->email }}</span></div>
+            @php $profileUrl = match ($portal) { 'admin' => route('admin.profile'), 'reseller' => route('reseller.profile'), default => route('settings') }; @endphp
+            <a href="{{ $profileUrl }}" class="text-right text-xs text-slate-500 hover:text-slate-800" title="My profile & password">{{ $user?->name }}<br><span class="text-slate-400">{{ $user?->email }}</span></a>
         </header>
         <main class="mx-auto max-w-7xl p-4 sm:p-6">
             @include('layouts.partials.flash')

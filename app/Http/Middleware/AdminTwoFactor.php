@@ -2,29 +2,18 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Setting;
 use Closure;
 use Illuminate\Http\Request;
 
 /**
- * When admin 2FA is required (setting admin.require_2fa, default on), an admin must enrol and pass a TOTP
- * challenge in every session before reaching any admin page.
+ * Admin two-factor authentication has been switched off: admins go straight to the panel after a
+ * successful email + password login. This middleware is kept as a no-op so the 'admin.2fa' alias in
+ * routes/admin.php keeps working without other changes.
  */
 class AdminTwoFactor
 {
     public function handle(Request $request, Closure $next)
     {
-        $admin = $request->user('admin');
-        if (! Setting::bool('admin.require_2fa', true) && ! $admin->two_factor_confirmed_at) {
-            return $next($request);
-        }
-        if (! $admin->two_factor_confirmed_at) {
-            return $request->routeIs('admin.2fa.*') ? $next($request) : redirect()->route('admin.2fa.setup');
-        }
-        if (! $request->session()->get('admin_2fa_passed')) {
-            return $request->routeIs('admin.2fa.*') ? $next($request) : redirect()->route('admin.2fa.challenge');
-        }
-
         return $next($request);
     }
 }

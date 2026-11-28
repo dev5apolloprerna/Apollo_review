@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Services\AuditLogger;
-use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -30,65 +29,31 @@ class AdminAuthController extends Controller
             throw ValidationException::withMessages(['email' => 'These credentials do not match our records.']);
         }
         $request->session()->regenerate();
-        $request->session()->forget('admin_2fa_passed');
+        $this->audit->log('admin.login', Auth::guard('admin')->user());
 
-        return redirect()->route(Auth::guard('admin')->user()->two_factor_confirmed_at ? 'admin.2fa.challenge' : 'admin.2fa.setup');
+        // Two-factor authentication is disabled: go straight to the admin panel.
+        return redirect()->intended(route('admin.dashboard'));
     }
 
+    // Two-factor authentication is disabled. The old 2FA URLs simply forward to the dashboard.
     public function setup2fa(Request $request)
     {
-        $admin = $request->user('admin');
-        if ($admin->two_factor_confirmed_at) {
-            return redirect()->route('admin.2fa.challenge');
-        }
-        $secret = $request->session()->get('admin_2fa_secret') ?? Totp::generateSecret();
-        $request->session()->put('admin_2fa_secret', $secret);
-
-        $uri = Totp::uri($secret, $admin->email);
-        $qr = 'data:image/png;base64,'.base64_encode(\Endroid\QrCode\Builder\Builder::create()->writer(new \Endroid\QrCode\Writer\PngWriter)->data($uri)->size(240)->margin(8)->build()->getString());
-
-        return view('auth.admin.2fa-setup', ['secret' => $secret, 'uri' => $uri, 'qr' => $qr]);
+        return redirect()->route('admin.dashboard');
     }
 
     public function confirm2fa(Request $request)
     {
-        $request->validate(['code' => 'required|string']);
-        $secret = $request->session()->get('admin_2fa_secret');
-        if (! $secret || ! Totp::verify($secret, $request->code)) {
-            throw ValidationException::withMessages(['code' => 'Invalid code. Check your authenticator app clock and try again.']);
-        }
-        $admin = $request->user('admin');
-        $admin->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
-        $request->session()->forget('admin_2fa_secret');
-        $request->session()->put('admin_2fa_passed', true);
-        $request->session()->regenerate();
-        $this->audit->log('admin.2fa_enrolled', $admin);
-
         return redirect()->route('admin.dashboard');
     }
 
     public function challenge(Request $request)
     {
-        if ($request->session()->get('admin_2fa_passed')) {
-            return redirect()->route('admin.dashboard');
-        }
-
-        return view('auth.admin.2fa-challenge');
+        return redirect()->route('admin.dashboard');
     }
 
     public function verify2fa(Request $request)
     {
-        $request->validate(['code' => 'required|string']);
-        $admin = $request->user('admin');
-        if (! $admin->two_factor_secret || ! Totp::verify($admin->two_factor_secret, $request->code)) {
-            $this->audit->log('admin.2fa_failed', $admin);
-            throw ValidationException::withMessages(['code' => 'Invalid authentication code.']);
-        }
-        $request->session()->put('admin_2fa_passed', true);
-        $request->session()->regenerate();
-        $this->audit->log('admin.2fa_passed', $admin);
-
-        return redirect()->intended(route('admin.dashboard'));
+        return redirect()->route('admin.dashboard');
     }
 
     public function logout(Request $request)
