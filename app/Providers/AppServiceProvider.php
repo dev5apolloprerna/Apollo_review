@@ -62,9 +62,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(max(1, (int) \App\Models\Setting::get('abuse.register_per_ip_per_hour', 30)))->by('reg-ip:'.$r->ip()),
             Limit::perHour(5)->by('reg-email:'.strtolower((string) $r->input('email'))),
         ]);
-        RateLimiter::for('public-qr', fn (Request $r) => Limit::perMinute(30)->by($r->ip()));
+        RateLimiter::for('public-qr', fn (Request $r) => Limit::perMinute(60)->by($r->ip()));
         RateLimiter::for('ai-generate', fn (Request $r) => [Limit::perMinute(4)->by($r->ip()), Limit::perHour(30)->by($r->ip())]);
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(300));
+        RateLimiter::for('api-public', fn (Request $r) => Limit::perMinute(60)->by('api-pub:'.$r->ip()));
+        RateLimiter::for('api-business', fn (Request $r) => Limit::perMinute(120)->by('api-biz:'.(optional($r->attributes->get('api_key'))->id ?? $r->ip())));
 
         Event::listen(Login::class, function (Login $e) {
             if ($e->user instanceof Admin) {

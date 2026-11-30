@@ -10,7 +10,7 @@ class Question extends Model
 
     protected $casts = [
         'options' => 'array', 'is_required' => 'boolean', 'allow_other' => 'boolean',
-        'allow_neutral' => 'boolean', 'is_active' => 'boolean',
+        'allow_neutral' => 'boolean', 'is_active' => 'boolean', 'show_for' => 'array',
     ];
 
     public function version()
@@ -37,6 +37,15 @@ class Question extends Model
             'required' => $this->is_required, 'allow_other' => $this->allow_other, 'placeholder' => $this->placeholder,
             'help_text' => $this->help_text, 'min_select' => $this->min_select, 'max_select' => $this->max_select,
             'max_chars' => $this->max_chars, 'scale' => $this->scale,
+            'show_for' => array_values(array_filter((array) $this->show_for)),
         ];
+    }
+
+    /** "Poor, Average" style label for the questionnaire editor; null when asked to everyone. */
+    public function showForLabel(int $max = 5): ?string
+    {
+        $for = array_values(array_filter((array) $this->show_for));
+
+        return $for ? implode(', ', array_map(fn ($b) => \App\Support\RatingFlow::describe($b, $max), $for)) : null;
     }
 }

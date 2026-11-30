@@ -1,0 +1,28 @@
+{
+  "info": { "name": "Apollo Review API v1", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [
+    { "key": "base", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "publicId", "value": "PUT-CAMPAIGN-PUBLIC-ID" },
+    { "key": "session", "value": "" },
+    { "key": "apiKey", "value": "ar_live_PUT-YOUR-KEY" }
+  ],
+  "item": [
+    { "name": "Review flow (public)", "item": [
+      { "name": "1. Load questionnaire", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/review/{{publicId}}" } },
+      { "name": "2. Start session", "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('session', pm.response.json().data.session_id);"] } }],
+        "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"language\":\"en\"}" }, "url": "{{base}}/review/{{publicId}}/sessions" } },
+      { "name": "3. Submit answers", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"answers\":{\"QUESTION_ID\":5},\"comments\":\"Great service\"}" }, "url": "{{base}}/review/{{publicId}}/sessions/{{session}}/answers" } },
+      { "name": "4. AI review draft", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"request_id\":\"{{$guid}}\"}" }, "url": "{{base}}/review/{{publicId}}/sessions/{{session}}/generate" } },
+      { "name": "5. Log copied", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"type\":\"copied\"}" }, "url": "{{base}}/review/{{publicId}}/sessions/{{session}}/events" } },
+      { "name": "6. Google link", "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/review/{{publicId}}/sessions/{{session}}/google" } }
+    ]},
+    { "name": "Business (API key)", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{apiKey}}", "type": "string" }] }, "item": [
+      { "name": "Me", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/me" } },
+      { "name": "Profiles", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/profiles" } },
+      { "name": "Campaigns", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/campaigns" } },
+      { "name": "Feedback (poor)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/feedback?rating=poor&per_page=25" } },
+      { "name": "Feedback by id", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/feedback/{{session}}" } },
+      { "name": "Summary (last 30 days)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{base}}/business/summary" } }
+    ]}
+  ]
+}

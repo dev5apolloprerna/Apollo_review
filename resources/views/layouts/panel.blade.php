@@ -17,6 +17,17 @@
             <div class="text-lg font-bold">Apollo Review</div>
             <div class="truncate text-xs text-white/60">{{ $brand }}</div>
         </div>
+        @php
+            // Highlight the single best match: exact URL (incl. ?filters) > exact page > longest parent page (e.g. /feedback for /feedback/abc).
+            $current = url()->current(); $full = request()->fullUrl(); $activeUrl = null; $best = 0;
+            foreach ($nav as $navItems) {
+                foreach ($navItems as $i) {
+                    $u = route($i[1], $i[2] ?? []); $p = rtrim(strtok($u, '?'), '/'); $hasQuery = str_contains($u, '?');
+                    $score = $full === $u ? 3000 : (! $hasQuery && $current === $p ? 2000 : (! $hasQuery && str_starts_with($current, $p.'/') ? strlen($p) : 0));
+                    if ($score > $best) { $best = $score; $activeUrl = $u; }
+                }
+            }
+        @endphp
         <nav class="space-y-5 text-sm" aria-label="Main">
             @foreach ($nav as $group => $items)
                 @php
@@ -26,8 +37,8 @@
                     <div>
                         <div class="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">{{ $group }}</div>
                         @foreach ($visible as $item)
-                            @php $url = route($item[1], $item[2] ?? []); $active = url()->current() === strtok($url, '?'); @endphp
-                            <a href="{{ $url }}" class="block rounded-md px-2 py-1.5 {{ $active ? 'bg-white/15 font-semibold' : 'text-white/80 hover:bg-white/10' }}">{{ $item[0] }}</a>
+                            @php $url = route($item[1], $item[2] ?? []); $active = $url === $activeUrl; @endphp
+                            <a href="{{ $url }}" @if ($active) aria-current="page" @endif class="flex items-center gap-2 rounded-md px-2 py-1.5 {{ $active ? 'bg-white/15 font-semibold' : 'text-white/80 hover:bg-white/10' }}">@if (! empty($item[4]))<span class="w-5 text-center" aria-hidden="true">{{ $item[4] }}</span>@endif<span>{{ $item[0] }}</span></a>
                         @endforeach
                     </div>
                 @endif
@@ -48,6 +59,7 @@
         </header>
         <main class="mx-auto max-w-7xl p-4 sm:p-6">
             @include('layouts.partials.flash')
+            @if ($portal === 'customer')@include('customer.partials.renewal-banner')@endif
             @yield('content')
         </main>
     </div>

@@ -14,14 +14,46 @@ class Navigation
         };
     }
 
+    /**
+     * Business (customer) login menu. Item format: [label, route, route params, admin permission, icon].
+     * Ordered the way a business works: set up → collect reviews → see feedback → plan & billing → account.
+     */
     private static function customer(): array
     {
         return [
-            'Overview' => [['Dashboard', 'dashboard'], ['Business Profiles', 'profiles.index'], ['My QR Campaigns', 'campaigns.index']],
-            'Feedback' => [['Customer Feedback', 'feedback.index'], ['Review Draft Activity', 'feedback.drafts'], ['Analytics', 'analytics'], ['AI Usage', 'ai-usage']],
-            'Plans & orders' => [['My Subscriptions', 'subscriptions.index'], ['Buy Additional QR', 'buy.qr'], ['Buy Additional AI', 'buy.ai'], ['Order Acrylic Stand', 'stand.index'], ['My Orders', 'orders.index']],
-            'Billing' => [['Billing & Invoices', 'billing.index'], ['Payment History', 'billing.payments'], ['Billing Profiles', 'billing-profiles.index']],
-            'Account' => [['Notifications', 'notifications'], ['Profile Settings', 'settings'], ['Help & Support', 'support.index']],
+            'Home' => [
+                ['Dashboard', 'dashboard', [], null, '🏠'],
+            ],
+            'Set up' => [
+                ['Business Profiles', 'profiles.index', [], null, '🏢'],
+                ['QR Campaigns', 'campaigns.index', [], null, '📱'],
+                ['Questions & Rating Flow', 'questionnaire.index', [], null, '❓'],
+            ],
+            'Reviews & feedback' => [
+                ['Feedback & Reviews', 'feedback.index', [], null, '💬'],
+                ['Poor Ratings to Fix', 'feedback.index', ['rating' => 'poor'], null, '⚠️'],
+                ['AI Review Drafts', 'feedback.drafts', [], null, '✍️'],
+                ['Analytics', 'analytics', [], null, '📊'],
+                ['AI Usage', 'ai-usage', [], null, '🤖'],
+            ],
+            'Plan & orders' => [
+                ['My Subscriptions', 'subscriptions.index', [], null, '⭐'],
+                ['Buy Additional QR', 'buy.qr', [], null, '➕'],
+                ['Buy AI Credits', 'buy.ai', [], null, '⚡'],
+                ['Order Acrylic Stand', 'stand.index', [], null, '🪧'],
+                ['My Orders', 'orders.index', [], null, '📦'],
+            ],
+            'Billing' => [
+                ['Invoices', 'billing.index', [], null, '🧾'],
+                ['Payment History', 'billing.payments', [], null, '💳'],
+                ['Billing Profiles (GST)', 'billing-profiles.index', [], null, '🏷️'],
+            ],
+            'Account' => [
+                ['Profile & Password', 'settings', [], null, '👤'],
+                ['Notifications', 'notifications', [], null, '🔔'],
+                ['API Access', 'api-keys.index', [], null, '🔌'],
+                ['Help & Support', 'support.index', [], null, '🛟'],
+            ],
         ];
     }
 
@@ -52,7 +84,7 @@ class Navigation
 
         return [
             'Overview' => [['Dashboard', 'admin.dashboard'], ['My Profile & Password', 'admin.profile']],
-            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
+            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Feedback & Reviews', 'admin.feedback.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
                 ['Customer Subscriptions', 'admin.subscriptions.index', [], 'customers.view'], ['Subscription Extensions', 'admin.extensions.index', [], 'customers.view'], ['Complimentary', 'admin.complimentary.index', [], 'customers.view']],
             'Catalogue' => [$m('industries', 'Industries') + [3 => 'cms.manage'], $m('question_templates', 'Question Templates') + [3 => 'cms.manage'], ['AI Management', 'admin.ai.index', [], 'ai.manage'],
                 $m('plans', 'Subscription Plans') + [3 => 'plans.manage'], $m('ai_packages', 'AI Packages') + [3 => 'plans.manage'], $m('coupons', 'Coupons') + [3 => 'plans.manage'],

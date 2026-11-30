@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
 @section('content')
-@if ($trial && $trial->status === 'trial')
+@if ($trial && $trial->status === 'trial' && $trial->isUsable())
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-brand-600 p-5 text-white">
         <div>
             <div class="text-sm uppercase tracking-wide text-white/70">Free trial</div>
@@ -9,11 +9,6 @@
             <div class="text-sm text-white/80">Started {{ $trial->starts_at->format('d M Y') }} · ends {{ $trial->expires_at->format('d M Y') }} or when AI drafts run out</div>
         </div>
         <a href="{{ route('checkout', ['plan' => 'pick', 'campaign' => $trial->review_campaign_id]) }}" class="btn bg-white text-brand-700">Upgrade Now</a>
-    </div>
-@elseif ($trial && $trial->status === 'expired' && $subscriptions->where('is_trial', false)->isEmpty())
-    <div class="mb-6 flex items-center justify-between rounded-xl bg-amber-50 p-5 ring-1 ring-amber-200">
-        <div><div class="font-semibold text-amber-900">Your free trial has ended</div><div class="text-sm text-amber-800">Your QR still works and customers can go straight to Google. Upgrade to re-enable AI drafts.</div></div>
-        <a href="{{ route('checkout', ['plan' => 'pick', 'campaign' => $trial->review_campaign_id]) }}" class="btn-primary">Upgrade Now</a>
     </div>
 @endif
 

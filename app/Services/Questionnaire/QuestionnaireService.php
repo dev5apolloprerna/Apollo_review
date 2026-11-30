@@ -7,6 +7,7 @@ use App\Models\QuestionnaireVersion;
 use App\Models\QuestionTemplate;
 use App\Models\ReviewCampaign;
 use App\Models\Setting;
+use App\Support\RatingFlow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +26,7 @@ class QuestionnaireService
                 foreach ($active->questions as $q) {
                     $draft->questions()->create($q->only([
                         'title', 'type', 'options', 'placeholder', 'help_text', 'is_required', 'allow_other', 'allow_neutral',
-                        'min_select', 'max_select', 'max_chars', 'scale', 'sort_order', 'is_active', 'source',
+                        'min_select', 'max_select', 'max_chars', 'scale', 'sort_order', 'is_active', 'source', 'show_for',
                     ]));
                 }
             }
@@ -51,17 +52,17 @@ class QuestionnaireService
         $this->replaceDraftQuestions($draft, array_map(fn ($q) => [
             'title' => $q['question'] ?? $q['title'] ?? '', 'type' => $q['type'], 'options' => $q['options'] ?? [],
             'is_required' => $q['required'] ?? false, 'allow_other' => $q['allow_other'] ?? false,
+            'show_for' => $q['show_for'] ?? null,
         ], $template->questions), 'template');
     }
 
     public function saveQuestion(QuestionnaireVersion $draft, array $data, ?Question $question = null): Question
     {
         $this->assertDraft($draft);
-        $max = Setting::int('questionnaire.max_questions', 8);
-        if (! $question && $draft->questions()->count() >= $max) {
-            throw ValidationException::withMessages(['title' => "A questionnaire can have at most {$max} questions."]);
-        }
         $attrs = self::normalise($data);
+        if (! $question) {
+            $this->assertRoom($draft, $attrs['show_for'] ? 0 : 1, $attrs['show_for'] ? 1 : 0);
+        }
         if ($question) {
             abort_unless($question->questionnaire_version_id === $draft->id, 404);
             $question->update($attrs);
@@ -70,6 +71,75 @@ class QuestionnaireService
         }
 
         return $draft->questions()->create($attrs + ['sort_order' => (int) $draft->questions()->max('sort_order') + 1, 'source' => 'manual']);
+    }
+
+    /**
+     * The question limit applies to questions asked to everyone. Rating-based follow-ups (asked only to some
+     * customers) have their own allowance, so no customer ever sees more than roughly max + a few questions.
+     */
+    private function assertRoom(QuestionnaireVersion $draft, int $addCommon, int $addFollowUps): void
+    {
+        $max = Setting::int('questionnaire.max_questions', 8);
+        $maxFollowUps = Setting::int('questionnaire.max_followup_questions', 6);
+        $all = $draft->questions()->get(['id', 'show_for']);
+        $followUps = $all->filter(fn ($q) => ! empty($q->show_for))->count();
+        if ($addCommon && $all->count() - $followUps + $addCommon > $max) {
+            throw ValidationException::withMessages(['title' => "A questionnaire can have at most {$max} questions asked to everyone."]);
+        }
+        if ($addFollowUps && $followUps + $addFollowUps > $maxFollowUps) {
+            throw ValidationException::withMessages(['title' => "A questionnaire can have at most {$maxFollowUps} rating-based follow-up questions."]);
+        }
+    }
+
+    /**
+     * Adds a ready-made rating flow: an overall star rating (if missing) followed by follow-up questions for
+     * good, average and poor ratings. Questions with the same title are not added twice. Returns how many were added.
+     */
+    public function addRatingFlow(QuestionnaireVersion $draft): int
+    {
+        $this->assertDraft($draft);
+
+        return DB::transaction(function () use ($draft) {
+            $existing = $draft->questions()->get();
+            $titles = $existing->map(fn ($q) => mb_strtolower(trim($q->title)))->all();
+            $added = 0;
+
+            if (! RatingFlow::driver($existing)) {
+                $this->assertRoom($draft, 1, 0);
+                Question::where('questionnaire_version_id', $draft->id)->increment('sort_order');
+                $draft->questions()->create(self::normalise([
+                    'title' => 'How would you rate your overall experience?', 'type' => 'star_rating', 'scale' => 5, 'is_required' => true,
+                ]) + ['sort_order' => 1, 'source' => 'template']);
+                $added++;
+            }
+
+            $followUps = array_values(array_filter(self::ratingFollowUps(), fn ($q) => ! in_array(mb_strtolower($q['title']), $titles, true)));
+            if ($followUps) {
+                $this->assertRoom($draft, 0, count($followUps));
+            }
+            $order = (int) $draft->questions()->max('sort_order');
+            foreach ($followUps as $q) {
+                $draft->questions()->create(self::normalise($q) + ['sort_order' => ++$order, 'source' => 'template']);
+                $added++;
+            }
+
+            return $added;
+        });
+    }
+
+    /** Default follow-up questions per rating group. Balanced options; nothing pushes the customer toward a rating. */
+    public static function ratingFollowUps(): array
+    {
+        return [
+            ['title' => 'Glad you liked it! What did you like the most?', 'type' => 'multi_select', 'show_for' => ['good'], 'allow_other' => true,
+                'options' => ['Friendly staff', 'Quality of service / product', 'Quick service', 'Value for money', 'Cleanliness', 'Overall experience']],
+            ['title' => 'What would have made it a 5-star experience?', 'type' => 'multi_select', 'show_for' => ['average'], 'allow_other' => true,
+                'options' => ['Shorter waiting time', 'Better staff support', 'Better quality', 'Better pricing', 'Cleaner place', 'Clearer communication']],
+            ['title' => 'Sorry about that. What went wrong?', 'type' => 'multi_select', 'show_for' => ['poor'], 'allow_other' => true,
+                'options' => ['Long waiting time', 'Staff behaviour', 'Quality of service / product', 'Pricing', 'Cleanliness', 'Communication']],
+            ['title' => 'Please tell us a little more so we can improve', 'type' => 'long_text', 'show_for' => ['poor', 'average'],
+                'placeholder' => 'What happened and what should we do better?'],
+        ];
     }
 
     /** @param int[] $orderedIds */
@@ -127,6 +197,7 @@ class QuestionnaireService
             'max_chars' => in_array($type, ['short_text', 'long_text'], true) ? min((int) ($q['max_chars'] ?? $maxText), $maxText) : null,
             'scale' => $type === 'star_rating' ? max(3, min(10, (int) ($q['scale'] ?? 5))) : 5,
             'is_active' => (bool) ($q['is_active'] ?? true),
+            'show_for' => RatingFlow::normaliseShowFor($q['show_for'] ?? null),
         ];
     }
 }

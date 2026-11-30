@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('web')->prefix('reseller')->name('reseller.')->group(base_path('routes/reseller.php'));
             Route::middleware('web')->prefix('admin')->name('admin.')->group(base_path('routes/admin.php'));
             Route::middleware('api')->prefix('webhooks')->group(base_path('routes/webhooks.php'));
+            Route::middleware('api')->prefix('api')->name('api.')->group(base_path('routes/api.php'));
+            // Must stay last: /<profile-slug>/<GUID> QR links.
+            Route::middleware('web')->group(base_path('routes/qr.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -40,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.2fa' => AdminTwoFactor::class,
             'admin.can' => RequireAdminPermission::class,
             'noindex' => NoIndex::class,
+            'api.key' => \App\Http\Middleware\AuthenticateBusinessApiKey::class,
         ]);
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin/*') || $request->is('admin')) return route('admin.login');
@@ -54,6 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // API always answers in JSON (validation errors, 404, 429 …), never with an HTML page.
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
         $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'account_number', 'two_factor_code']);
     })
     ->create();

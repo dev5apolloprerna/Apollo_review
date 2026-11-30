@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use App\Models\Industry;
 use App\Models\ProductService;
+use App\Services\CampaignService;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
@@ -13,9 +14,11 @@ use Illuminate\Validation\ValidationException;
 
 class BusinessProfileController extends Controller
 {
-    private function rules(): array
+    private function rules(?BusinessProfile $profile = null): array
     {
         return [
+            'slug' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', \Illuminate\Validation\Rule::unique('business_profiles', 'slug')->ignore($profile?->id),
+                fn ($a, $v, $f) => $v && BusinessProfile::isReserved($v) ? $f('This name is used by the app. Please choose another.') : null],
             'name' => 'required|string|max:160', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|string|max:100',
             'category' => 'nullable|string|max:100', 'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'address' => 'nullable|string|max:255', 'city' => 'nullable|string|max:100', 'state' => 'nullable|string|max:100', 'country' => 'nullable|string|max:80',
@@ -26,26 +29,30 @@ class BusinessProfileController extends Controller
         ];
     }
 
-    public function index()
+    /** Each profile is listed with its own QR campaign(s) and the subscription of each — profiles are paid for separately. */
+    public function index(EntitlementService $e)
     {
-        return view('customer.profiles.index', ['profiles' => current_business()->profiles()->withCount('campaigns', 'productsServices')->get()]);
+        $profiles = current_business()->profiles()->withCount('productsServices')->with('campaigns')->oldest()->get();
+        $profiles->each(fn ($p) => $p->campaigns->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))));
+
+        return view('customer.profiles.index', ['profiles' => $profiles, 'max' => $e->profileAllowance(current_business())]);
     }
 
     public function create(EntitlementService $e)
     {
         $account = current_business();
         if ($account->profiles()->count() >= $e->profileAllowance($account)) {
-            return redirect()->route('profiles.index')->withErrors(['profile' => 'Your current plan allows '.$e->profileAllowance($account).' business profile(s).']);
+            return redirect()->route('profiles.index')->withErrors(['profile' => 'You can have up to '.$e->profileAllowance($account).' business profiles. Contact support if you need more.']);
         }
 
         return view('customer.profiles.form', ['profile' => new BusinessProfile(['preferred_language' => 'en', 'country' => 'India']), 'industries' => Industry::where('is_active', true)->get()]);
     }
 
-    public function store(Request $request, EntitlementService $e)
+    public function store(Request $request, EntitlementService $e, CampaignService $campaigns)
     {
         $account = current_business();
         if ($account->profiles()->count() >= $e->profileAllowance($account)) {
-            throw ValidationException::withMessages(['name' => 'Business profile limit reached for your plan.']);
+            throw ValidationException::withMessages(['name' => 'You can have up to '.$e->profileAllowance($account).' business profiles. Contact support if you need more.']);
         }
         $data = $request->validate($this->rules());
         if ($request->hasFile('logo')) {
@@ -53,8 +60,10 @@ class BusinessProfileController extends Controller
         }
         unset($data['logo']);
         $profile = $account->profiles()->create($data);
+        // Every profile gets its own QR campaign, which carries its own subscription.
+        $campaigns->create($account, $profile, ['name' => $profile->name.' — Main QR']);
 
-        return redirect()->route('profiles.edit', $profile)->with('status', 'Business profile created. Add products and services below.');
+        return redirect()->route('profiles.edit', $profile)->with('status', 'Business profile created with its own QR. Next: add products & services below, set its questions, then choose a plan for it under Business Profiles.');
     }
 
     public function edit(BusinessProfile $profile)
@@ -67,7 +76,8 @@ class BusinessProfileController extends Controller
     public function update(Request $request, BusinessProfile $profile)
     {
         $this->own($profile);
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules($profile));
+        $data['slug'] = ($data['slug'] ?? null) ?: $profile->ensureSlug();
         if ($request->hasFile('logo')) {
             $data['logo_path'] = $request->file('logo')->store('logos', 'public');
         }

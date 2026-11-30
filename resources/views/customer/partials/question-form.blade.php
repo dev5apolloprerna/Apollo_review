@@ -19,6 +19,17 @@
         <div><label class="label">Placeholder</label><input name="placeholder" value="{{ $q->placeholder }}" class="input"></div>
         <div><label class="label">Character limit</label><input type="number" name="max_chars" value="{{ $q->max_chars }}" class="input"></div>
     </div>
+    @php $showFor = (array) old('show_for', $q->show_for ?? []); @endphp
+    <fieldset class="rounded-lg border border-slate-200 p-3">
+        <legend class="px-1 text-sm font-medium text-slate-700">Ask this question when the overall rating is</legend>
+        <div class="mt-1 flex flex-wrap gap-2 text-sm">
+            @foreach ([['poor', 'Poor', '1–2★', 'peer-checked:bg-rose-100 peer-checked:text-rose-800 peer-checked:ring-rose-300'], ['average', 'Average', '3★', 'peer-checked:bg-amber-100 peer-checked:text-amber-800 peer-checked:ring-amber-300'], ['good', 'Good', '4–5★', 'peer-checked:bg-emerald-100 peer-checked:text-emerald-800 peer-checked:ring-emerald-300']] as [$val, $name, $range, $cls])
+                <label class="cursor-pointer"><input type="checkbox" name="show_for[]" value="{{ $val }}" @checked(in_array($val, $showFor, true)) class="peer sr-only">
+                    <span class="inline-block rounded-full px-3 py-1 ring-1 ring-slate-200 {{ $cls }}">{{ $name }} <span class="opacity-60">{{ $range }}</span></span></label>
+            @endforeach
+        </div>
+        <p class="help mt-2">Leave all unticked to ask <strong>everyone</strong>. Ticked = only customers whose answer to the <strong>first star / emoji rating question</strong> is in that range (ranges adjust for 10-star scales). Place these questions <em>after</em> the rating question.</p>
+    </fieldset>
     <div><label class="label">Help text</label><input name="help_text" value="{{ $q->help_text }}" class="input"></div>
     <div class="flex gap-4 text-sm">
         <label class="flex items-center gap-2"><input type="hidden" name="is_required" value="0"><input type="checkbox" name="is_required" value="1" @checked($q->is_required) class="rounded"> Required</label>

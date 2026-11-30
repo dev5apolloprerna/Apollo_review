@@ -37,8 +37,10 @@ class IndustrySeeder extends Seeder
                 ['question' => 'Which service did you use today?', 'type' => 'single_select', 'options' => array_slice($services, 0, 6), 'required' => true, 'allow_other' => true],
                 ['question' => 'How was your overall experience?', 'type' => 'star_rating', 'options' => [], 'required' => true, 'allow_other' => false],
                 ['question' => 'How would you describe our staff?', 'type' => 'single_select', 'options' => ['Very helpful', 'Helpful', 'Average', 'Unhelpful'], 'required' => false, 'allow_other' => false],
-                ['question' => 'What stood out about your visit?', 'type' => 'multi_select', 'options' => ['Quality', 'Staff behaviour', 'Pricing', 'Cleanliness', 'Speed', 'Nothing in particular'], 'required' => false, 'allow_other' => true],
-                ['question' => 'Anything we could improve?', 'type' => 'short_text', 'options' => [], 'required' => false, 'allow_other' => false],
+                // Rating-based follow-ups: asked only when the overall rating above is good (4–5★) or poor/average (1–3★).
+                ['question' => 'What did you like the most?', 'type' => 'multi_select', 'options' => ['Quality', 'Staff behaviour', 'Pricing', 'Cleanliness', 'Speed'], 'required' => false, 'allow_other' => true, 'show_for' => ['good']],
+                ['question' => 'What should we improve?', 'type' => 'multi_select', 'options' => ['Waiting time', 'Staff behaviour', 'Quality', 'Pricing', 'Cleanliness'], 'required' => false, 'allow_other' => true, 'show_for' => ['poor', 'average']],
+                ['question' => 'Anything else you would like to tell us?', 'type' => 'short_text', 'options' => [], 'required' => false, 'allow_other' => false],
             ]]);
         }
     }

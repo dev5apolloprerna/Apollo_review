@@ -10,6 +10,50 @@ class BusinessProfile extends Model
 
     protected $casts = ['is_active' => 'boolean'];
 
+    protected static function booted(): void
+    {
+        // The slug is part of the printed QR link, so it is created once and only changes if the owner edits it.
+        static::creating(fn (BusinessProfile $p) => $p->slug = $p->slug ? static::uniqueSlug($p->slug) : static::uniqueSlug($p->name));
+    }
+
+    /** URL-safe, unique slug that never clashes with an app page such as /login or /feedback. */
+    public static function uniqueSlug(?string $text, ?int $ignoreId = null): string
+    {
+        $base = \Illuminate\Support\Str::limit(\Illuminate\Support\Str::slug((string) $text), 100, '') ?: 'business';
+        if (static::isReserved($base)) {
+            $base .= '-reviews';
+        }
+        $slug = $base;
+        for ($i = 2; static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $i++) {
+            $slug = $base.'-'.$i;
+        }
+
+        return $slug;
+    }
+
+    /** First URL segments used by the app itself (login, admin, feedback, …) can never be a business slug. */
+    public static function isReserved(string $slug): bool
+    {
+        static $reserved = null;
+        $reserved ??= collect(app('router')->getRoutes()->getRoutes())
+            ->map(fn ($r) => explode('/', trim($r->uri(), '/'))[0] ?? '')
+            ->filter(fn ($seg) => $seg !== '' && ! str_starts_with($seg, '{'))
+            ->merge(['r', 'api', 'admin', 'reseller', 'webhooks', 'storage', 'build', 'js', 'css', 'images', 'up', 'vendor'])
+            ->unique()->flip()->all();
+
+        return isset($reserved[$slug]);
+    }
+
+    /** Lazily create a slug for profiles created before slugs existed. */
+    public function ensureSlug(): string
+    {
+        if (! $this->slug) {
+            $this->forceFill(['slug' => static::uniqueSlug($this->name, $this->id)])->saveQuietly();
+        }
+
+        return $this->slug;
+    }
+
     public function businessAccount()
     {
         return $this->belongsTo(BusinessAccount::class, 'business_account_id');

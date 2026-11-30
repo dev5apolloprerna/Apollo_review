@@ -25,6 +25,8 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(
         Route::get('/campaigns/{campaign}/qr.{format}', [Customer\CampaignController::class, 'qr'])->whereIn('format', ['png', 'svg', 'pdf'])->name('campaigns.qr');
         Route::get('/campaigns/{campaign}/artwork.pdf', [Customer\CampaignController::class, 'artwork'])->name('campaigns.artwork');
 
+        Route::get('/questions', [Customer\QuestionnaireController::class, 'index'])->name('questionnaire.index');
+        Route::post('/campaigns/{campaign}/questionnaire/rating-flow', [Customer\QuestionnaireController::class, 'ratingFlow'])->name('questionnaire.rating-flow');
         Route::get('/campaigns/{campaign}/questionnaire', [Customer\QuestionnaireController::class, 'edit'])->name('questionnaire.edit');
         Route::post('/campaigns/{campaign}/questionnaire/generate', [Customer\QuestionnaireController::class, 'generate'])->middleware('throttle:6,10')->name('questionnaire.generate');
         Route::post('/campaigns/{campaign}/questionnaire/template', [Customer\QuestionnaireController::class, 'template'])->name('questionnaire.template');
@@ -75,6 +77,10 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(
         Route::put('/settings/password', [Customer\AccountController::class, 'password'])->name('settings.password');
         Route::put('/settings/reseller-access', [Customer\AccountController::class, 'resellerAccess'])->name('settings.reseller-access');
         Route::post('/settings/delete-request', [Customer\AccountController::class, 'requestDeletion'])->name('settings.delete');
+
+        Route::get('/api-access', [Customer\ApiKeyController::class, 'index'])->name('api-keys.index');
+        Route::post('/api-access', [Customer\ApiKeyController::class, 'store'])->middleware('throttle:10,10')->name('api-keys.store');
+        Route::delete('/api-access/{apiKey}', [Customer\ApiKeyController::class, 'destroy'])->name('api-keys.destroy');
 
         Route::get('/support', [Customer\SupportController::class, 'index'])->name('support.index');
         Route::post('/support', [Customer\SupportController::class, 'store'])->name('support.store');

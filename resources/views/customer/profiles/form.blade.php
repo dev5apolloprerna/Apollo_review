@@ -5,6 +5,9 @@
 <form method="POST" action="{{ $profile->exists ? route('profiles.update', $profile) : route('profiles.store') }}" enctype="multipart/form-data" class="card space-y-4 lg:col-span-2">@csrf @if ($profile->exists) @method('PUT') @endif
     <h1 class="h1">{{ $profile->exists ? $profile->name : 'New business profile' }}</h1>
     <div><label class="label">Business name</label><input name="name" required class="input" value="{{ old('name', $profile->name) }}"></div>
+    <div><label class="label">QR link name</label>
+        <div class="flex items-center rounded-lg ring-1 ring-slate-300 focus-within:ring-2"><span class="whitespace-nowrap pl-3 text-sm text-slate-400">{{ rtrim(url('/'), '/') }}/</span><input name="slug" class="input border-0 pl-1 shadow-none ring-0 focus:ring-0" value="{{ old('slug', $profile->slug) }}" placeholder="auto from business name" pattern="[a-z0-9]+(-[a-z0-9]+)*"></div>
+        <p class="help">Lowercase letters, numbers and dashes, e.g. <code>smile-dental-clinic</code>. Your QR link is {{ url('/') }}/<em>this-name</em>/<em>QR-code-ID</em>. Already-printed QR codes keep working if you change it.</p></div>
     <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label">Industry</label><select name="industry_id" class="input"><option value="">Other / custom</option>@foreach ($industries as $i)<option value="{{ $i->id }}" @selected(old('industry_id', $profile->industry_id) == $i->id)>{{ $i->name }}</option>@endforeach</select></div>
         <div><label class="label">Custom industry</label><input name="custom_industry" class="input" value="{{ old('custom_industry', $profile->custom_industry) }}"></div>

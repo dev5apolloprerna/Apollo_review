@@ -23,18 +23,26 @@
     @include('shared.stat', ['label' => 'Reviews copied', 'value' => (int) ($totals['copied'] ?? 0), 'hint' => 'Where detectable'])
     @include('shared.stat', ['label' => 'Google link clicks', 'value' => (int) ($totals['google_click'] ?? 0) + (int) ($totals['direct_google_click'] ?? 0), 'hint' => $ctr.'% CTR · not confirmed reviews'])
 </div>
+@php
+    // Chart configs are built here (not inside @json) — Blade cannot parse multi-line arrays / closures in @json.
+    $activityChart = ['type' => 'line', 'data' => ['labels' => $labels, 'datasets' => [
+        ['label' => 'Visits', 'data' => $line('visit'), 'borderColor' => '#4f46e5', 'tension' => .3],
+        ['label' => 'Completed', 'data' => $line('completed'), 'borderColor' => '#10b981', 'tension' => .3],
+        ['label' => 'AI drafts', 'data' => $line('ai_success'), 'borderColor' => '#f59e0b', 'tension' => .3],
+        ['label' => 'Google clicks', 'data' => $series->map(fn ($r) => (int) ($r['google_click'] ?? 0) + (int) ($r['direct_google_click'] ?? 0))->values(), 'borderColor' => '#ef4444', 'tension' => .3],
+    ]]];
+    $sentimentChart = ['type' => 'doughnut', 'data' => ['labels' => $sentiment->keys()->map(fn ($k) => ucfirst((string) $k))->values(),
+        'datasets' => [['data' => $sentiment->values(), 'backgroundColor' => ['#10b981', '#94a3b8', '#ef4444', '#f59e0b']]]]];
+    $ratingChart = ['type' => 'bar', 'data' => ['labels' => $ratings->keys()->map(fn ($k) => $k.'★')->values(),
+        'datasets' => [['label' => 'Responses', 'data' => $ratings->values(), 'backgroundColor' => '#f59e0b']]]];
+@endphp
 <div class="mt-6 grid gap-6 lg:grid-cols-3">
     <div class="card lg:col-span-2"><h2 class="h2">Activity</h2>
-        <canvas class="mt-4" height="120" data-chart='@json(['type' => 'line', 'data' => ['labels' => $labels, 'datasets' => [
-            ['label' => 'Visits', 'data' => $line('visit'), 'borderColor' => '#4f46e5', 'tension' => .3],
-            ['label' => 'Completed', 'data' => $line('completed'), 'borderColor' => '#10b981', 'tension' => .3],
-            ['label' => 'AI drafts', 'data' => $line('ai_success'), 'borderColor' => '#f59e0b', 'tension' => .3],
-            ['label' => 'Google clicks', 'data' => $series->map(fn ($r) => (int) ($r['google_click'] ?? 0) + (int) ($r['direct_google_click'] ?? 0))->values(), 'borderColor' => '#ef4444', 'tension' => .3],
-        ]]])'></canvas></div>
+        <canvas class="mt-4" height="120" data-chart="{{ json_encode($activityChart) }}"></canvas></div>
     <div class="card"><h2 class="h2">Sentiment (private feedback)</h2>
-        <canvas class="mt-4" height="200" data-chart='@json(['type' => 'doughnut', 'data' => ['labels' => $sentiment->keys()->map(fn ($k) => ucfirst($k)), 'datasets' => [['data' => $sentiment->values(), 'backgroundColor' => ['#10b981', '#94a3b8', '#ef4444', '#f59e0b']]]]])'></canvas></div>
+        <canvas class="mt-4" height="200" data-chart="{{ json_encode($sentimentChart) }}"></canvas></div>
     <div class="card"><h2 class="h2">Star rating distribution</h2>
-        <canvas class="mt-4" height="200" data-chart='@json(['type' => 'bar', 'data' => ['labels' => $ratings->keys()->map(fn ($k) => $k.'★'), 'datasets' => [['label' => 'Responses', 'data' => $ratings->values(), 'backgroundColor' => '#f59e0b']]]])'></canvas></div>
+        <canvas class="mt-4" height="200" data-chart="{{ json_encode($ratingChart) }}"></canvas></div>
     <div class="card lg:col-span-2"><h2 class="h2">By product / service</h2>
         <table class="table mt-3"><thead><tr><th>Item</th><th>Responses</th><th>Avg rating</th></tr></thead><tbody>
             @forelse ($byItem as $name => $r)<tr><td>{{ $name }}</td><td>{{ $r['count'] }}</td><td>{{ $r['avg'] }}</td></tr>@empty<tr><td colspan="3" class="text-slate-400">No data</td></tr>@endforelse

@@ -39,7 +39,7 @@ class TrialAndAiTest extends TestCase
         $this->assertSame('trial_started', app(CampaignService::class)->activate($c['campaign']));
         $t = Subscription::where('is_trial', true)->first();
         $this->assertSame(5, $t->ai_allowance);
-        $this->assertEqualsWithDelta(14, now()->diffInDays($t->expires_at), 0.01);
+        $this->assertEqualsWithDelta(7, now()->diffInDays($t->expires_at), 0.01);
         $this->assertTrue($c['account']->fresh()->trial_used);
     }
 
@@ -95,7 +95,7 @@ class TrialAndAiTest extends TestCase
     public function test_expired_subscription_keeps_qr_and_google_but_disables_ai(): void
     {
         $c = $this->customer(['expires_at' => now()->subDay(), 'status' => 'active']);
-        $this->get(route('qr.show', $c['campaign']->public_id))->assertOk()->assertDontSee('Upgrade')->assertDontSee('payment');
+        $this->get($c['campaign']->publicUrl())->assertOk()->assertDontSee('Upgrade')->assertDontSee('payment');
         $r = app(PublicReviewService::class)->generate($this->completedSession($c['campaign']), 'x');
         $this->assertSame('unavailable', $r['code']);
     }
