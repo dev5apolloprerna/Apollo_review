@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class ReviewCampaign extends Model
 {
-    protected $guarded = ['id', 'public_id', 'business_account_id', 'status', 'activated_at'];
+    protected $guarded = ['id', 'public_id', 'qr_uuid', 'business_account_id', 'status', 'activated_at'];
 
     protected $casts = ['languages' => 'array', 'ai_settings' => 'array', 'activated_at' => 'datetime'];
 
@@ -19,9 +19,10 @@ class ReviewCampaign extends Model
                 $id = Str::lower(Str::random(10));
             } while (static::where('public_id', $id)->exists());
             $c->public_id = $id;
+            $c->qr_uuid = (string) Str::uuid();
         });
         static::updating(function (ReviewCampaign $c) {
-            if ($c->isDirty('public_id') || $c->isDirty('business_account_id')) {
+            if ($c->isDirty('public_id') || $c->isDirty('business_account_id') || ($c->isDirty('qr_uuid') && $c->getOriginal('qr_uuid'))) {
                 throw new \LogicException('QR identifiers can never be reassigned.');
             }
         });
@@ -40,6 +41,11 @@ class ReviewCampaign extends Model
     public function productsServices()
     {
         return $this->belongsToMany(ProductService::class, 'campaign_product_service', 'review_campaign_id', 'business_products_service_id');
+    }
+
+    public function feedbackSessions()
+    {
+        return $this->hasMany(FeedbackSession::class, 'review_campaign_id');
     }
 
     public function versions()
@@ -68,7 +74,25 @@ class ReviewCampaign extends Model
         return $this->hasMany(ReviewEvent::class);
     }
 
+    /**
+     * The link printed on the QR code: https://<domain>/<business-profile-slug>/<GUID>.
+     * Falls back to the short /r/<public_id> link only if the campaign has no profile.
+     */
     public function publicUrl(): string
+    {
+        $profile = $this->profile;
+        if (! $profile) {
+            return url('/r/'.$this->public_id);
+        }
+        if (! $this->qr_uuid) {
+            $this->forceFill(['qr_uuid' => (string) Str::uuid()])->saveQuietly();
+        }
+
+        return url('/'.$profile->ensureSlug().'/'.$this->qr_uuid);
+    }
+
+    /** Old style short link; printed QR codes that use it keep working (they redirect to publicUrl()). */
+    public function shortUrl(): string
     {
         return url('/r/'.$this->public_id);
     }

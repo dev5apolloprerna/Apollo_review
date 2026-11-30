@@ -30,7 +30,7 @@ class TrialService
             if (! $this->isEligible($acc)) {
                 return null;
             }
-            $days = Setting::int('trial.days', 14);
+            $days = Setting::int('trial.days', 7);
             $ai = Setting::int('trial.ai_generations', 5);
             $sub = Subscription::create([
                 'business_account_id' => $acc->id,

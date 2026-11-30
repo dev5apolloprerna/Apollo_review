@@ -28,7 +28,7 @@ class SiteController extends Controller
     private function common(): array
     {
         return [
-            'trial' => ['days' => Setting::int('trial.days', 14), 'ai' => Setting::int('trial.ai_generations', 5), 'enabled' => Setting::bool('trial.enabled', true)],
+            'trial' => ['days' => Setting::int('trial.days', 7), 'ai' => Setting::int('trial.ai_generations', 5), 'enabled' => Setting::bool('trial.enabled', true)],
             'footerPolicies' => PolicyPage::where('is_published', true)->where('show_in_footer', true)->orderBy('sort_order')->get(['title', 'slug']),
             'site' => $this->page('site'),
         ];

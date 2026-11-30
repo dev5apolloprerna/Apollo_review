@@ -33,8 +33,21 @@ class CustomerController extends Controller
 
     public function show(BusinessAccount $account, EntitlementService $e)
     {
+        $campaignIds = $account->campaigns()->pluck('id');
+        $feedback = \App\Models\FeedbackSession::whereIn('review_campaign_id', $campaignIds)->whereNotNull('completed_at');
+        $events = \App\Models\ReviewEvent::whereIn('review_campaign_id', $campaignIds)->selectRaw('type, COUNT(*) c')->groupBy('type')->pluck('c', 'type');
+
         return view('admin.customers.show', [
-            'account' => $account->load('users', 'profiles', 'resellerAssignment.reseller', 'billingProfiles'),
+            'stats' => [
+                'QR scans' => (int) ($events['visit'] ?? 0),
+                'Feedback received' => (clone $feedback)->count(),
+                'Average rating' => ($avg = (clone $feedback)->whereNotNull('overall_rating')->selectRaw('AVG(overall_rating * 5.0 / overall_rating_max) a')->value('a')) ? number_format($avg, 1).' ★' : '—',
+                'Poor ratings' => (clone $feedback)->where('rating_bucket', 'poor')->count(),
+                'AI review drafts' => \App\Models\ReviewDraft::whereHas('session', fn ($q) => $q->whereIn('review_campaign_id', $campaignIds))->count(),
+                'Google clicks' => (int) ($events['google_click'] ?? 0) + (int) ($events['direct_google_click'] ?? 0),
+            ],
+            'recentFeedback' => (clone $feedback)->with('campaign', 'productService')->withCount('drafts')->latest('completed_at')->take(15)->get(),
+            'account' => $account->load('users', 'profiles.industry', 'resellerAssignment.reseller', 'billingProfiles'),
             'campaigns' => $account->campaigns()->with('profile')->get()->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))),
             'subscriptions' => $account->subscriptions()->with('campaign', 'extensions.admin')->latest()->get(),
             'orders' => $account->orders()->with('invoice')->latest()->take(25)->get(),

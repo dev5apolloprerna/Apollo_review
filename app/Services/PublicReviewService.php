@@ -14,6 +14,7 @@ use App\Services\Ai\AllowanceExhaustedException;
 use App\Services\Ai\ReviewGenerator;
 use App\Services\Subscription\EntitlementService;
 use App\Services\Subscription\TrialService;
+use App\Support\RatingFlow;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -60,13 +61,17 @@ class PublicReviewService
         if ($session->completed_at) {
             throw ValidationException::withMessages(['answers' => 'This feedback was already submitted.']);
         }
-        $questions = Question::where('questionnaire_version_id', $session->questionnaire_version_id)->where('is_active', true)->get();
+        $questions = Question::where('questionnaire_version_id', $session->questionnaire_version_id)->where('is_active', true)->orderBy('sort_order')->get();
+        // Rating-based flow: the overall rating decides which follow-up questions were asked.
+        $driver = RatingFlow::driver($questions);
+        [$overall, $bucket] = RatingFlow::evaluate($driver, $driver ? ($answers[$driver->id] ?? null) : null);
         $errors = [];
         $clean = [];
         foreach ($questions as $q) {
-            $raw = $answers[$q->id] ?? null;
-            $other = is_array($raw) ? ($raw['other'] ?? null) : null;
-            $value = is_array($raw) && array_key_exists('value', $raw) ? $raw['value'] : $raw;
+            if (! RatingFlow::visible($q, $bucket, $driver)) {
+                continue; // not asked to this customer: not required, and any stray answer is ignored
+            }
+            [$value, $other] = self::unpackAnswer($answers[$q->id] ?? ($answers[(string) $q->id] ?? null), $q->type === 'multi_select');
             [$ok, $normalised, $msg] = $this->validateAnswer($q, $value, $other);
             if (! $ok) {
                 $errors["answers.{$q->id}"] = $msg;
@@ -87,8 +92,41 @@ class PublicReviewService
         $session->update([
             'additional_comments' => $comments ? mb_substr(strip_tags($comments), 0, Setting::int('ai.max_comment_chars', 600)) : null,
             'sentiment_score' => $score, 'sentiment' => $label, 'completed_at' => now(),
+            'overall_rating' => $overall, 'overall_rating_max' => $overall ? RatingFlow::max($driver) : null, 'rating_bucket' => $bucket,
         ]);
         $this->event($session->campaign, 'completed', $session);
+    }
+
+    /**
+     * Accepts every shape a browser may send — {value, other}, a bare value, nested lists — and returns
+     * [value, other]: a flat list of strings for multi-select, otherwise one scalar. Never lets an array reach string code.
+     *
+     * @return array{0:mixed,1:?string}
+     */
+    public static function unpackAnswer(mixed $raw, bool $multi): array
+    {
+        $other = null;
+        $value = $raw;
+        if (is_array($raw) && (array_key_exists('value', $raw) || array_key_exists('other', $raw))) {
+            $value = $raw['value'] ?? null;
+            $o = $raw['other'] ?? null;
+            $other = is_scalar($o) ? (string) $o : null;
+        }
+        $scalars = [];
+        if (is_array($value)) {
+            array_walk_recursive($value, function ($v) use (&$scalars) {
+                if (is_scalar($v) && ! is_bool($v) && (string) $v !== '') {
+                    $scalars[] = $v;
+                }
+            });
+        } elseif (is_scalar($value) && ! is_bool($value) && (string) $value !== '') {
+            $scalars = [$value];
+        }
+        if ($multi) {
+            return [array_values(array_unique(array_map('strval', $scalars))), $other];
+        }
+
+        return [$scalars[0] ?? null, $other];
     }
 
     /** @return array{0:bool,1:mixed,2:?string} */
@@ -134,6 +172,21 @@ class PublicReviewService
         }
 
         return [false, null, 'Unsupported question.'];
+    }
+
+    /** Store the customer's own final review text (written, or an AI draft they edited). */
+    public function saveReview(FeedbackSession $session, ?string $text, bool $toGoogle): void
+    {
+        if (! $session->completed_at) {
+            throw ValidationException::withMessages(['review' => 'Please answer the questions first.']);
+        }
+        $clean = trim(strip_tags((string) $text));
+        $session->update(array_filter([
+            'review_text' => $clean !== '' ? mb_substr($clean, 0, 5000) : null,
+            'review_submitted_at' => $session->review_submitted_at ?? now(),
+            'google_redirected_at' => $toGoogle ? now() : null,
+        ], fn ($v) => $v !== null));
+        $this->event($session->campaign, $toGoogle ? 'review_to_google' : 'review_submitted', $session);
     }
 
     /** Sentiment derived from rating-style answers only; used to keep the AI faithful, never to gate. */
@@ -217,7 +270,7 @@ class PublicReviewService
     /** Simple per-IP throttle on the public endpoints in addition to route rate-limiters. */
     public function tooManySessions(ReviewCampaign $campaign, string $ip): bool
     {
-        $limit = Setting::int('abuse.max_sessions_per_ip_per_hour', 20);
+        $limit = Setting::int('abuse.max_sessions_per_ip_per_hour', 60);
 
         return FeedbackSession::where('review_campaign_id', $campaign->id)
             ->where('ip_hash', hash('sha256', $ip.config('app.key')))

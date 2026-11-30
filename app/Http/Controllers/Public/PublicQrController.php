@@ -23,9 +23,31 @@ class PublicQrController extends Controller
         return ReviewCampaign::where('public_id', $publicId)->with(['profile.industry', 'businessAccount'])->firstOrFail();
     }
 
-    public function show(string $publicId)
+    /** /<profile-slug>/<GUID> — the link printed on QR codes. A changed slug redirects to the current one. */
+    public function pretty(string $profileSlug, string $qrUuid)
+    {
+        $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->firstOrFail();
+        if ($campaign->profile && $campaign->profile->ensureSlug() !== $profileSlug) {
+            return redirect()->to($campaign->publicUrl(), 301);
+        }
+
+        return $this->render($campaign);
+    }
+
+    /** Old /r/<public_id> links (already printed QR codes) keep working and move to the new link. */
+    public function show(Request $request, string $publicId)
     {
         $campaign = $this->campaign($publicId);
+        if ($campaign->profile && ! $request->query()) {
+            return redirect()->to($campaign->publicUrl());
+        }
+
+        return $this->render($campaign);
+    }
+
+    private function render(ReviewCampaign $campaign)
+    {
+        $publicId = $campaign->public_id;
         $collecting = $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount?->isActive();
         $this->service->event($campaign, 'visit');
 
@@ -65,7 +87,21 @@ class PublicQrController extends Controller
         $data = $request->validate(['answers' => 'array', 'comments' => 'nullable|string|max:2000']);
         $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null);
 
-        return response()->json(['ok' => true, 'ai_available' => $this->entitlements->canGenerateAi($campaign)]);
+        return response()->json(['ok' => true, 'ai_available' => $this->entitlements->canGenerateAi($campaign), 'rating' => $session->fresh()->rating_bucket]);
+    }
+
+    /**
+     * Saves the review text the customer wrote or edited. action=google also records that they continued to Google
+     * (the actual redirect goes through the validated /google route).
+     */
+    public function saveReview(Request $request, string $publicId, FeedbackSession $session)
+    {
+        $campaign = $this->campaign($publicId);
+        abort_unless($session->review_campaign_id === $campaign->id, 404);
+        $data = $request->validate(['review' => 'nullable|string|max:5000', 'action' => 'required|in:submit,google']);
+        $this->service->saveReview($session, $data['review'] ?? null, $data['action'] === 'google');
+
+        return response()->json(['ok' => true]);
     }
 
     public function generate(Request $request, string $publicId, FeedbackSession $session)

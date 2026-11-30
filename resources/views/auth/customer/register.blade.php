@@ -3,7 +3,7 @@
 @section('tagline', 'Start free — no credit card required.')
 @section('content')
 <h1 class="h1">Create your business account</h1>
-<p class="muted mt-1">Free trial: {{ setting('trial.days', 14) }} days or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first. No card needed.</p>
+<p class="muted mt-1">Free trial: {{ setting('trial.days', 7) }} days or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first. No card needed.</p>
 <form method="POST" action="{{ route('register') }}" class="mt-6 space-y-4">@csrf
     <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label">Full name</label><input name="name" value="{{ old('name') }}" required class="input" autocomplete="name"></div>

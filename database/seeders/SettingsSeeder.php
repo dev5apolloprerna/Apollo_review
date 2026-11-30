@@ -17,7 +17,7 @@ class SettingsSeeder extends Seeder
             'ai.model' => 'gpt-4.1-mini', 'ai.timeout_seconds' => 20, 'ai.retry_limit' => 1, 'ai.max_output_tokens' => 800,
             'ai.max_comment_chars' => 600, 'ai.review_length' => 'medium', 'ai.regenerations_per_session' => 2,
             'ai.question_generations_per_month' => 10, 'ai.monthly_budget_inr' => '0', 'ai.daily_alert_inr' => '0', 'ai.monthly_alert_inr' => '0',
-            'abuse.max_sessions_per_ip_per_hour' => 20, 'questionnaire.min_questions' => 3, 'questionnaire.max_questions' => 8,
+            'abuse.max_sessions_per_ip_per_hour' => 60, 'questionnaire.min_questions' => 3, 'questionnaire.max_questions' => 8,
             'questionnaire.default_questions' => 5, 'questionnaire.max_text_chars' => 500,
         ];
         foreach ($ai as $k => $v) {

@@ -37,13 +37,13 @@ class EntitlementService
         return $sub !== null && $sub->aiRemaining() > 0;
     }
 
+    /**
+     * How many business profiles an account may create. Profiles are not tied to one plan any more: each profile
+     * gets its own QR campaign, and each campaign needs its own subscription (only the very first one gets the free trial).
+     */
     public function profileAllowance(BusinessAccount $account): int
     {
-        $allowance = Subscription::where('business_account_id', $account->id)->get()
-            ->filter(fn ($s) => $s->isUsable())
-            ->sum(fn ($s) => (int) $s->snapshot('profile_allowance', 1));
-
-        return max(1, (int) $allowance);
+        return max(1, \App\Models\Setting::int('profiles.max_per_account', 20));
     }
 
     public function trialSubscription(BusinessAccount $account): ?Subscription

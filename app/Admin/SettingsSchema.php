@@ -13,9 +13,10 @@ class SettingsSchema
         return [
             'Free trial' => [
                 'trial.enabled' => ['Free trial enabled', 'bool', true],
-                'trial.days' => ['Trial duration (days)', 'int', 14],
+                'trial.days' => ['Trial duration (days)', 'int', 7],
                 'trial.ai_generations' => ['Successful AI generations in trial', 'int', 5],
                 'trial.business_profiles' => ['Business profiles in trial', 'int', 1],
+                'profiles.max_per_account' => ['Maximum business profiles per account (each profile needs its own paid plan after the trial)', 'int', 20],
                 'trial.regenerations_per_session' => ['Regenerations per feedback session (trial)', 'int', 1],
                 'trial.notify_days_before' => ['Notify owner N days before trial expiry', 'int', 2],
                 'trial.notify_ai_remaining' => ['Notify when N AI generations remain', 'int', 1],
@@ -61,6 +62,13 @@ class SettingsSchema
                 'finance.fixed_infra_month' => ['Fixed infrastructure per month (paise)', 'money', 500000],
                 'finance.gateway_fee_percent' => ['Planning gateway fee (%)', 'decimal', '2'],
                 'finance.gateway_fee_gst_percent' => ['GST on gateway fee (%)', 'decimal', '18'],
+            ],
+            'Questionnaire' => [
+                'questionnaire.min_questions' => ['Minimum active questions to publish', 'int', 3],
+                'questionnaire.default_questions' => ['Default number of AI-generated questions', 'int', 5],
+                'questionnaire.max_questions' => ['Maximum questions asked to everyone', 'int', 8],
+                'questionnaire.max_followup_questions' => ['Maximum rating-based follow-up questions (poor / average / good)', 'int', 6],
+                'questionnaire.max_text_chars' => ['Maximum characters for text answers', 'int', 500],
             ],
             'Security & retention' => [
                 'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],

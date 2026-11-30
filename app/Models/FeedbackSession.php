@@ -8,7 +8,8 @@ class FeedbackSession extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['started_at' => 'datetime', 'completed_at' => 'datetime'];
+    protected $casts = ['started_at' => 'datetime', 'completed_at' => 'datetime', 'overall_rating' => 'integer', 'overall_rating_max' => 'integer',
+        'review_submitted_at' => 'datetime', 'google_redirected_at' => 'datetime'];
 
     public function campaign()
     {
@@ -33,6 +34,11 @@ class FeedbackSession extends Model
     public function drafts()
     {
         return $this->hasMany(ReviewDraft::class);
+    }
+
+    public function events()
+    {
+        return $this->hasMany(ReviewEvent::class);
     }
 
     public function getRouteKeyName(): string

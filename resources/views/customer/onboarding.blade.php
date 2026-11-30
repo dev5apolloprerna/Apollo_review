@@ -97,6 +97,12 @@
         @if ($campaign)
             <iframe src="{{ route('questionnaire.preview', $campaign) }}" class="mt-6 h-[560px] w-full rounded-xl ring-1 ring-slate-200" title="Preview"></iframe>
         @endif
+        @unless ($account->trial_used)
+            <div class="mt-6 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200">
+                🎉 <strong>Free for {{ setting('trial.days', 7) }} days</strong> (or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first). No card needed.
+                After the trial, choose a paid plan to keep AI review drafting on. You can add more businesses later — each one gets its own QR and its own plan.
+            </div>
+        @endunless
         <form method="POST" action="{{ route('onboarding.store', 5) }}" class="mt-6 flex gap-2">@csrf
             <a href="{{ route('onboarding.show', 4) }}" class="btn-secondary">Back</a>
             <button class="btn-primary">Activate my QR {{ ! $account->trial_used ? '& start free trial' : '' }}</button>

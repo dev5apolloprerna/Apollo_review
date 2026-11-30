@@ -6,6 +6,13 @@ use App\Http\Controllers\Public\SiteController;
 use Illuminate\Support\Facades\Route;
 
 /*
+| API reference page (renders docs/API.md). The API itself lives in routes/api.php under /api/v1.
+*/
+Route::get('/api/v1/docs', fn () => view('api-docs', [
+    'html' => \Illuminate\Support\Str::markdown(str_replace('https://YOUR-DOMAIN', rtrim(url('/'), '/'), (string) @file_get_contents(base_path('docs/API.md'))), ['html_input' => 'strip']),
+]))->name('api.docs');
+
+/*
 | Public website (SEO-friendly, CMS-driven)
 */
 Route::controller(SiteController::class)->group(function () {
@@ -37,6 +44,7 @@ Route::prefix('r/{publicId}')->middleware(['throttle:public-qr', 'noindex'])->co
     Route::post('/session', 'start')->name('start');
     Route::post('/session/{session:uuid}/answers', 'submit')->name('submit');
     Route::post('/session/{session:uuid}/generate', 'generate')->middleware('throttle:ai-generate')->name('generate');
+    Route::post('/session/{session:uuid}/review', 'saveReview')->name('review');
     Route::post('/event', 'event')->name('event');
     Route::get('/google', 'google')->name('google');
 });

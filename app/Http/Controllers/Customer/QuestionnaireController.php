@@ -29,6 +29,7 @@ class QuestionnaireController extends Controller
             'is_required' => 'boolean', 'allow_other' => 'boolean', 'allow_neutral' => 'boolean', 'is_active' => 'boolean',
             'min_select' => 'nullable|integer|min:1|max:12', 'max_select' => 'nullable|integer|min:1|max:12|gte:min_select',
             'max_chars' => 'nullable|integer|min:10|max:2000', 'scale' => 'nullable|integer|min:3|max:10',
+            'show_for' => 'nullable|array', 'show_for.*' => 'in:poor,average,good',
         ];
     }
 
@@ -43,6 +44,27 @@ class QuestionnaireController extends Controller
         }
 
         return $data;
+    }
+
+    /** Menu entry "Questions & Rating Flow": straight to the editor when there is one campaign, otherwise a picker. */
+    public function index()
+    {
+        $campaigns = current_business()->campaigns()->with('profile', 'activeVersion')->withCount('feedbackSessions')->orderBy('name')->get();
+        if ($campaigns->count() === 1) {
+            return redirect()->route('questionnaire.edit', $campaigns->first());
+        }
+
+        return view('customer.questionnaires', ['campaigns' => $campaigns]);
+    }
+
+    public function ratingFlow(ReviewCampaign $campaign)
+    {
+        $this->own($campaign);
+        $added = $this->service->addRatingFlow($campaign->draftVersion());
+
+        return back()->with('status', $added
+            ? "Added {$added} rating-based question(s). Edit the wording or options if you like, then click Publish."
+            : 'Your questionnaire already has the rating-based follow-up questions.');
     }
 
     public function edit(ReviewCampaign $campaign)

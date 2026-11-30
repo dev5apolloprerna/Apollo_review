@@ -1,16 +1,33 @@
 @extends('layouts.app')
-@section('title', 'Customer Feedback')
+@section('title', 'Feedback & Reviews')
 @section('content')
-<h1 class="h1">Private customer feedback</h1>
-<p class="muted mb-4">Answers customers gave in your questionnaire. This is private feedback — not Google reviews.</p>
+<h1 class="h1">Feedback &amp; reviews</h1>
+<p class="muted mb-4">Every answer your customers gave after scanning your QR, with the AI review drafts they created. This is private feedback — Google reviews themselves stay on Google.</p>
+
+<div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <a href="{{ route('feedback.index') }}" class="card p-4 hover:ring-2"><div class="text-xs text-slate-500">All feedback</div><div class="text-2xl font-bold">{{ $total }}</div></a>
+    <div class="card p-4"><div class="text-xs text-slate-500">Average rating</div><div class="text-2xl font-bold">{{ $average ? number_format($average, 1).' ★' : '—' }}</div></div>
+    @foreach (['good' => 'text-emerald-700', 'average' => 'text-amber-700', 'poor' => 'text-rose-700'] as $b => $cls)
+        <a href="{{ route('feedback.index', ['rating' => $b]) }}" class="card p-4 hover:ring-2 {{ request('rating') === $b ? 'ring-2' : '' }}"><div class="text-xs text-slate-500">{{ \App\Support\RatingFlow::describe($b) }}</div><div class="text-2xl font-bold {{ $cls }}">{{ $counts[$b] ?? 0 }}</div></a>
+    @endforeach
+</div>
+
 <form class="mb-4 flex flex-wrap gap-2">
     <select name="campaign" class="input w-auto"><option value="">All campaigns</option>@foreach ($campaigns as $c)<option value="{{ $c->id }}" @selected(request('campaign') == $c->id)>{{ $c->name }}</option>@endforeach</select>
-    <select name="sentiment" class="input w-auto"><option value="">Any sentiment</option>@foreach (['positive', 'neutral', 'negative', 'mixed'] as $s)<option @selected(request('sentiment') === $s)>{{ $s }}</option>@endforeach</select>
+    <select name="rating" class="input w-auto"><option value="">Any rating</option>@foreach (\App\Support\RatingFlow::BUCKETS as $k => $v)<option value="{{ $k }}" @selected(request('rating') === $k)>{{ \App\Support\RatingFlow::describe($k) }}</option>@endforeach</select>
+    <select name="sentiment" class="input w-auto"><option value="">Any sentiment</option>@foreach (['positive', 'neutral', 'negative', 'mixed'] as $s)<option value="{{ $s }}" @selected(request('sentiment') === $s)>{{ label($s) }}</option>@endforeach</select>
+    <input type="date" name="from" value="{{ request('from') }}" class="input w-auto" aria-label="From date">
+    <input type="date" name="to" value="{{ request('to') }}" class="input w-auto" aria-label="To date">
     <button class="btn-secondary">Filter</button>
+    @if (request()->hasAny(['campaign', 'rating', 'sentiment', 'from', 'to']))<a href="{{ route('feedback.index') }}" class="btn-secondary">Clear</a>@endif
 </form>
 @include('shared.table', ['rows' => $sessions, 'columns' => [
-    'Completed' => fn ($s) => $s->completed_at->format('d M Y H:i'), 'Campaign' => fn ($s) => $s->campaign->name,
-    'Product/service' => fn ($s) => $s->productService?->name ?? '—', 'Language' => fn ($s) => strtoupper($s->language),
-    'Sentiment' => fn ($s) => $s->sentiment ? label($s->sentiment) : '—',
-], 'link' => fn ($s) => route('feedback.show', $s), 'empty' => 'No feedback yet.'])
+    'Date' => fn ($s) => $s->completed_at->format('d M Y, h:i A'),
+    'Campaign' => fn ($s) => $s->campaign->name,
+    'Rating' => fn ($s) => new \Illuminate\Support\HtmlString(view('shared.rating', ['session' => $s])->render()),
+    'Product/service' => fn ($s) => $s->productService?->name ?? '—',
+    'Review / comment' => fn ($s) => \Illuminate\Support\Str::limit($s->review_text ?: ($s->additional_comments ?? ''), 60) ?: '—',
+    'Went to Google' => fn ($s) => $s->google_redirected_at ? 'Yes' : 'No',
+    'AI draft' => fn ($s) => $s->drafts_count ? 'Yes' : 'No',
+], 'link' => fn ($s) => route('feedback.show', $s), 'empty' => 'No feedback yet. Share your QR code to start collecting reviews.'])
 @endsection

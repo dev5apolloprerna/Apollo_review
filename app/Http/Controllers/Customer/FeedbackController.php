@@ -20,15 +20,32 @@ class FeedbackController extends Controller
         if ($s = $request->query('sentiment')) {
             $q->where('sentiment', $s);
         }
+        if (array_key_exists($b = (string) $request->query('rating'), \App\Support\RatingFlow::BUCKETS)) {
+            $q->where('rating_bucket', $b);
+        }
+        if ($from = $request->date('from')) {
+            $q->where('completed_at', '>=', $from->startOfDay());
+        }
+        if ($to = $request->date('to')) {
+            $q->where('completed_at', '<=', $to->endOfDay());
+        }
 
-        return view('customer.feedback.index', ['sessions' => $q->paginate(25)->withQueryString(), 'campaigns' => current_business()->campaigns]);
+        $base = FeedbackSession::whereIn('review_campaign_id', $ids)->whereNotNull('completed_at');
+
+        return view('customer.feedback.index', [
+            'sessions' => $q->withCount('drafts')->paginate(25)->withQueryString(),
+            'campaigns' => current_business()->campaigns,
+            'counts' => (clone $base)->selectRaw('rating_bucket, COUNT(*) c')->groupBy('rating_bucket')->pluck('c', 'rating_bucket'),
+            'total' => (clone $base)->count(),
+            'average' => (clone $base)->whereNotNull('overall_rating')->selectRaw('AVG(overall_rating * 5.0 / overall_rating_max) a')->value('a'),
+        ]);
     }
 
     public function show(FeedbackSession $session)
     {
         abort_unless($session->campaign->business_account_id === current_business()->id, 404);
 
-        return view('customer.feedback.show', ['session' => $session->load('answers.question', 'drafts', 'campaign', 'productService')]);
+        return view('customer.feedback.show', ['session' => $session->load('answers.question', 'drafts', 'campaign.profile', 'productService', 'events')]);
     }
 
     public function drafts()

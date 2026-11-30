@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Models\BusinessAccount;
 use App\Models\BusinessProfile;
 use App\Models\Industry;
 use App\Models\QuestionTemplate;
@@ -25,9 +26,34 @@ class OnboardingController extends Controller
         return current_business()->profiles()->oldest()->first();
     }
 
+    /** First step the account still has to complete (1–5). */
+    public static function nextStep(BusinessAccount $account): int
+    {
+        $profile = $account->profiles()->oldest()->first();
+        $campaign = $account->campaigns()->oldest()->first();
+
+        return match (true) {
+            ! $profile => 1,
+            ! $profile->productsServices()->exists() => 2,
+            ! $profile->google_review_url || ! $campaign => 3,
+            ! $campaign->active_questionnaire_version_id => 4,
+            default => 5,
+        };
+    }
+
     public function show(int $step)
     {
         $account = current_business();
+        // Setup already finished → never show the setup wizard again.
+        if ($account->onboarded_at || $account->campaigns()->where('status', 'active')->exists()) {
+            $account->onboarded_at ?? $account->forceFill(['onboarded_at' => now()])->save();
+
+            return redirect()->route('dashboard');
+        }
+        // Do not let people skip ahead past an unfinished step.
+        if ($step > ($next = self::nextStep($account))) {
+            return redirect()->route('onboarding.show', $next);
+        }
         $profile = $this->profile();
         if ($step > 1 && ! $profile) {
             return redirect()->route('onboarding.show', 1);
@@ -46,6 +72,9 @@ class OnboardingController extends Controller
     public function store(Request $request, int $step, QuestionGenerator $generator)
     {
         $account = current_business();
+        if ($account->onboarded_at) {
+            return redirect()->route('dashboard');
+        }
         $profile = $this->profile();
 
         switch ($step) {
@@ -119,7 +148,7 @@ class OnboardingController extends Controller
                     default => 'Your QR is ready. Choose a plan to enable AI review drafting.',
                 };
 
-                return redirect()->route('campaigns.show', $campaign)->with('status', $msg);
+                return redirect()->route('dashboard')->with('status', $msg);
         }
 
         return redirect()->route('onboarding.show', $step + 1);

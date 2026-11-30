@@ -14,6 +14,19 @@
     </div>
 </div>
 
+@php
+    $driver = \App\Support\RatingFlow::driver($draft->questions);
+    $driverMax = $driver ? \App\Support\RatingFlow::max($driver) : 5;
+    $followUps = $draft->questions->filter(fn ($q) => ! empty($q->show_for) && $q->id !== $driver?->id);
+    $misplaced = $driver ? $followUps->filter(fn ($q) => $q->sort_order < $driver->sort_order) : collect();
+@endphp
+@if ($followUps->isNotEmpty() && ! $driver)
+    <div class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">⚠ You have rating-based questions but no active star / emoji rating question. Those questions will not be asked until you add an overall rating question at the top.</div>
+@endif
+@if ($misplaced->isNotEmpty())
+    <div class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">⚠ Drag these below the overall rating question, otherwise they are skipped: {{ $misplaced->pluck('title')->implode(', ') }}</div>
+@endif
+
 <div class="grid gap-6 lg:grid-cols-3">
     <div class="space-y-3 lg:col-span-2">
         <ul class="space-y-3" data-sortable="{{ route('questions.reorder', $campaign) }}">
@@ -23,6 +36,12 @@
                         <span data-handle class="cursor-move pt-1 text-slate-400" title="Drag to reorder">⋮⋮</span>
                         <div class="flex-1">
                             <div class="font-medium {{ $q->is_active ? '' : 'text-slate-400 line-through' }}">{{ $q->title }}</div>
+                            <div class="mt-1 flex flex-wrap gap-1">
+                                @if ($driver && $q->id === $driver->id)<span class="badge-green">⭐ Overall rating — decides the follow-up questions</span>
+                                @elseif ($q->show_for)
+                                    @foreach ($q->show_for as $b)<span class="{{ ['poor' => 'badge-red', 'average' => 'badge-amber', 'good' => 'badge-green'][$b] ?? 'badge-gray' }}">Only if {{ \App\Support\RatingFlow::describe($b, $driverMax) }}</span>@endforeach
+                                @else<span class="badge-gray">Asked to everyone</span>@endif
+                            </div>
                             <div class="mt-1 text-xs text-slate-500">{{ label($q->type) }} · {{ $q->is_required ? 'Required' : 'Optional' }} · {{ strtoupper($q->source) }}@if ($q->options) · {{ implode(' / ', $q->options) }}@endif @if ($q->allow_other) · +Other @endif</div>
                         </div>
                         <button @click="edit = true" class="text-sm text-brand-700">Edit</button>
@@ -40,6 +59,19 @@
         </div>
     </div>
     <div class="space-y-4">
+        <div class="card ring-2 ring-brand-100">
+            <h2 class="h2">⭐ Rating-based questions</h2>
+            <p class="muted mt-1">Ask different follow-up questions depending on the customer's overall rating:</p>
+            <ul class="mt-2 space-y-1 text-sm">
+                <li><span class="badge-red">Poor {{ \App\Support\RatingFlow::rangeLabel('poor', $driverMax) }}</span> → “What went wrong?”</li>
+                <li><span class="badge-amber">Average {{ \App\Support\RatingFlow::rangeLabel('average', $driverMax) }}</span> → “What would make it 5 stars?”</li>
+                <li><span class="badge-green">Good {{ \App\Support\RatingFlow::rangeLabel('good', $driverMax) }}</span> → “What did you like most?”</li>
+            </ul>
+            <form method="POST" action="{{ route('questionnaire.rating-flow', $campaign) }}" class="mt-4">@csrf
+                <button class="btn-primary w-full">Add recommended follow-up questions</button>
+            </form>
+            <p class="help mt-2">Or open any question → “Ask this question when the overall rating is” and tick Poor / Average / Good. Every customer can still go to Google whatever rating they give.</p>
+        </div>
         <div class="card">
             <h2 class="h2">✨ Generate with AI</h2>
             <p class="muted mt-1">Replaces the draft questions with AI-suggested, balanced questions for your industry and services. Used {{ $aiUsed }} / {{ $aiLimit }} this month.</p>
