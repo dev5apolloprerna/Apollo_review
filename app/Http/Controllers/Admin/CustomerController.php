@@ -8,6 +8,7 @@ use App\Models\BusinessProfile;
 use App\Models\Reseller;
 use App\Models\ReviewCampaign;
 use App\Services\AuditLogger;
+use App\Services\BusinessDeletionService;
 use App\Services\Reseller\ResellerService;
 use App\Services\Subscription\EntitlementService;
 use App\Services\Subscription\ExtensionService;
@@ -23,6 +24,8 @@ class CustomerController extends Controller
         }
         if ($st = $request->query('status')) {
             $q->where('status', $st);
+        } else {
+            $q->where('status', '!=', 'deleted'); // deleted customers: choose "Deleted" in the status filter
         }
         if ($r = $request->integer('reseller')) {
             $q->whereHas('resellerAssignment', fn ($a) => $a->where('reseller_id', $r));
@@ -68,6 +71,37 @@ class CustomerController extends Controller
         return back()->with('status', 'Account status updated.');
     }
 
+    /**
+     * Delete a customer (business account) with all its business profiles. Confirmed by typing the business name.
+     * Login is disabled, QR codes stop collecting feedback; invoices, payments and commissions are retained.
+     */
+    public function destroy(Request $request, BusinessAccount $account, BusinessDeletionService $service)
+    {
+        $data = $request->validate([
+            'reason' => 'required|string|max:500',
+            'confirm_name' => ['required', 'string', function ($a, $v, $fail) use ($account) {
+                if (mb_strtolower(trim($v)) !== mb_strtolower(trim($account->name))) {
+                    $fail('Type the customer’s business name exactly to confirm.');
+                }
+            }],
+        ]);
+        $name = $account->name;
+        $service->deleteAccount($account, $data['reason']);
+
+        return redirect()->route('admin.customers.index')->with('status', "Customer “{$name}” was deleted.");
+    }
+
+    /** Delete one business profile of a customer. */
+    public function destroyProfile(Request $request, BusinessProfile $profile, BusinessDeletionService $service)
+    {
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+        $accountId = $profile->business_account_id;
+        $name = $profile->name;
+        $service->deleteProfile($profile, $data['reason']);
+
+        return redirect()->route('admin.customers.show', $accountId)->with('status', "Business profile “{$name}” was deleted.");
+    }
+
     public function notes(Request $request, BusinessAccount $account)
     {
         $account->update($request->validate(['admin_notes' => 'nullable|string|max:5000']));
@@ -101,20 +135,20 @@ class CustomerController extends Controller
 
     public function campaigns(Request $request)
     {
-        $q = ReviewCampaign::with('businessAccount', 'profile')->latest();
+        $q = ReviewCampaign::with('businessAccount', 'profile')->whereHas('businessAccount')->latest();
         if ($s = $request->query('q')) {
             $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('public_id', $s));
         }
 
         return view('admin.simple-table', ['title' => 'QR campaigns', 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
             'Campaign' => fn ($c) => $c->name, 'Public ID' => fn ($c) => $c->public_id, 'Customer' => fn ($c) => $c->businessAccount->name,
-            'Profile' => fn ($c) => $c->profile?->name, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
+            'Profile' => fn ($c) => $c->profile ? $c->profile->name.($c->profile->trashed() ? ' (deleted)' : '') : null, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
         ], 'link' => fn ($c) => route('admin.customers.show', $c->business_account_id)]);
     }
 
     public function profiles(Request $request)
     {
-        return view('admin.simple-table', ['title' => 'Business profiles', 'rows' => BusinessProfile::with('businessAccount', 'industry')->latest()->paginate(40), 'columns' => [
+        return view('admin.simple-table', ['title' => 'Business profiles', 'rows' => BusinessProfile::with('businessAccount', 'industry')->whereHas('businessAccount')->latest()->paginate(40), 'columns' => [
             'Profile' => fn ($p) => $p->name, 'Customer' => fn ($p) => $p->businessAccount->name, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry,
             'City' => fn ($p) => $p->city, 'Language' => fn ($p) => $p->preferred_language, 'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
         ], 'link' => fn ($p) => route('admin.customers.show', $p->business_account_id)]);

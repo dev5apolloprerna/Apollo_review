@@ -7,17 +7,39 @@
 </div>
 <p class="muted mb-6">Each business profile has its own QR code and its own plan. Your first QR gets a free {{ setting('trial.days', 7) }}-day trial; every other profile needs a paid plan to use AI review drafting. Customers can always reach your Google review page.</p>
 @error('profile')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</div>@enderror
+@error('confirm_name')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</div>@enderror
 
 <div class="space-y-4">
 @forelse ($profiles as $p)
-    <div class="card">
+    @php $paidRunning = $p->campaigns->filter(fn ($c) => $c->subscription && ! $c->subscription->is_trial && $c->subscription->isUsable())->count(); @endphp
+    <div class="card" x-data="{ confirmDelete: false, typed: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="h2">{{ $p->name }} @unless ($p->is_active)<span class="badge-gray">Inactive</span>@endunless</h2>
                 <p class="muted">{{ collect([$p->city, $p->state])->filter()->implode(', ') ?: 'No address' }} · {{ $p->products_services_count }} products/services · Google link {{ $p->google_review_url ? 'added' : 'missing' }}</p>
             </div>
-            <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
+            <div class="flex gap-2">
+                <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
+                <button type="button" @click="confirmDelete = !confirmDelete" class="btn-secondary btn-sm text-rose-600">Delete</button>
+            </div>
         </div>
+
+        <form x-show="confirmDelete" x-cloak method="POST" action="{{ route('profiles.destroy', $p) }}" class="mt-4 space-y-2 rounded-lg bg-rose-50 p-4 text-sm text-rose-800">
+            @csrf @method('DELETE')
+            <p class="font-semibold">Delete “{{ $p->name }}”?</p>
+            <ul class="list-disc pl-5">
+                <li>Its QR code(s) stop collecting feedback. Printed QR codes will show a “not collecting feedback” page.</li>
+                <li>Past feedback, invoices and payments are kept.</li>
+                @if ($paidRunning)<li><strong>This profile has {{ $paidRunning }} paid plan(s) still running. They are not refunded automatically.</strong></li>@endif
+            </ul>
+            <label class="label text-rose-800">Type <strong>{{ $p->name }}</strong> to confirm</label>
+            <input name="confirm_name" x-model="typed" autocomplete="off" class="input" required>
+            <div class="flex gap-2">
+                <button class="btn-sm rounded-lg bg-rose-600 px-3 py-1.5 text-white disabled:opacity-50" :disabled="typed.trim().toLowerCase() !== @js(mb_strtolower(trim($p->name)))">Delete permanently</button>
+                <button type="button" @click="confirmDelete = false; typed = ''" class="btn-secondary btn-sm">Cancel</button>
+            </div>
+        </form>
+
         <div class="mt-4 overflow-x-auto">
             <table class="table">
                 <thead><tr><th>QR campaign</th><th>Status</th><th>Plan</th><th>Valid till</th><th class="text-right">Actions</th></tr></thead>

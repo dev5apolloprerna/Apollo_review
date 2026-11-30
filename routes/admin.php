@@ -50,6 +50,8 @@ Route::middleware(['auth:admin', 'noindex'])->group(function () {
             Route::post('/customers/{account}/status', [Admin\CustomerController::class, 'status'])->name('customers.status');
             Route::post('/customers/{account}/notes', [Admin\CustomerController::class, 'notes'])->name('customers.notes');
             Route::post('/customers/{account}/reseller', [Admin\CustomerController::class, 'transfer'])->middleware('admin.can:resellers.manage')->name('customers.transfer');
+            Route::delete('/customers/{account}', [Admin\CustomerController::class, 'destroy'])->name('customers.destroy');
+            Route::delete('/business-profiles/{profile}', [Admin\CustomerController::class, 'destroyProfile'])->name('profiles.destroy');
         });
         Route::middleware('admin.can:subscriptions.extend')->group(function () {
             Route::post('/subscriptions/{subscription}/extend/preview', [Admin\SubscriptionController::class, 'preview'])->name('subscriptions.extend.preview');

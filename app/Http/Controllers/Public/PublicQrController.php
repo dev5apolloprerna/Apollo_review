@@ -27,7 +27,8 @@ class PublicQrController extends Controller
     public function pretty(string $profileSlug, string $qrUuid)
     {
         $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->firstOrFail();
-        if ($campaign->profile && $campaign->profile->ensureSlug() !== $profileSlug) {
+        // A deleted profile keeps showing its "closed" page on old printed QR codes (no redirect to a renamed slug).
+        if ($campaign->profile && ! $campaign->profile->trashed() && $campaign->profile->ensureSlug() !== $profileSlug) {
             return redirect()->to($campaign->publicUrl(), 301);
         }
 
@@ -38,7 +39,7 @@ class PublicQrController extends Controller
     public function show(Request $request, string $publicId)
     {
         $campaign = $this->campaign($publicId);
-        if ($campaign->profile && ! $request->query()) {
+        if ($campaign->profile && ! $campaign->profile->trashed() && ! $request->query()) {
             return redirect()->to($campaign->publicUrl());
         }
 
@@ -47,23 +48,32 @@ class PublicQrController extends Controller
 
     private function render(ReviewCampaign $campaign)
     {
+        abort_unless($campaign->profile && $campaign->businessAccount, 404);
+        $deleted = $campaign->profile->trashed();
         $publicId = $campaign->public_id;
-        $collecting = $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount?->isActive();
+        $collecting = ! $deleted && $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount->isActive();
         $this->service->event($campaign, 'visit');
 
         $questions = $collecting
             ? $campaign->activeVersion->questions()->where('is_active', true)->orderBy('sort_order')->get()->map->toPublicArray()->values()
             : collect();
 
-        return view('qr.show', [
+        // Never let a browser, LiteSpeed/cPanel cache or CDN keep an old copy of this page: a stale copy has old
+        // questions/options and an old CSRF token, which made every submit fail.
+        return response()->view('qr.show', [
             'campaign' => $campaign,
             'profile' => $campaign->profile,
             'collecting' => $collecting,
             'aiAvailable' => $collecting && $this->entitlements->canGenerateAi($campaign),
-            'googleUrl' => SafeRedirect::isAllowedGoogleReviewUrl($campaign->googleReviewUrl()) ? route('qr.google', $publicId) : null,
+            'googleUrl' => ! $deleted && SafeRedirect::isAllowedGoogleReviewUrl($campaign->googleReviewUrl()) ? route('qr.google', $publicId) : null,
             'items' => $collecting ? $campaign->productsServices()->where('is_active', true)->orderBy('sort_order')->get(['business_products_services.id', 'name', 'type']) : collect(),
             'questions' => $questions,
             'languages' => array_intersect_key(config('apollo.supported_languages'), array_flip($campaign->languages ?: array_keys(config('apollo.supported_languages')))),
+        ])->withHeaders([
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+            'X-LiteSpeed-Cache-Control' => 'no-cache',
         ]);
     }
 
@@ -84,7 +94,7 @@ class PublicQrController extends Controller
     {
         $campaign = $this->campaign($publicId);
         abort_unless($session->review_campaign_id === $campaign->id, 404);
-        $data = $request->validate(['answers' => 'array', 'comments' => 'nullable|string|max:2000']);
+        $data = $request->validate(['answers' => 'nullable|array', 'comments' => 'nullable|string|max:2000']);
         $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null);
 
         return response()->json(['ok' => true, 'ai_available' => $this->entitlements->canGenerateAi($campaign), 'rating' => $session->fresh()->rating_bucket]);
@@ -118,7 +128,7 @@ class PublicQrController extends Controller
     {
         $campaign = $this->campaign($publicId);
         $data = $request->validate(['type' => 'required|in:copied,write_own', 'session' => 'nullable|uuid']);
-        $session = $data['session'] ? FeedbackSession::where('uuid', $data['session'])->where('review_campaign_id', $campaign->id)->first() : null;
+        $session = ($data['session'] ?? null) ? FeedbackSession::where('uuid', $data['session'])->where('review_campaign_id', $campaign->id)->first() : null;
         $this->service->event($campaign, $data['type'], $session);
 
         return response()->json(['ok' => true]);
