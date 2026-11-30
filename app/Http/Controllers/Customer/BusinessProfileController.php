@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use App\Models\Industry;
 use App\Models\ProductService;
+use App\Services\BusinessDeletionService;
 use App\Services\CampaignService;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
@@ -85,6 +86,24 @@ class BusinessProfileController extends Controller
         $profile->update($data);
 
         return back()->with('status', 'Saved. Printed QR codes keep working — the new Google link applies immediately.');
+    }
+
+    /**
+     * Delete a business profile. The owner must type the business name to confirm. Its QR codes stop collecting
+     * feedback (old printed codes show a "closed" page); past feedback and invoices are kept.
+     */
+    public function destroy(Request $request, BusinessProfile $profile, BusinessDeletionService $service)
+    {
+        $this->own($profile);
+        $request->validate(['confirm_name' => ['required', 'string', function ($a, $v, $fail) use ($profile) {
+            if (mb_strtolower(trim($v)) !== mb_strtolower(trim($profile->name))) {
+                $fail('Type the business name exactly to confirm.');
+            }
+        }]]);
+        $name = $profile->name;
+        $service->deleteProfile($profile, 'Deleted by customer');
+
+        return redirect()->route('profiles.index')->with('status', "“{$name}” was deleted. Its QR codes no longer collect feedback.");
     }
 
     public function storeItem(Request $request, BusinessProfile $profile)

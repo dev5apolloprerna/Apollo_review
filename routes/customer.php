@@ -14,7 +14,8 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(
     Route::middleware('onboarded')->group(function () {
         Route::get('/dashboard', [Customer\DashboardController::class, 'index'])->name('dashboard');
 
-        Route::resource('profiles', Customer\BusinessProfileController::class)->except(['show', 'destroy']);
+        // destroy = delete a business profile (soft delete, confirmed by typing the name)
+        Route::resource('profiles', Customer\BusinessProfileController::class)->except(['show']);
         Route::post('/profiles/{profile}/items', [Customer\BusinessProfileController::class, 'storeItem'])->name('profiles.items.store');
         Route::put('/profiles/{profile}/items/{item}', [Customer\BusinessProfileController::class, 'updateItem'])->name('profiles.items.update');
         Route::delete('/profiles/{profile}/items/{item}', [Customer\BusinessProfileController::class, 'destroyItem'])->name('profiles.items.destroy');

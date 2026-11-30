@@ -33,9 +33,10 @@ class ReviewCampaign extends Model
         return $this->belongsTo(BusinessAccount::class);
     }
 
+    /** Includes deleted profiles, so history pages and old printed QR codes (now "closed") still show the name. */
     public function profile()
     {
-        return $this->belongsTo(BusinessProfile::class, 'business_profile_id');
+        return $this->belongsTo(BusinessProfile::class, 'business_profile_id')->withTrashed();
     }
 
     public function productsServices()
@@ -97,8 +98,13 @@ class ReviewCampaign extends Model
         return url('/r/'.$this->public_id);
     }
 
+    /** A deleted profile's Google link is no longer used. */
     public function googleReviewUrl(): ?string
     {
+        if ($this->profile?->trashed()) {
+            return null;
+        }
+
         return $this->google_review_url ?: $this->profile?->google_review_url;
     }
 }

@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BusinessProfile extends Model
 {
+    // Deleting a profile hides it everywhere but keeps its feedback, invoices and printed-QR history intact.
+    use SoftDeletes;
+
     protected $guarded = ['id'];
 
     protected $casts = ['is_active' => 'boolean'];
@@ -24,7 +28,8 @@ class BusinessProfile extends Model
             $base .= '-reviews';
         }
         $slug = $base;
-        for ($i = 2; static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $i++) {
+        // withTrashed: the slug column is unique in the database, deleted profiles included.
+        for ($i = 2; static::withTrashed()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $i++) {
             $slug = $base.'-'.$i;
         }
 
