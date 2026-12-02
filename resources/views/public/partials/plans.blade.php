@@ -1,6 +1,6 @@
 <section class="mx-auto max-w-7xl px-4 py-16" id="pricing">
     <h2 class="text-center text-3xl font-bold">Simple, transparent pricing</h2>
-    <p class="mt-2 text-center text-slate-500">All prices are in INR and include GST. Each plan includes one QR campaign.</p>
+    <p class="mt-2 text-center text-slate-500">All prices are in INR{{ gst_enabled() ? ' and include GST' : '' }}. Each plan includes one QR campaign.</p>
     <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         @foreach ($plans as $plan)
             <div class="card flex flex-col {{ $plan->is_featured ? 'ring-2 ring-brand-500' : '' }}">
@@ -11,7 +11,7 @@
                     <span class="text-3xl font-extrabold">{{ inr($plan->display_price) }}</span>
                     <span class="text-sm text-slate-500">/ {{ $plan->duration }} {{ \Illuminate\Support\Str::plural($plan->duration_unit, $plan->duration) }}</span>
                 </div>
-                <div class="text-xs text-slate-500">incl. GST</div>
+                @if (gst_enabled())<div class="text-xs text-slate-500">incl. GST</div>@endif
                 <ul class="mt-4 flex-1 space-y-1 text-sm">
                     <li>✓ {{ number_format($plan->ai_allowance) }} AI review drafts per term</li>
                     @foreach ($plan->features ?? [] as $f)<li>✓ {{ $f }}</li>@endforeach

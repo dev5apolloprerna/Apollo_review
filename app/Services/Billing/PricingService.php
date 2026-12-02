@@ -7,8 +7,10 @@ use App\Models\Order;
 use App\Models\PhysicalProduct;
 use App\Models\Reseller;
 use App\Models\ResellerPlanPrice;
+use App\Models\ResellerProductDiscount;
 use App\Models\Setting;
 use App\Models\SubscriptionPlan;
+use App\Support\Money;
 
 /** Every price comes from the database at checkout time and is snapshotted on the order. */
 class PricingService
@@ -58,6 +60,28 @@ class PricingService
     public function aiPackagePrice(AiAllowancePackage $p): int
     {
         return $p->price;
+    }
+
+    /**
+     * Reseller pays on behalf of a customer: their product-wise discount is taken off the GST-inclusive
+     * customer price up front (paise). Percent → % of the price; fixed → ₹ per unit. Never more than the price.
+     * A renewal gets no discount when the reseller's discount for that plan is marked "not on renewals".
+     *
+     * @param  string  $itemType  order item type (subscription_new | subscription_renewal | additional_qr | ai_package | acrylic_stand)
+     */
+    public function resellerDiscount(Reseller $reseller, string $itemType, int $itemId, int $unitPrice, int $qty = 1): int
+    {
+        $d = ResellerProductDiscount::forItem($reseller->id, $itemType, $itemId);
+        if (! $d || ($itemType === 'subscription_renewal' && ! $d->applies_to_renewal)
+            || ($itemType === 'subscription_renewal' && ! $reseller->renewal_commission_enabled)) {
+            return 0;
+        }
+        $gross = $unitPrice * $qty;
+        $amount = $d->discount_type === 'percent'
+            ? Money::percentOf($gross, $d->value)
+            : Money::fromRupees(number_format((float) $d->value, 2, '.', '')) * $qty;
+
+        return max(0, min($amount, $gross));
     }
 
     /** Wholesale price for a reseller on its assigned pricing profile (effective-dated). */

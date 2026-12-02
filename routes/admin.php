@@ -64,10 +64,15 @@ Route::middleware(['auth:admin', 'noindex'])->group(function () {
             Route::post('/campaigns/{campaign}/grant-subscription', [Admin\CustomerController::class, 'grantSubscription'])->name('campaigns.grant-subscription');
         });
 
-        // Resellers
+        // Resellers — created ONLY here (no public sign-up).
+        // "create" is registered before "{reseller}" and {reseller} is numeric-only, so /resellers/create never hits show().
+        Route::middleware('admin.can:resellers.manage')->group(function () {
+            Route::get('/resellers/create', [Admin\ResellerController::class, 'create'])->name('resellers.create');
+            Route::post('/resellers', [Admin\ResellerController::class, 'store'])->middleware('throttle:20,10')->name('resellers.store');
+        });
         Route::middleware('admin.can:resellers.view')->group(function () {
             Route::get('/resellers', [Admin\ResellerController::class, 'index'])->name('resellers.index');
-            Route::get('/resellers/{reseller}', [Admin\ResellerController::class, 'show'])->name('resellers.show');
+            Route::get('/resellers/{reseller}', [Admin\ResellerController::class, 'show'])->whereNumber('reseller')->name('resellers.show');
             Route::get('/reseller-dashboard', [Admin\ResellerController::class, 'dashboard'])->name('resellers.dashboard');
             Route::get('/commissions', [Admin\ResellerFinanceController::class, 'commissions'])->name('commissions.index');
             Route::get('/payouts', [Admin\ResellerFinanceController::class, 'payouts'])->name('payouts.index');
@@ -79,6 +84,8 @@ Route::middleware(['auth:admin', 'noindex'])->group(function () {
             Route::post('/resellers/{reseller}/approve', [Admin\ResellerController::class, 'approve'])->name('resellers.approve');
             Route::post('/resellers/{reseller}/status', [Admin\ResellerController::class, 'status'])->name('resellers.status');
             Route::put('/resellers/{reseller}/commercial', [Admin\ResellerController::class, 'commercial'])->name('resellers.commercial');
+            Route::put('/resellers/{reseller}/discounts', [Admin\ResellerController::class, 'discounts'])->name('resellers.discounts');
+            Route::post('/resellers/{reseller}/resend-credentials', [Admin\ResellerController::class, 'resendCredentials'])->middleware('throttle:5,10')->name('resellers.resend-credentials');
             Route::put('/resellers/{reseller}/payout-profile/verify', [Admin\ResellerController::class, 'verifyPayoutProfile'])->name('resellers.verify-payout');
         });
         Route::post('/commissions/{commission}/{action}', [Admin\ResellerFinanceController::class, 'commissionAction'])->whereIn('action', ['approve', 'hold'])->middleware('admin.can:commissions.approve')->name('commissions.action');

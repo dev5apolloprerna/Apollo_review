@@ -10,6 +10,14 @@ if (! function_exists('setting')) {
     }
 }
 
+if (! function_exists('gst_enabled')) {
+    /** GST optional: Admin → Settings → Tax & invoicing → "Charge GST on sales". */
+    function gst_enabled(): bool
+    {
+        return Setting::bool('gst.enabled', true);
+    }
+}
+
 if (! function_exists('inr')) {
     /** Format integer paise as ₹ with Indian grouping. */
     function inr(?int $paise, bool $symbol = true): string

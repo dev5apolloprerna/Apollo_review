@@ -62,10 +62,10 @@ class Navigation
         $r = current_reseller();
         $items = [
             'Overview' => [['Dashboard', 'reseller.dashboard'], ['Referral Link & QR', 'reseller.referral']],
-            'Customers' => [['My Customers', 'reseller.customers.index'], ['Add Customer', 'reseller.customers.create'], ['Customer Invitations', 'reseller.customers.invitations'],
-                ['Customer Subscriptions', 'reseller.subscriptions'], ['Expiring Subscriptions', 'reseller.expiring'], ['Renewals', 'reseller.renewals']],
+            'Customers' => [['My Customers', 'reseller.customers.index'], ['Add Customer', 'reseller.customers.create'], ['Customer Logins', 'reseller.customers.invitations'],
+                ['Customer Subscriptions', 'reseller.subscriptions'], ['Expiring Subscriptions', 'reseller.expiring'], ['Renewals & Commission', 'reseller.renewals']],
             'Sales' => [['Additional QR Sales', 'reseller.sales', ['type' => 'additional_qr']], ['AI Package Sales', 'reseller.sales', ['type' => 'ai_package']],
-                ['Acrylic Stand Sales', 'reseller.sales', ['type' => 'acrylic_stand']], ['Orders', 'reseller.orders'], ['Reseller Pricing', 'reseller.pricing']],
+                ['Acrylic Stand Sales', 'reseller.sales', ['type' => 'acrylic_stand']], ['Orders', 'reseller.orders'], ['My Pricing & Discounts', 'reseller.pricing']],
         ];
         if ($r?->commission_enabled) {
             $items['Earnings'] = [['Commission Earnings', 'reseller.commissions'], ['Payouts', 'reseller.payouts'], ['Payout Details', 'reseller.payout-profile']];
@@ -89,7 +89,8 @@ class Navigation
             'Catalogue' => [$m('industries', 'Industries') + [3 => 'cms.manage'], $m('question_templates', 'Question Templates') + [3 => 'cms.manage'], ['AI Management', 'admin.ai.index', [], 'ai.manage'],
                 $m('plans', 'Subscription Plans') + [3 => 'plans.manage'], $m('ai_packages', 'AI Packages') + [3 => 'plans.manage'], $m('coupons', 'Coupons') + [3 => 'plans.manage'],
                 $m('physical_products', 'Acrylic Stand Product') + [3 => 'orders.manage'], ['Free Trial & Settings', 'admin.settings.index', [], 'settings.manage']],
-            'Resellers' => [['Reseller Dashboard', 'admin.resellers.dashboard', [], 'resellers.view'], ['Applications', 'admin.resellers.index', ['status' => 'pending_approval'], 'resellers.view'],
+            // Resellers are created only by Admin ("Add Reseller"); the public "Applications" queue is gone.
+            'Resellers' => [['Reseller Dashboard', 'admin.resellers.dashboard', [], 'resellers.view'], ['Add Reseller', 'admin.resellers.create', [], 'resellers.manage'],
                 ['All Resellers', 'admin.resellers.index', [], 'resellers.view'], $m('pricing_profiles', 'Pricing Profiles') + [3 => 'resellers.manage'], $m('plan_prices', 'Wholesale Prices') + [3 => 'resellers.manage'],
                 $m('commission_rules', 'Commission Rules') + [3 => 'commissions.approve'], ['Commissions', 'admin.commissions.index', [], 'resellers.view'], ['Payouts', 'admin.payouts.index', [], 'resellers.view'],
                 ['Wallets', 'admin.wallets.index', [], 'resellers.view'], $m('marketing', 'Marketing Materials') + [3 => 'cms.manage']],

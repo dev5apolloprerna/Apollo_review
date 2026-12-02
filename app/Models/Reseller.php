@@ -40,6 +40,12 @@ class Reseller extends Model
         return $this->belongsTo(ResellerPricingProfile::class, 'reseller_pricing_profile_id');
     }
 
+    /** Product-wise discounts agreed with this reseller (set by Admin). */
+    public function productDiscounts()
+    {
+        return $this->hasMany(ResellerProductDiscount::class);
+    }
+
     public function commissions()
     {
         return $this->hasMany(ResellerCommissionTransaction::class);

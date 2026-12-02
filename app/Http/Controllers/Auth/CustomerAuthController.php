@@ -8,12 +8,14 @@ use App\Models\PolicyPage;
 use App\Models\User;
 use App\Services\PolicyService;
 use App\Services\Reseller\ResellerService;
+use App\Support\Mobile;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -34,7 +36,42 @@ class CustomerAuthController extends Controller
         }
         $request->session()->regenerate();
 
+        // Reseller-created customer signing in with the auto-generated password → must choose their own first.
+        if ($request->user('web')->must_change_password) {
+            return redirect()->route('password.first');
+        }
+
         return redirect()->intended(route('dashboard'));
+    }
+
+    /** First login with an auto-generated password: set own password + accept the terms. */
+    public function showFirstPassword(Request $request)
+    {
+        $user = $request->user('web');
+        if (! $user->must_change_password) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.customer.first-password', ['user' => $user, 'policies' => PolicyPage::requiredFor('signup')]);
+    }
+
+    public function firstPassword(Request $request, PolicyService $policies)
+    {
+        $user = $request->user('web');
+        if (! $user->must_change_password) {
+            return redirect()->route('dashboard');
+        }
+        $request->validate([
+            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers(),
+                fn ($a, $v, $fail) => Hash::check($v, $user->password) ? $fail('Choose a new password, different from the temporary one.') : null],
+            'accept_terms' => 'accepted', 'accept_privacy' => 'accepted',
+        ]);
+        $user->forceFill(['password' => $request->password, 'must_change_password' => false, 'remember_token' => Str::random(60),
+            'email_verified_at' => $user->email_verified_at ?? now()])->save();
+        $policies->recordRequired('customer', $user->id, 'signup', $request->ip());
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard')->with('status', 'Your password is set. Welcome to Apollo Review!');
     }
 
     public function showRegister(Request $request)
@@ -47,6 +84,8 @@ class CustomerAuthController extends Controller
 
     public function register(Request $request, PolicyService $policies, ResellerService $resellers)
     {
+        // Same canonical format as reseller-added customers, so "+91 98…" and "98…" count as the same number.
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile'))]);
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'business_name' => 'required|string|max:160',
@@ -131,7 +170,8 @@ class CustomerAuthController extends Controller
     {
         $request->validate(['token' => 'required', 'email' => 'required|email', 'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()]]);
         $status = Password::broker('users')->reset($request->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password) {
-            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            // Choosing a password via the reset link also clears the "must change temporary password" flag.
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60), 'must_change_password' => false])->save();
             event(new PasswordReset($user));
         });
 
@@ -140,7 +180,7 @@ class CustomerAuthController extends Controller
             : back()->withErrors(['email' => __($status)]);
     }
 
-    /** Reseller-invited customers activate their own account and choose their own password. */
+    /** Old-style reseller invitations (activation link) keep working: the customer chooses their own password. */
     public function showActivation(string $token)
     {
         $user = $this->invited($token);
@@ -152,7 +192,7 @@ class CustomerAuthController extends Controller
     {
         $user = $this->invited($token);
         $request->validate(['password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()], 'accept_terms' => 'accepted', 'accept_privacy' => 'accepted']);
-        $user->forceFill(['password' => $request->password, 'activation_token' => null, 'activation_expires_at' => null, 'email_verified_at' => now()])->save();
+        $user->forceFill(['password' => $request->password, 'activation_token' => null, 'activation_expires_at' => null, 'email_verified_at' => now(), 'must_change_password' => false])->save();
         $policies->recordRequired('customer', $user->id, 'signup', $request->ip());
         Auth::guard('web')->login($user);
         $request->session()->regenerate();

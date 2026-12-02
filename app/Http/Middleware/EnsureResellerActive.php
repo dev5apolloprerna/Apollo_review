@@ -11,11 +11,16 @@ class EnsureResellerActive
 {
     public function handle(Request $request, Closure $next, string $feature = 'any')
     {
-        $reseller = $request->user('reseller')?->reseller;
+        $user = $request->user('reseller');
+        $reseller = $user?->reseller;
         if (! $reseller) {
             Auth::guard('reseller')->logout();
 
             return redirect()->route('reseller.login');
+        }
+        // Admin-created accounts start with an emailed temporary password — nothing else works until it is changed.
+        if ($user->must_change_password) {
+            return redirect()->route('reseller.first-login');
         }
         if (! $reseller->isOperational()) {
             if (in_array($reseller->status, ['rejected', 'terminated'], true)) {

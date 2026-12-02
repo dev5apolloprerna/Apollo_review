@@ -4,11 +4,28 @@ namespace App\Services\Tax;
 
 use App\Models\BillingProfile;
 use App\Models\CompanyTaxProfile;
+use App\Models\Setting;
 use App\Models\TaxCategory;
 use App\Support\Gstin;
 
 class TaxService
 {
+    /**
+     * GST is optional: Admin → Settings → Tax & invoicing → "Charge GST on sales".
+     * When OFF, every sale is charged at the listed price with 0% GST (no CGST / SGST / IGST),
+     * and invoices are issued as a plain "Invoice" instead of a "Tax Invoice".
+     */
+    public function enabled(): bool
+    {
+        return Setting::bool('gst.enabled', true);
+    }
+
+    /** GST rate to charge for a category right now: the category rate when GST is on, otherwise 0. */
+    public function rateFor(TaxCategory $category): string
+    {
+        return $this->enabled() ? (string) $category->gst_rate : '0';
+    }
+
     /** Effective-dated lookup: the rate in force on the supply date is used; history is never rewritten. */
     public function category(string $code, ?\DateTimeInterface $on = null): TaxCategory
     {
@@ -38,7 +55,9 @@ class TaxService
     {
         $c = $this->company($on);
 
-        return $c->only(['legal_name', 'trade_name', 'gstin', 'pan', 'address', 'state', 'state_code', 'country', 'billing_email', 'contact_number', 'logo_path', 'authorized_signatory', 'invoice_footer', 'invoice_prefix', 'credit_note_prefix', 'receipt_prefix', 'einvoicing_applicable', 'is_production_ready']);
+        return $c->only(['legal_name', 'trade_name', 'gstin', 'pan', 'address', 'state', 'state_code', 'country', 'billing_email', 'contact_number', 'logo_path', 'authorized_signatory', 'invoice_footer', 'invoice_prefix', 'credit_note_prefix', 'receipt_prefix', 'einvoicing_applicable', 'is_production_ready'])
+            // Frozen on the invoice so old invoices keep their GST layout even if the switch changes later.
+            + ['gst_enabled' => $this->enabled()];
     }
 
     public static function billingSnapshot(BillingProfile $b): array

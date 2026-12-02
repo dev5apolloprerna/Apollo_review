@@ -10,11 +10,11 @@ class ResellerUser extends Authenticatable
 {
     use Notifiable;
 
-    protected $guarded = ['id', 'reseller_id', 'role'];
+    protected $guarded = ['id', 'reseller_id', 'role', 'must_change_password'];
 
     protected $hidden = ['password', 'remember_token'];
 
-    protected $casts = ['password' => 'hashed'];
+    protected $casts = ['password' => 'hashed', 'must_change_password' => 'boolean', 'credentials_sent_at' => 'datetime'];
 
     public function reseller()
     {

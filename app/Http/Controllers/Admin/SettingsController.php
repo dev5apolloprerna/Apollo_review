@@ -72,8 +72,9 @@ class SettingsController extends Controller
             'einvoicing_applicable' => 'boolean', 'invoice_footer' => 'nullable|string|max:1000', 'effective_from' => 'required|date',
             'is_production_ready' => 'boolean', 'logo' => 'nullable|image|max:1024',
         ]);
-        if (! empty($data['is_production_ready']) && empty($data['gstin'])) {
-            throw ValidationException::withMessages(['gstin' => 'A valid GSTIN is required before enabling live invoicing.']);
+        // GST optional: a GSTIN is only needed for live invoicing while "Charge GST on sales" is ON.
+        if (! empty($data['is_production_ready']) && empty($data['gstin']) && Setting::bool('gst.enabled', true)) {
+            throw ValidationException::withMessages(['gstin' => 'A valid GSTIN is required before enabling live invoicing (or switch off "Charge GST on sales" in Settings → Tax & invoicing).']);
         }
         $data['state'] = Gstin::STATES[$data['state_code']];
         $data['gstin'] = isset($data['gstin']) ? strtoupper($data['gstin']) : null;

@@ -3,10 +3,12 @@
 namespace App\Services\Reseller;
 
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Refund;
 use App\Models\Reseller;
 use App\Models\ResellerCommissionRule;
 use App\Models\ResellerCommissionTransaction;
+use App\Models\ResellerProductDiscount;
 use App\Models\Setting;
 use App\Services\Notifier;
 use App\Support\CommissionMath;
@@ -18,8 +20,11 @@ use Illuminate\Support\Facades\DB;
  * Commission engine (Model A).
  *  - Only on verified-paid orders of customers attributed to a commission-enabled reseller.
  *  - Basis = GST-exclusive taxable value after discounts; never GST, shipping, refunds, complimentary grants.
+ *  - Orders the reseller paid itself get the discount up front instead (see CheckoutService ctx reseller_pays).
+ *  - Rate: the reseller's product-wise discount (set by Admin at onboarding) wins; otherwise the generic
+ *    Commission Rules (reseller+plan > reseller > global+plan > global).
  *  - One earning per order item (unique dedupe_key) → repeated webhooks cannot duplicate commission.
- *  - Rule snapshot stored on the entry → later rate changes never alter earned commission.
+ *  - Rate snapshot stored on the entry → later rate changes never alter earned commission.
  *  - Refunds create reversal entries; originals are never deleted.
  */
 class CommissionService
@@ -35,6 +40,11 @@ class CommissionService
             if (! ($order->channel === 'reseller_wallet' && Setting::bool('reseller.commission_on_wallet_orders', false))) {
                 return;
             }
+        }
+        // Reseller paid for its customer online: the product-wise discount was already taken off the price,
+        // so no commission is earned on top of it (otherwise the reseller would be paid twice).
+        if ($order->purchaser_type === 'reseller' && $order->channel === 'reseller_referral') {
+            return;
         }
         $reseller = Reseller::find($order->reseller_id);
         if (! $reseller || ! $reseller->commission_enabled || ! $reseller->isOperational()) {
@@ -52,16 +62,16 @@ class CommissionService
             if ($item->item_type === 'subscription_renewal' && ! $reseller->renewal_commission_enabled) {
                 continue;
             }
-            $rule = $this->ruleFor($reseller, $item->item_type, $item->item_id);
-            if (! $rule) {
+            $terms = $this->termsFor($reseller, $item);
+            if (! $terms) {
                 continue;
             }
             $basis = $item->taxable_amount;
-            if ($rule->deduct_gateway_fees) {
+            if ($terms['deduct_gateway_fees']) {
                 $fee = (int) $order->payments()->where('status', 'captured')->sum(DB::raw('COALESCE(gateway_fee,0)'));
                 $basis -= Money::divRound($fee * $item->total_amount, max(1, $order->total_amount));
             }
-            $amount = CommissionMath::amount(max(0, $basis), $rule->calc_type, $rule->value, $item->quantity);
+            $amount = CommissionMath::amount(max(0, $basis), $terms['calc_type'], $terms['value'], $item->quantity);
             if ($amount <= 0) {
                 continue;
             }
@@ -70,7 +80,8 @@ class CommissionService
                     'reseller_id' => $reseller->id, 'business_account_id' => $order->business_account_id,
                     'order_id' => $order->id, 'order_item_id' => $item->id, 'entry_type' => 'earning',
                     'basis_amount' => $basis, 'amount' => $amount, 'status' => 'pending', 'hold_until' => now()->addDays($holdDays),
-                    'rule_snapshot' => ['rule_id' => $rule->id, 'item_type' => $item->item_type, 'calc_type' => $rule->calc_type, 'value' => (string) $rule->value, 'basis' => 'taxable_after_discount'.($rule->deduct_gateway_fees ? '_less_gateway_fees' : '')],
+                    'rule_snapshot' => $terms['snapshot'] + ['item_type' => $item->item_type, 'calc_type' => $terms['calc_type'], 'value' => (string) $terms['value'],
+                        'basis' => 'taxable_after_discount'.($terms['deduct_gateway_fees'] ? '_less_gateway_fees' : '')],
                     'dedupe_key' => 'earn:'.$item->id,
                 ]);
             } catch (QueryException) {
@@ -79,6 +90,31 @@ class CommissionService
             DB::afterCommit(fn () => $this->notifier->send('reseller_commission_pending', $reseller->users()->first(),
                 ['amount' => inr($tx->amount), 'customer' => $order->businessAccount?->name, 'release_on' => $tx->hold_until->format('d M Y')], "comm_pending:{$tx->id}"));
         }
+    }
+
+    /**
+     * Which rate applies to this order item.
+     * 1. Reseller's product-wise discount for this exact product (plan / AI package / stand).
+     *    If it exists but is marked "not on renewals", a renewal earns nothing for that product.
+     * 2. Otherwise the generic Commission Rules.
+     *
+     * @return array{calc_type:string,value:string|float,deduct_gateway_fees:bool,snapshot:array}|null
+     */
+    public function termsFor(Reseller $reseller, OrderItem $item): ?array
+    {
+        $discount = ResellerProductDiscount::forItem($reseller->id, $item->item_type, $item->item_id);
+        if ($discount) {
+            if ($item->item_type === 'subscription_renewal' && ! $discount->applies_to_renewal) {
+                return null;
+            }
+
+            return ['calc_type' => $discount->discount_type, 'value' => $discount->value, 'deduct_gateway_fees' => false,
+                'snapshot' => ['source' => 'reseller_product_discount', 'discount_id' => $discount->id]];
+        }
+        $rule = $this->ruleFor($reseller, $item->item_type, $item->item_id);
+
+        return $rule ? ['calc_type' => $rule->calc_type, 'value' => $rule->value, 'deduct_gateway_fees' => (bool) $rule->deduct_gateway_fees,
+            'snapshot' => ['source' => 'commission_rule', 'rule_id' => $rule->id]] : null;
     }
 
     /** Most specific active, approved rule wins: reseller+plan > reseller > global+plan > global. */

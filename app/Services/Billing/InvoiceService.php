@@ -13,13 +13,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Issues one GST tax invoice per paid order (unique order_id enforces "no duplicates").
+ * Issues one invoice per paid order (unique order_id enforces "no duplicates").
  * Amounts, tax, supplier and recipient are copied as immutable snapshots.
  * Complimentary grants never reach this service, so they never create invoices or revenue.
+ *
+ * GST optional: when "Charge GST on sales" is OFF the invoice is titled "Invoice" and shows no GST columns.
+ * The choice is frozen in supplier_snapshot.gst_enabled, so older invoices keep their original layout.
  */
 class InvoiceService
 {
     public function __construct(private TaxService $tax, private DocumentSequence $sequence) {}
+
+    /** "Tax Invoice" when GST was charged on this invoice, otherwise "Invoice". Old invoices (no flag) stay "Tax Invoice". */
+    public static function title(Invoice $invoice): string
+    {
+        return ($invoice->supplier_snapshot['gst_enabled'] ?? true) ? 'Tax Invoice' : 'Invoice';
+    }
 
     public function issueForOrder(Order $order, ?Payment $payment = null): Invoice
     {
@@ -75,7 +84,7 @@ class InvoiceService
         }
         $content = Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice->load('items'), 'words' => AmountInWords::inr($invoice->total_amount + $invoice->round_off),
-            'title' => 'Tax Invoice',
+            'title' => self::title($invoice),
         ])->setPaper('a4')->output();
         $path = 'invoices/'.$invoice->financial_year.'/'.str_replace('/', '-', $invoice->number).'.pdf';
         $disk->put($path, $content);
@@ -88,7 +97,7 @@ class InvoiceService
     {
         $this->pdf($invoice);
         $recipient = $invoice->business_account_id ? $invoice->businessAccount->owner : $invoice->reseller?->users()->first();
-        $recipient?->notify(new DocumentNotification('Tax Invoice', $invoice->number, $invoice->fresh()->pdf_path));
+        $recipient?->notify(new DocumentNotification(self::title($invoice), $invoice->number, $invoice->fresh()->pdf_path));
         $invoice->update(['emailed_at' => now()]);
     }
 }

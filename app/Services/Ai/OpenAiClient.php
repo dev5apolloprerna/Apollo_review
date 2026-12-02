@@ -10,10 +10,53 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Centralised OpenAI Responses API client with JSON-schema structured outputs.
+ *
+ * Configuration (Admin → AI Management → "AI connection"):
+ *   - API key: saved ENCRYPTED in the settings table (ai.openai_api_key); falls back to OPENAI_API_KEY in .env
+ *   - Base URL: ai.base_url → services.openai.base_url → https://api.openai.com/v1
+ *   - Model: ai.model (default gpt-4.1-mini)
+ *   - On/off: ai.enabled
  * The API key stays on the server; prompts and customer text are never written to logs.
  */
 class OpenAiClient
 {
+    public const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+
+    public function apiKey(): ?string
+    {
+        $key = Setting::get('ai.openai_api_key') ?: config('services.openai.key');
+
+        return is_string($key) && trim($key) !== '' ? trim($key) : null;
+    }
+
+    /** Where the key comes from: 'admin', 'env' or null (not configured). */
+    public function keySource(): ?string
+    {
+        if (is_string($k = Setting::get('ai.openai_api_key')) && trim($k) !== '') {
+            return 'admin';
+        }
+
+        return config('services.openai.key') ? 'env' : null;
+    }
+
+    public function baseUrl(): string
+    {
+        $url = Setting::get('ai.base_url') ?: config('services.openai.base_url') ?: self::DEFAULT_BASE_URL;
+
+        return rtrim((string) $url, '/');
+    }
+
+    public function enabled(): bool
+    {
+        return Setting::bool('ai.enabled', true);
+    }
+
+    /** AI can be used: switched on and an API key is present. */
+    public function isConfigured(): bool
+    {
+        return $this->enabled() && $this->apiKey() !== null;
+    }
+
     /**
      * @param  array<string,mixed>  $schema  JSON schema for the structured output
      * @param  array<string,mixed>  $context  ids for usage logging
@@ -23,12 +66,15 @@ class OpenAiClient
      */
     public function structured(string $requestType, string $systemPrompt, string $userContent, string $schemaName, array $schema, array $context = []): array
     {
-        $key = config('services.openai.key');
+        if (! $this->enabled()) {
+            throw new AiException('disabled', 'AI is switched off in Admin → AI Management.');
+        }
+        $key = $this->apiKey();
         if (! $key) {
-            throw new AiException('not_configured', 'AI service is not configured.');
+            throw new AiException('not_configured', 'AI service is not configured. Add the OpenAI API key in Admin → AI Management.');
         }
         $model = Setting::get('ai.model', 'gpt-4.1-mini');
-        $timeout = Setting::int('ai.timeout_seconds', 20);
+        $timeout = Setting::int('ai.timeout_seconds', 25);
         $retries = Setting::int('ai.retry_limit', 1);
         $maxOut = Setting::int('ai.max_output_tokens', 800);
         $started = microtime(true);
@@ -38,7 +84,8 @@ class OpenAiClient
 
         try {
             $response = Http::withToken($key)
-                ->baseUrl(config('services.openai.base_url'))
+                ->baseUrl($this->baseUrl())
+                ->acceptJson()
                 ->timeout($timeout)
                 ->retry($retries + 1, 400, fn ($e) => $e instanceof ConnectionException || ($e->response?->status() ?? 0) >= 500 || ($e->response?->status() ?? 0) === 429, throw: false)
                 ->post('/responses', [
@@ -56,14 +103,24 @@ class OpenAiClient
         }
 
         if (! $response->successful()) {
-            $code = $response->status() === 429 ? 'rate_limited' : 'http_'.$response->status();
+            $code = match (true) {
+                $response->status() === 401 => 'invalid_key',
+                $response->status() === 429 => 'rate_limited',
+                default => 'http_'.$response->status(),
+            };
             $this->logUsage($log + ['status' => 'failed', 'error_code' => $code], 0, 0, $started);
-            throw new AiException($code, 'The AI service is temporarily unavailable.');
+            // Keep the provider's own message for the admin "Test connection" screen (never shown to end customers).
+            throw new AiException($code, 'The AI service is temporarily unavailable.', (string) ($response->json('error.message') ?? ''));
         }
 
         $json = $response->json();
         $in = (int) data_get($json, 'usage.input_tokens', 0);
         $out = (int) data_get($json, 'usage.output_tokens', 0);
+        if (data_get($json, 'status') === 'incomplete') {
+            // Usually max_output_tokens too low (reasoning models spend tokens "thinking" before writing).
+            $this->logUsage($log + ['status' => 'failed', 'error_code' => 'incomplete_output'], $in, $out, $started);
+            throw new AiException('incomplete_output', 'The AI response was cut off.', 'Reason: '.data_get($json, 'incomplete_details.reason', 'unknown').'. Increase "max output tokens" in AI Management (e.g. 2000 for gpt-5.x models).');
+        }
         $text = $json['output_text'] ?? collect(data_get($json, 'output', []))
             ->flatMap(fn ($o) => $o['content'] ?? [])->firstWhere('type', 'output_text')['text'] ?? null;
         $refusal = collect(data_get($json, 'output', []))->flatMap(fn ($o) => $o['content'] ?? [])->firstWhere('type', 'refusal');

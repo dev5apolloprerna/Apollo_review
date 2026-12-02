@@ -43,6 +43,10 @@ class OnboardingController extends Controller
 
     public function show(int $step)
     {
+        // Still on the reseller's auto-generated password → set own password first.
+        if (auth('web')->user()?->must_change_password) {
+            return redirect()->route('password.first');
+        }
         $account = current_business();
         // Setup already finished → never show the setup wizard again.
         if ($account->onboarded_at || $account->campaigns()->where('status', 'active')->exists()) {
@@ -71,6 +75,9 @@ class OnboardingController extends Controller
 
     public function store(Request $request, int $step, QuestionGenerator $generator)
     {
+        if ($request->user('web')?->must_change_password) {
+            return redirect()->route('password.first');
+        }
         $account = current_business();
         if ($account->onboarded_at) {
             return redirect()->route('dashboard');

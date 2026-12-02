@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Customer;
 use Illuminate\Support\Facades\Route;
 
@@ -8,6 +9,10 @@ use Illuminate\Support\Facades\Route;
 | no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
 */
 Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(function () {
+    // Reseller-created customers sign in with an auto-generated password and must set their own here first.
+    Route::get('/set-password', [CustomerAuthController::class, 'showFirstPassword'])->name('password.first');
+    Route::put('/set-password', [CustomerAuthController::class, 'firstPassword'])->middleware('throttle:10,10')->name('password.first.update');
+
     Route::get('/onboarding/{step}', [Customer\OnboardingController::class, 'show'])->whereNumber('step')->name('onboarding.show');
     Route::post('/onboarding/{step}', [Customer\OnboardingController::class, 'store'])->whereNumber('step')->name('onboarding.store');
 
