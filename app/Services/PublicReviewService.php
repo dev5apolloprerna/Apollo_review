@@ -20,8 +20,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * End-customer flow. No review gating: every customer — whatever they answered — can generate a draft,
- * write their own, or go straight to Google. Sentiment is preserved, never steered.
+ * End-customer flow: star rating → service / product → the questions the business set up for that rating
+ * (business account → Questions & Rating Flow). For EVERY rating the customer gets three choices:
+ * Option 1 (AI, concise), Option 2 (AI, detailed) and Option 3 (write their own). Only 4–5★ see the Google button.
  */
 class PublicReviewService
 {
@@ -57,11 +58,17 @@ class PublicReviewService
     }
 
     /** @param array<int|string,mixed> $answers keyed by question id */
-    public function submit(FeedbackSession $session, array $answers, ?string $comments): void
+    public function submit(FeedbackSession $session, array $answers, ?string $comments, ?int $productServiceId = null): void
     {
         if ($session->completed_at) {
             // Double tap / retry after a slow network: the answers are already saved, so this is not an error.
             return;
+        }
+        // Step 2 choice: keep the service / product the customer finally selected (only one of this campaign's items).
+        if ($productServiceId !== null && $productServiceId !== $session->business_products_service_id
+            && $session->campaign->productsServices()->whereKey($productServiceId)->exists()) {
+            $session->update(['business_products_service_id' => $productServiceId]);
+            $session->unsetRelation('productService');
         }
         $questions = Question::where('questionnaire_version_id', $session->questionnaire_version_id)->where('is_active', true)->orderBy('sort_order')->get();
         // Rating-based flow: the overall rating decides which follow-up questions were asked.
@@ -240,7 +247,7 @@ class PublicReviewService
         ]);
     }
 
-    /** Store the customer's own final review text (written, or an AI draft they edited). */
+    /** Store the customer's own final review text (written, or an AI option they picked / edited). */
     public function saveReview(FeedbackSession $session, ?string $text, bool $toGoogle): void
     {
         if (! $session->completed_at) {
@@ -283,7 +290,127 @@ class PublicReviewService
     }
 
     /**
-     * @return array{ok:bool,review?:string,error?:string,code?:string,remaining_regenerations?:int}
+     * Selected questions + answers for this session, plus the text to copy for Google (the AI review when given).
+     * `reviews` holds every AI option (two when AI worked); `review` / `copy_text` is the first one.
+     * `fallback_reviews` always holds two professional suggestions built from the answers, used when AI is off / fails.
+     *
+     * @param  list<string>  $reviews
+     * @return array{business:string,product_or_service:?string,rating:?int,rating_max:?int,selections:list<array>,review:?string,reviews:list<string>,fallback_reviews:list<string>,copy_text:string}
+     */
+    public function responsePayload(FeedbackSession $session, array $reviews = []): array
+    {
+        $selections = $this->generator->selections($session);
+        $profile = $session->campaign->profile;
+        $review = $reviews[0] ?? null;
+        // Suggestions follow the question order, include the chosen service / product and match the rating.
+        $fallback = self::fallbackOptions($profile->name, $session->productService?->name, $selections, $session->rating_bucket ?: 'good');
+
+        return [
+            'business' => $profile->name,
+            'product_or_service' => $session->productService?->name,
+            'rating' => $session->overall_rating,
+            'rating_max' => $session->overall_rating_max,
+            'selections' => $selections,
+            'review' => $review,
+            'reviews' => array_values($reviews),
+            'fallback_reviews' => $fallback,
+            'copy_text' => $review ?: $fallback[0],
+        ];
+    }
+
+    /** Back-compat: the first (concise) professional suggestion built from the answers. */
+    public static function fallbackReview(string $business, ?string $item, array $selections, string $bucket = 'good'): string
+    {
+        return self::fallbackOptions($business, $item, $selections, $bucket)[0];
+    }
+
+    /**
+     * Two professional review suggestions built only from the customer's answers, for when AI is off or fails.
+     * The wording follows the rating group (good / average / poor) and the question order; nothing is invented.
+     *
+     * @return array{0:string,1:string} [concise, detailed]
+     */
+    public static function fallbackOptions(string $business, ?string $item, array $selections, string $bucket = 'good'): array
+    {
+        $picks = [];
+        $notes = [];
+        foreach ($selections as $s) {
+            if (in_array($s['type'], ['star_rating', 'emoji_rating', 'yes_no', 'like_dislike'], true)) {
+                continue;
+            }
+            if (in_array($s['type'], ['short_text', 'long_text'], true)) {
+                $n = trim($s['answer']);
+                if ($n !== '') {
+                    $n = mb_strtoupper(mb_substr($n, 0, 1)).mb_substr($n, 1);
+                    $notes[] = preg_match('/[.!?]$/u', $n) ? $n : $n.'.';
+                }
+
+                continue;
+            }
+            foreach ($s['selected'] as $v) {
+                $v = trim((string) $v);
+                if ($v !== '' && $v !== $item && ! in_array($v, $picks, true)) {
+                    $picks[] = $v;
+                }
+            }
+        }
+        $list = self::naturalList(array_map(fn ($p) => self::phrase($p), $picks));
+        $notesText = $notes ? ' '.implode(' ', $notes) : '';
+        $it = $item ? self::phrase($item) : null;
+        $visit = "I recently visited {$business}".($it ? " for {$it}" : '');
+
+        if ($bucket === 'poor') {
+            return [
+                "{$visit}, and unfortunately the experience did not meet my expectations.".($list ? " My main concerns were {$list}." : '').$notesText,
+                "My recent experience with {$business}".($it ? " ({$it})" : '').' was disappointing.'.($list ? " The issues I faced were {$list}." : '').$notesText
+                    .' I hope these points are addressed so that future visits are better.',
+            ];
+        }
+        if ($bucket === 'average') {
+            return [
+                "{$visit}. The experience was satisfactory overall, though there is room for improvement.".($list ? " It would have been better with {$list}." : '').$notesText,
+                "My recent experience with {$business}".($it ? " ({$it})" : '').' was average.'.($list ? " A few things could be improved, particularly {$list}." : '').$notesText
+                    .' With these improvements, the overall experience would be much better.',
+            ];
+        }
+
+        return [
+            "{$visit} and had a good experience.".($list ? " I particularly appreciated the {$list}." : '').$notesText,
+            "My recent experience with {$business} was a pleasant one.".($it ? " I visited for {$it}." : '').($list ? " What stood out most was the {$list}." : '').$notesText
+                .' Overall, I was satisfied with how everything was handled.',
+        ];
+    }
+
+    /** "Friendly staff" / "General Service" → "friendly staff" / "general service"; acronyms and names ("AC room") stay as typed. */
+    private static function phrase(string $v): string
+    {
+        $words = preg_split('/\s+/u', trim($v));
+        foreach ($words as $w) {
+            if (! preg_match('/^[\p{Lu}]?[\p{Ll}\p{M}\/&\-]*$/u', $w)) {
+                return $v; // contains an acronym, number or odd capitalisation: keep exactly
+            }
+        }
+
+        return mb_strtolower($v);
+    }
+
+    /** ['a','b','c'] → "a, b and c" */
+    private static function naturalList(array $items): string
+    {
+        $items = array_values($items);
+        if (count($items) <= 1) {
+            return $items[0] ?? '';
+        }
+        $last = array_pop($items);
+
+        return implode(', ', $items).' and '.$last;
+    }
+
+    /**
+     * Two AI review options from one AI call (one allowance unit). Each call is one "attempt"; both options of an
+     * attempt are stored as ReviewDraft rows with the same attempt number, so regeneration limits are unchanged.
+     *
+     * @return array{ok:bool,review?:string,reviews?:list<string>,error?:string,code?:string,remaining_regenerations?:int,selections?:array,copy_text?:string}
      */
     public function generate(FeedbackSession $session, string $requestId): array
     {
@@ -291,46 +418,51 @@ class PublicReviewService
         if (! $session->completed_at) {
             return ['ok' => false, 'code' => 'incomplete', 'error' => 'Please answer the questions first.'];
         }
+        // Failures still return the selected answers + ready-to-copy suggestions built from them.
+        $fail = fn (string $code, string $error) => ['ok' => false, 'code' => $code, 'error' => $error] + $this->responsePayload($session);
+
         if (! $this->entitlements->canGenerateAi($campaign)) {
-            return ['ok' => false, 'code' => 'unavailable', 'error' => 'AI drafting is not available right now. You can still write your own review.'];
+            return $fail('unavailable', 'AI drafting is not available right now. You can use a suggestion below or write your own review.');
         }
         $sub = $this->entitlements->currentFor($campaign);
-        $attempts = $session->drafts()->count();
+        $attempts = (int) $session->drafts()->max('attempt');
         $maxRegens = (int) $sub->snapshot('regeneration_allowance', Setting::int('ai.regenerations_per_session', 2));
         if ($attempts > $maxRegens) {
-            return ['ok' => false, 'code' => 'regen_limit', 'error' => 'You have reached the regeneration limit. You can edit the draft yourself.'];
+            return $fail('regen_limit', 'You have reached the regeneration limit. You can edit the draft yourself.');
         }
 
         $this->event($campaign, $attempts ? 'regenerated' : 'ai_requested', $session);
         try {
             $reservation = $this->allowance->reserve($sub, hash('sha256', $session->uuid.'|'.$requestId), $session->id);
         } catch (AllowanceExhaustedException) {
-            return ['ok' => false, 'code' => 'unavailable', 'error' => 'AI drafting is not available right now. You can still write your own review.'];
+            return $fail('unavailable', 'AI drafting is not available right now. You can use a suggestion below or write your own review.');
         } catch (\App\Services\Ai\DuplicateRequestException $e) {
             return ['ok' => false, 'code' => 'duplicate', 'error' => $e->getMessage()];
         }
 
         try {
-            $text = $this->generator->generate($session, $attempts > 0);
+            $reviews = $this->generator->generateOptions($session, $attempts > 0);
         } catch (AiException $e) {
             $this->allowance->release($reservation);
             $this->event($campaign, 'ai_failed', $session);
 
-            return ['ok' => false, 'code' => 'ai_failed', 'error' => 'We could not create a draft right now. Please try again or write your own review.'];
+            return $fail('ai_failed', 'We could not create an AI draft right now. You can use a suggestion below or write your own review.');
         } catch (\Throwable $e) {
             $this->allowance->release($reservation);
             report($e);
             $this->event($campaign, 'ai_failed', $session);
 
-            return ['ok' => false, 'code' => 'ai_failed', 'error' => 'We could not create a draft right now. Please try again or write your own review.'];
+            return $fail('ai_failed', 'We could not create an AI draft right now. You can use a suggestion below or write your own review.');
         }
 
         $this->allowance->consume($reservation);
-        ReviewDraft::create(['feedback_session_id' => $session->id, 'content' => $text, 'language' => $session->language, 'attempt' => $attempts + 1]);
+        foreach ($reviews as $text) {
+            ReviewDraft::create(['feedback_session_id' => $session->id, 'content' => $text, 'language' => $session->language, 'attempt' => $attempts + 1]);
+        }
         $this->event($campaign, 'ai_success', $session);
         $this->trials->afterGeneration($sub);
 
-        return ['ok' => true, 'review' => $text, 'remaining_regenerations' => max(0, $maxRegens - $attempts)];
+        return ['ok' => true] + $this->responsePayload($session, $reviews) + ['remaining_regenerations' => max(0, $maxRegens - $attempts)];
     }
 
     /** Simple per-IP throttle on the public endpoints in addition to route rate-limiters. */

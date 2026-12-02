@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Checkout')
 @section('content')
+@php $gstOn = gst_enabled(); @endphp
 <h1 class="h1 mb-4">Checkout</h1>
 
 @if (! $cart)
@@ -13,7 +14,7 @@
                     <input type="radio" name="plan" value="{{ $p->id }}" required class="mr-2">
                     <span class="font-semibold">{{ $p->name }}</span>
                     <div class="mt-1 text-2xl font-bold">{{ inr(app(\App\Services\Billing\PricingService::class)->planPrice($p)) }}</div>
-                    <div class="text-xs text-slate-500">{{ $p->duration }} {{ $p->duration_unit }}s · {{ number_format($p->ai_allowance) }} AI drafts · incl. GST</div>
+                    <div class="text-xs text-slate-500">{{ $p->duration }} {{ $p->duration_unit }}s · {{ number_format($p->ai_allowance) }} AI drafts @if ($gstOn)· incl. GST @endif</div>
                 </label>
             @endforeach
         </div>
@@ -22,7 +23,7 @@
 @elseif ($billingProfiles->isEmpty())
     <div class="card max-w-2xl">
         <h2 class="h2">Add billing details</h2>
-        <p class="muted">Required for your GST tax invoice.</p>
+        <p class="muted">{{ $gstOn ? 'Required for your GST tax invoice.' : 'Required for your invoice.' }}</p>
         @include('customer.billing.profile-fields', ['profile' => new \App\Models\BillingProfile(['country' => 'India']), 'action' => route('billing-profiles.store'), 'method' => 'POST', 'returnTo' => request()->fullUrl()])
     </div>
 @else
@@ -50,7 +51,7 @@
                 <select name="ship_state_code" class="input">@foreach ($states as $c => $s)<option value="{{ $c }}" @selected(old('ship_state_code', request('ship_state_code', '24')) == $c)>{{ $s }}</option>@endforeach</select>
                 <input name="ship_pin" required placeholder="PIN code" maxlength="6" class="input" value="{{ old('ship_pin', request('ship_pin')) }}">
             </div>
-            <p class="help mt-2">GST for goods is based on the delivery state.</p>
+            @if ($gstOn)<p class="help mt-2">GST for goods is based on the delivery state.</p>@endif
         </div>
         @endif
         <div class="card space-y-3">
@@ -75,17 +76,21 @@
                 @endforeach
             </ul>
             <dl class="mt-4 space-y-1 border-t pt-3 text-sm">
-                <div class="flex justify-between"><dt>Taxable value</dt><dd>{{ inr($preview['taxable_amount']) }}</dd></div>
-                @if ($preview['is_interstate'])
-                    <div class="flex justify-between"><dt>IGST</dt><dd>{{ inr($preview['igst_amount']) }}</dd></div>
-                @else
-                    <div class="flex justify-between"><dt>CGST</dt><dd>{{ inr($preview['cgst_amount']) }}</dd></div>
-                    <div class="flex justify-between"><dt>SGST</dt><dd>{{ inr($preview['sgst_amount']) }}</dd></div>
+                @if ($gstOn)
+                    <div class="flex justify-between"><dt>Taxable value</dt><dd>{{ inr($preview['taxable_amount']) }}</dd></div>
+                    @if ($preview['is_interstate'])
+                        <div class="flex justify-between"><dt>IGST</dt><dd>{{ inr($preview['igst_amount']) }}</dd></div>
+                    @else
+                        <div class="flex justify-between"><dt>CGST</dt><dd>{{ inr($preview['cgst_amount']) }}</dd></div>
+                        <div class="flex justify-between"><dt>SGST</dt><dd>{{ inr($preview['sgst_amount']) }}</dd></div>
+                    @endif
                 @endif
                 @if ($preview['shipping_amount'])<div class="flex justify-between"><dt>Shipping (incl. above)</dt><dd>{{ inr($preview['shipping_amount']) }}</dd></div>@endif
                 <div class="flex justify-between border-t pt-2 text-lg font-bold"><dt>Total</dt><dd>{{ inr($preview['total_amount']) }}</dd></div>
             </dl>
-            <p class="mt-2 text-xs text-slate-500">Place of supply: {{ \App\Support\Gstin::STATES[$preview['place_of_supply']] ?? $preview['place_of_supply'] }}. Prices include GST.</p>
+            @if ($gstOn)
+                <p class="mt-2 text-xs text-slate-500">Place of supply: {{ \App\Support\Gstin::STATES[$preview['place_of_supply']] ?? $preview['place_of_supply'] }}. Prices include GST.</p>
+            @endif
             <button class="btn-primary mt-4 w-full">Proceed to secure payment</button>
         @endif
     </div>

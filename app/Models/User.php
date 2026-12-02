@@ -12,7 +12,7 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
-    protected $guarded = ['id', 'role', 'business_account_id', 'email_verified_at', 'activation_token'];
+    protected $guarded = ['id', 'role', 'business_account_id', 'email_verified_at', 'activation_token', 'must_change_password', 'credentials_sent_at'];
 
     protected $hidden = ['password', 'remember_token', 'activation_token'];
 
@@ -21,6 +21,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at' => 'datetime',
         'mobile_verified_at' => 'datetime',
         'activation_expires_at' => 'datetime',
+        // Reseller-created customers: auto-generated password that must be changed on first login.
+        'must_change_password' => 'boolean',
+        'credentials_sent_at' => 'datetime',
     ];
 
     public function businessAccount()

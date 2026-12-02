@@ -28,6 +28,12 @@ use Illuminate\Validation\ValidationException;
  *   ['type'=>'combo', 'code'=>, 'campaign_id'=>, 'design_id'=>]
  *   ['type'=>'extension', 'campaign_id'=>, 'days'=>, 'price'=>]    (admin-created paid extension only)
  *   ['type'=>'wallet_topup', 'amount'=>]                           (reseller only)
+ *
+ * ctx['reseller_pays'] = true → the reseller pays online for its own customer: the customer price minus the
+ * reseller's product-wise discount (taken up front, so no commission is recorded later). Coupons don't apply.
+ *
+ * GST is optional (Admin → Settings → Tax & invoicing → "Charge GST on sales"). When it is OFF every line is
+ * calculated at 0% GST: the customer pays the listed price and no CGST / SGST / IGST is charged.
  */
 class CheckoutService
 {
@@ -39,12 +45,19 @@ class CheckoutService
     ) {}
 
     /**
-     * @param  array{business_account_id:?int,reseller:?Reseller,purchaser:string,channel:string,payment_method:string,coupon?:?string,auto_renew?:bool,admin?:bool}  $ctx
+     * @param  array{business_account_id:?int,reseller:?Reseller,purchaser:string,channel:string,payment_method:string,coupon?:?string,auto_renew?:bool,admin?:bool,reseller_pays?:bool}  $ctx
      */
     public function build(array $cart, array $billing, ?array $shipping, array $ctx): Order
     {
         if (! $cart) {
             throw ValidationException::withMessages(['cart' => 'Your cart is empty.']);
+        }
+        if (! empty($ctx['reseller_pays'])) {
+            if (! $ctx['reseller'] || ! $ctx['business_account_id'] || ! $ctx['reseller']->ownsCustomer($ctx['business_account_id'])) {
+                abort(404);
+            }
+            $ctx['coupon'] = null;          // the reseller discount replaces coupons
+            $ctx['auto_renew'] = false;     // a card mandate can only be set up by the customer
         }
         $lines = [];
         foreach ($cart as $item) {
@@ -105,7 +118,8 @@ class CheckoutService
                     $hsn = null;
                 } else {
                     $cat = $this->tax->category($l['tax_category_code']);
-                    $calc = $this->gst->line($l['unit_price'], $l['quantity'], $cat->gst_rate, $cat->is_inclusive, $interstate, $l['discount'] ?? 0)->toArray();
+                    // GST optional: rateFor() returns 0 when "Charge GST on sales" is switched off.
+                    $calc = $this->gst->line($l['unit_price'], $l['quantity'], $this->tax->rateFor($cat), $cat->is_inclusive, $interstate, $l['discount'] ?? 0)->toArray();
                     $hsn = $cat->hsn_sac;
                 }
                 $order->items()->create([
@@ -132,9 +146,13 @@ class CheckoutService
         $accountId = $ctx['business_account_id'];
         $reseller = $ctx['reseller'];
         $wallet = $ctx['channel'] === 'reseller_wallet';
+        $resellerPays = ! empty($ctx['reseller_pays']);
         $campaign = null;
         if (! empty($item['campaign_id'])) {
             $campaign = ReviewCampaign::where('business_account_id', $accountId)->findOr($item['campaign_id'], fn () => throw ValidationException::withMessages(['cart' => 'Campaign not found.']));
+        }
+        if ($resellerPays && $item['type'] !== 'plan') {
+            throw ValidationException::withMessages(['cart' => 'Only subscriptions and renewals can be paid for a customer here.']);
         }
 
         switch ($item['type']) {
@@ -159,13 +177,19 @@ class CheckoutService
                     $price = (int) $item['authorized_amount']; // auto-renew charges exactly what the customer authorised
                 }
                 $type = $plan->kind === 'additional_qr' && ! $hadPaid ? 'additional_qr' : ($hadPaid ? 'subscription_renewal' : 'subscription_new');
-
-                return [[
+                $line = [
                     'item_type' => $type, 'item_id' => $plan->id, 'campaign_id' => $campaign->id,
                     'description' => "{$plan->name} — Apollo Review subscription ({$plan->duration} {$plan->duration_unit}s) for QR \"{$campaign->name}\"",
                     'tax_category_code' => $plan->tax_category_code, 'quantity' => 1, 'unit_price' => $price,
                     'meta' => ['plan_code' => $plan->code, 'regular_price' => $plan->regular_price],
-                ]];
+                ];
+                if ($resellerPays) {
+                    $discount = $this->pricing->resellerDiscount($reseller, $type, $plan->id, $price);
+                    $line['discount'] = $discount;
+                    $line['meta'] += ['paid_by_reseller' => true, 'reseller_discount' => $discount];
+                }
+
+                return [$line];
 
             case 'ai_package':
                 $pkg = AiAllowancePackage::where('is_active', true)->findOrFail($item['package_id']);

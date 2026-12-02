@@ -6,12 +6,14 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Reseller portal (/reseller/*) — "reseller" guard, separate session cookie.
+| There is NO public sign-up: resellers are created by Admin (Admin → Resellers → Add reseller)
+| and receive their login ID + temporary password by email.
 */
 Route::middleware('guest:reseller')->controller(ResellerAuthController::class)->group(function () {
     Route::get('/login', 'showLogin')->name('login');
     Route::post('/login', 'login')->middleware('throttle:login');
-    Route::get('/apply', 'showApply')->name('apply');
-    Route::post('/apply', 'apply')->middleware('throttle:register');
+    // Old public links (/reseller/apply) now just land on the partner info page.
+    Route::get('/apply', fn () => redirect()->route('reseller.program'))->name('apply');
     Route::get('/forgot-password', 'showForgot')->name('password.request');
     Route::post('/forgot-password', 'sendReset')->middleware('throttle:5,10')->name('password.email');
     Route::get('/reset-password/{token}', 'showReset')->name('password.reset');
@@ -21,6 +23,9 @@ Route::middleware('guest:reseller')->controller(ResellerAuthController::class)->
 Route::middleware(['auth:reseller', 'noindex'])->group(function () {
     Route::post('/logout', [ResellerAuthController::class, 'logout'])->name('logout');
     Route::get('/pending', [ResellerAuthController::class, 'pending'])->name('pending');
+    // First login with the emailed temporary password → must set own password + accept reseller terms.
+    Route::get('/welcome', [ResellerAuthController::class, 'showFirstLogin'])->name('first-login');
+    Route::put('/welcome', [ResellerAuthController::class, 'firstLogin'])->middleware('throttle:5,10')->name('first-login.update');
 
     Route::middleware('reseller.active')->group(function () {
         Route::get('/dashboard', [Reseller\DashboardController::class, 'index'])->name('dashboard');
@@ -30,8 +35,29 @@ Route::middleware(['auth:reseller', 'noindex'])->group(function () {
         Route::post('/customers', [Reseller\CustomerController::class, 'store'])->middleware('throttle:20,60')->name('customers.store');
         Route::get('/customers/invitations', [Reseller\CustomerController::class, 'invitations'])->name('customers.invitations');
         Route::post('/customers/invitations/{user}/resend', [Reseller\CustomerController::class, 'resend'])->middleware('throttle:5,10')->name('customers.invitations.resend');
-        Route::get('/customers/{account}', [Reseller\CustomerController::class, 'show'])->name('customers.show');
+        Route::get('/customers/{account}', [Reseller\CustomerController::class, 'show'])->whereNumber('account')->name('customers.show');
         Route::post('/customers/{account}/remind/{subscription}', [Reseller\CustomerController::class, 'remind'])->middleware('throttle:10,60')->name('customers.remind');
+
+        // Reseller sets up the customer's full profile: business → services → rating questions → pay → QR → reviews.
+        Route::controller(Reseller\CustomerSetupController::class)->prefix('/customers/{account}')->group(function () {
+            Route::get('/setup', 'show')->whereNumber(['account', 'profile', 'question'])->name('customers.setup');
+            Route::post('/setup/profile', 'saveProfile')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.profile');
+            Route::post('/setup/{profile}/services', 'saveServices')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.services');
+            Route::post('/setup/{profile}/questions/do/{action}', 'questionsAction')->whereNumber(['account', 'profile', 'question'])->whereIn('action', ['ai', 'recommended', 'publish'])->middleware('throttle:20,10')->name('customers.setup.questions.action');
+            Route::post('/setup/{profile}/questions', 'storeQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.store');
+            Route::put('/setup/{profile}/questions/{question}', 'updateQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.update');
+            Route::delete('/setup/{profile}/questions/{question}', 'destroyQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.destroy');
+            Route::post('/setup/{profile}/questions/{question}/move/{dir}', 'moveQuestion')->whereNumber(['account', 'profile', 'question'])->whereIn('dir', ['up', 'down'])->name('customers.setup.questions.move');
+            Route::get('/setup/{profile}/qr/{format}', 'qr')->whereNumber(['account', 'profile', 'question'])->whereIn('format', ['png', 'pdf', 'print'])->name('customers.setup.qr');
+            Route::get('/feedback', 'feedback')->whereNumber(['account', 'profile', 'question'])->name('customers.feedback');
+            Route::get('/feedback/{session}', 'feedbackShow')->whereNumber(['account', 'profile', 'question'])->name('customers.feedback.show');
+        });
+
+        // Reseller pays online for its customer's new subscription / renewal (discount taken up front).
+        Route::get('/customers/{account}/pay', [Reseller\CustomerPaymentController::class, 'form'])->whereNumber('account')->name('customers.pay');
+        Route::post('/customers/{account}/pay', [Reseller\CustomerPaymentController::class, 'store'])->whereNumber('account')->middleware('throttle:20,10')->name('customers.pay.store');
+        Route::get('/customer-payments/{order}/pay', [Reseller\CustomerPaymentController::class, 'pay'])->name('customer-payments.pay');
+        Route::post('/customer-payments/{order}/callback', [Reseller\CustomerPaymentController::class, 'callback'])->name('customer-payments.callback');
 
         Route::get('/referral', [Reseller\DashboardController::class, 'referral'])->name('referral');
         Route::get('/referral/qr.png', [Reseller\DashboardController::class, 'referralQr'])->name('referral.qr');

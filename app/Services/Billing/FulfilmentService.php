@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PhysicalOrder;
+use App\Models\ResellerCommissionTransaction;
 use App\Models\ReviewCampaign;
 use App\Models\Subscription;
 use App\Models\SubscriptionExtension;
@@ -128,6 +129,7 @@ class FulfilmentService
             && Order::where('business_account_id', $order->business_account_id)->whereIn('status', ['fulfilled', 'partially_refunded'])->count() === 1) {
             $this->notifier->send('reseller_customer_converted', $order->reseller->users()->first(), ['customer' => $order->businessAccount?->name], "rs_converted:{$order->business_account_id}");
         }
+        $this->notifyResellerOfRenewal($order);
         if ($order->businessAccount) {
             $owner = $order->businessAccount->owner;
             $types = $order->items->pluck('item_type');
@@ -140,6 +142,26 @@ class FulfilmentService
                 default => 'subscription_purchased',
             };
             $this->notifier->send($key, $owner, ['name' => $owner?->name, 'order' => $order->number, 'amount' => inr($order->total_amount), 'action_url' => route('billing.index')], "order_done_c:{$order->id}");
+        }
+    }
+
+    /** A reseller's customer paid a renewal (manual or card auto-renew) → tell the reseller, with the commission earned. */
+    private function notifyResellerOfRenewal(Order $order): void
+    {
+        if ($order->purchaser_type !== 'customer' || ! $order->reseller) {
+            return;
+        }
+        $user = $order->reseller->users()->first();
+        foreach ($order->items->where('item_type', 'subscription_renewal') as $item) {
+            $commission = ResellerCommissionTransaction::where('order_item_id', $item->id)->where('entry_type', 'earning')->first();
+            $sub = $item->subscription_id ? Subscription::find($item->subscription_id) : null;
+            $this->notifier->send('reseller_customer_renewed', $user, [
+                'name' => $user?->name, 'customer' => $order->businessAccount?->name, 'amount' => inr($item->total_amount),
+                'plan' => $item->meta['plan_code'] ?? '', 'campaign' => $item->campaign?->name ?? '', 'order' => $order->number,
+                'expires_on' => $sub?->expires_at?->format('d M Y') ?? '—',
+                'commission' => $commission ? inr($commission->amount).' (pending, releases '.$commission->hold_until?->format('d M Y').')' : 'not applicable for this renewal',
+                'action_url' => route('reseller.renewals'),
+            ], "rs_renewed:{$item->id}");
         }
     }
 }

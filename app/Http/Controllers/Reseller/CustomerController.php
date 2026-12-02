@@ -9,10 +9,17 @@ use App\Models\User;
 use App\Services\Notifier;
 use App\Services\Reseller\ResellerService;
 use App\Services\Subscription\EntitlementService;
+use App\Support\Mobile;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
-/** Resellers see only their currently assigned customers; never passwords, never unrelated accounts. */
+/**
+ * Resellers see ONLY their currently assigned customers (reseller_customer_assignments.is_current);
+ * never another reseller's customers. Every lookup goes through current_reseller().
+ *
+ * Customers added by a reseller get an AUTO-GENERATED password: it is emailed to the customer and shown to the
+ * reseller ONCE (copy / WhatsApp share). It is never stored in plain text, and the customer must set their own
+ * password on first login.
+ */
 class CustomerController extends Controller
 {
     private function account(int $id): BusinessAccount
@@ -22,11 +29,24 @@ class CustomerController extends Controller
         return BusinessAccount::findOrFail($id);
     }
 
+    /** Shown once on the next page (session flash), never stored. */
+    private function flashLogin(array $result): array
+    {
+        $u = $result['user'];
+
+        return [
+            'business' => $u->businessAccount?->name, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile,
+            'password' => $result['password'], 'login_url' => route('login'), 'emailed' => $result['emailed'],
+        ];
+    }
+
     public function index(Request $request)
     {
         $q = current_reseller()->customers()->with('owner');
-        if ($s = $request->query('q')) {
-            $q->where('business_accounts.name', 'like', '%'.$s.'%');
+        if ($s = trim((string) $request->query('q'))) {
+            $mobile = Mobile::normalize($s);
+            $q->where(fn ($w) => $w->where('business_accounts.name', 'like', '%'.$s.'%')
+                ->orWhereHas('owner', fn ($o) => $o->where('email', 'like', '%'.$s.'%')->when($mobile, fn ($m) => $m->orWhere('mobile', $mobile))));
         }
 
         return view('reseller.customers.index', ['customers' => $q->paginate(25)->withQueryString()]);
@@ -39,30 +59,42 @@ class CustomerController extends Controller
 
     public function store(Request $request, ResellerService $service)
     {
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower((string) $request->input('email'))]);
         $data = $request->validate([
             'business_name' => 'required|string|max:160', 'owner_name' => 'required|string|max:120',
-            'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190', 'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
+            'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190',
+            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            // Deliberately does not say which reseller owns the number.
+            'mobile.unique' => 'This mobile number is already registered with Apollo Review. Each customer can be added only once — contact support if this customer should be yours.',
         ]);
-        $service->inviteCustomer(current_reseller(), $data);
+        $result = $service->createCustomer(current_reseller(), $data);
 
-        return redirect()->route('reseller.customers.invitations')->with('status', 'Invitation sent. The customer will set their own password.');
+        return redirect()->route('reseller.customers.show', $result['user']->business_account_id)
+            ->with('new_login', $this->flashLogin($result))
+            ->with('status', 'Customer created with an auto-generated password. Share the login below, then set up their profile, questions and QR.');
     }
 
+    /** Customers who have not yet set their own password (auto-generated password or old-style invitation). */
     public function invitations()
     {
         $ids = current_reseller()->assignments()->pluck('business_account_id');
 
-        return view('reseller.customers.invitations', ['users' => User::whereIn('business_account_id', $ids)->whereNotNull('activation_token')->with('businessAccount')->get()]);
+        return view('reseller.customers.invitations', ['users' => User::whereIn('business_account_id', $ids)
+            ->where(fn ($q) => $q->where('must_change_password', true)->orWhereNotNull('activation_token'))
+            ->with('businessAccount')->latest()->get()]);
     }
 
-    public function resend(int $user, Notifier $notifier)
+    /** "Reset & resend login": new auto-generated password, emailed + shown once. */
+    public function resend(int $user, ResellerService $service)
     {
-        $u = User::whereNotNull('activation_token')->findOrFail($user);
-        abort_unless(current_reseller()->ownsCustomer($u->business_account_id), 404);
-        $u->forceFill(['activation_token' => hash('sha256', $token = Str::random(48)), 'activation_expires_at' => now()->addDays(7)])->save();
-        $notifier->send('customer_invitation', $u, ['name' => $u->name, 'reseller' => current_reseller()->company_name, 'action_url' => route('activation.show', $token)], 'invite:'.$u->id.':'.now()->timestamp);
+        $u = User::findOrFail($user);
+        abort_unless(current_reseller()->ownsCustomer((int) $u->business_account_id), 404);
+        $result = $service->resetCustomerPassword(current_reseller(), $u);
 
-        return back()->with('status', 'Invitation re-sent.');
+        return back()->with('new_login', $this->flashLogin($result))
+            ->with('status', 'A new password was generated'.($result['emailed'] ? ' and emailed to the customer.' : '. The email could not be sent — share it below.'));
     }
 
     public function show(int $account, EntitlementService $e)

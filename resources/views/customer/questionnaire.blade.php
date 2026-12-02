@@ -23,6 +23,43 @@
 @if ($followUps->isNotEmpty() && ! $driver)
     <div class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">⚠ You have rating-based questions but no active star / emoji rating question. Those questions will not be asked until you add an overall rating question at the top.</div>
 @endif
+@php
+    // Flow check: Rating → Service → Questions for EVERY rating → Review.
+    $cov = \App\Services\Questionnaire\QuestionnaireService::coverage($draft->questions);
+    $liveCov = $campaign->activeVersion ? \App\Services\Questionnaire\QuestionnaireService::coverage($campaign->activeVersion->questions) : null;
+    $bucketNames = ['good' => 'Good '.\App\Support\RatingFlow::rangeLabel('good', $driverMax), 'average' => 'Average '.\App\Support\RatingFlow::rangeLabel('average', $driverMax), 'poor' => 'Poor '.\App\Support\RatingFlow::rangeLabel('poor', $driverMax)];
+@endphp
+@error('questions')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 ring-1 ring-rose-200">{{ $message }}</div>@enderror
+@if ($liveCov && (! $liveCov['has_rating'] || $liveCov['missing']))
+    <div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 ring-1 ring-rose-200">
+        ⚠ Your <strong>live QR</strong> is incomplete:
+        @if (! $liveCov['has_rating'])
+            <span>no overall star rating question.</span>
+        @endif
+        @if ($liveCov['missing'])
+            <span>no questions for {{ collect($liveCov['missing'])->map(fn ($b) => $bucketNames[$b])->implode(', ') }} — these customers skip straight from the service to the review.</span>
+        @endif
+        Fix it below and click <strong>Publish</strong>.
+    </div>
+@endif
+<div class="card mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="h2">Customer flow check</h2>
+            <p class="muted text-sm">1 ⭐ Rating → 2 Service → 3 Questions for that rating → 4 Review (2 AI options + write own)</p>
+        </div>
+        @if (! $cov['has_rating'] || $cov['missing'])
+            <form method="POST" action="{{ route('questionnaire.rating-flow', $campaign) }}">@csrf<button class="btn-primary">Fix: add missing questions</button></form>
+        @endif
+    </div>
+    <div class="mt-3 grid gap-2 text-sm sm:grid-cols-4">
+        <div class="rounded-lg p-2 ring-1 {{ $cov['has_rating'] ? 'bg-emerald-50 ring-emerald-200' : 'bg-rose-50 ring-rose-200' }}">{{ $cov['has_rating'] ? '✅' : '❌' }} Star rating question</div>
+        @foreach (['good', 'average', 'poor'] as $b)
+            <div class="rounded-lg p-2 ring-1 {{ $cov[$b] ? 'bg-emerald-50 ring-emerald-200' : 'bg-rose-50 ring-rose-200' }}">{{ $cov[$b] ? '✅' : '❌' }} {{ $bucketNames[$b] }}: {{ $cov[$b] }} question(s)</div>
+        @endforeach
+    </div>
+    <p class="help mt-2">Customers see the questions in the order shown below (drag ⋮⋮ to change it). The AI review mentions the answers in the same order. Changes go live only after <strong>Publish</strong>.</p>
+</div>
 @if ($misplaced->isNotEmpty())
     <div class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">⚠ Drag these below the overall rating question, otherwise they are skipped: {{ $misplaced->pluck('title')->implode(', ') }}</div>
 @endif

@@ -53,6 +53,9 @@ class SettingsSchema
                 'wallet.low_balance_alert' => ['Low-balance alert threshold (paise)', 'money', 200000],
             ],
             'Tax & invoicing' => [
+                // GST optional. OFF → listed prices are charged as-is with 0% GST, invoices are titled "Invoice"
+                // (no CGST/SGST/IGST columns) and a company GSTIN is not required for live invoicing.
+                'gst.enabled' => ['Charge GST on sales (turn OFF if GST should not be charged)', 'bool', true, true],
                 'tax.shipping_follows_principal' => ['Shipping taxed as part of the principal supply (composite)', 'bool', true, true],
                 'gst.b2cl_threshold' => ['B2C (large) inter-state invoice threshold for GSTR-1 (paise)', 'money', 10000000, true],
             ],

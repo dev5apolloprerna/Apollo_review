@@ -5,6 +5,7 @@ namespace App\Services\Subscription;
 use App\Models\BusinessAccount;
 use App\Models\ReviewCampaign;
 use App\Models\Subscription;
+use App\Services\Ai\OpenAiClient;
 
 /**
  * Single source of truth for "is this campaign entitled right now?" — evaluated on every protected request,
@@ -27,8 +28,16 @@ class EntitlementService
             ->orderByDesc('expires_at')->first();
     }
 
+    /**
+     * AI review drafting is offered only when AI is switched on and has an API key (Admin → AI Management)
+     * AND the campaign has a usable subscription with AI credits left. Otherwise the review page shows two
+     * professional suggestions built from the answers + "write my own" (no failed AI call, no credit used).
+     */
     public function canGenerateAi(ReviewCampaign $campaign): bool
     {
+        if (! app(OpenAiClient::class)->isConfigured()) {
+            return false;
+        }
         if ($campaign->status !== 'active' || ! $campaign->businessAccount?->isActive()) {
             return false;
         }

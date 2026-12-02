@@ -5,8 +5,9 @@
     <div class="mx-auto max-w-5xl px-4 py-20 text-center">
         <h1 class="text-4xl font-extrabold text-emerald-900">Grow Your Business With the Apollo Review Partner Program.</h1>
         @if (! empty($content['intro_html']))<div class="prose mx-auto mt-6 text-emerald-900">{!! $content['intro_html'] !!}</div>@endif
+        <p class="mt-4 text-emerald-900">Partner accounts are set up by our team. Get in touch and we'll discuss terms with you; once agreed, you'll receive your partner login by email.</p>
         <div class="mt-8 flex justify-center gap-3">
-            <a href="{{ route('reseller.apply') }}" class="btn bg-emerald-700 px-6 py-3 text-white hover:bg-emerald-800">Apply now</a>
+            <a href="{{ route('contact') }}" class="btn bg-emerald-700 px-6 py-3 text-white hover:bg-emerald-800">Contact us to become a partner</a>
             <a href="{{ route('reseller.login') }}" class="btn-secondary px-6 py-3">Reseller Login</a>
         </div>
     </div>

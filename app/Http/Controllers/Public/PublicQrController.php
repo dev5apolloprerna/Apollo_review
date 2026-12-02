@@ -11,8 +11,10 @@ use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
 
 /**
- * The end-customer QR experience. Never shows payment demands; never blocks access to Google; never filters by
- * sentiment. When AI is unavailable (trial over / allowance used), the customer still writes their own review.
+ * The end-customer QR experience. When the business's subscription has expired, scanning the QR shows a
+ * "subscription renewal required" notice (no prices or payment forms) instead of the questions; the
+ * "Write directly on Google" link stays available. When only the AI allowance is used up, the flow still works
+ * and the customer writes their own review.
  */
 class PublicQrController extends Controller
 {
@@ -51,7 +53,9 @@ class PublicQrController extends Controller
         abort_unless($campaign->profile && $campaign->businessAccount, 404);
         $deleted = $campaign->profile->trashed();
         $publicId = $campaign->public_id;
-        $collecting = ! $deleted && $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount->isActive();
+        // Subscription expired (it existed, but nothing usable now) → show "subscription renewal required" instead of the questions.
+        $expired = ! $deleted && $this->isExpired($campaign);
+        $collecting = ! $deleted && ! $expired && $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount->isActive();
         $this->service->event($campaign, 'visit');
 
         $questions = $collecting
@@ -64,6 +68,7 @@ class PublicQrController extends Controller
             'campaign' => $campaign,
             'profile' => $campaign->profile,
             'collecting' => $collecting,
+            'expired' => $expired,
             'aiAvailable' => $collecting && $this->entitlements->canGenerateAi($campaign),
             'googleUrl' => ! $deleted && SafeRedirect::isAllowedGoogleReviewUrl($campaign->googleReviewUrl()) ? route('qr.google', $publicId) : null,
             'items' => $collecting ? $campaign->productsServices()->where('is_active', true)->orderBy('sort_order')->get(['business_products_services.id', 'name', 'type']) : collect(),
@@ -77,10 +82,19 @@ class PublicQrController extends Controller
         ]);
     }
 
+    /** The campaign had a subscription (paid or trial) but none is usable now. */
+    private function isExpired(ReviewCampaign $campaign): bool
+    {
+        return ! $this->entitlements->currentFor($campaign) && $campaign->subscriptions()->exists();
+    }
+
     public function start(Request $request, string $publicId)
     {
         $campaign = $this->campaign($publicId);
         abort_unless($campaign->status === 'active' && $campaign->active_questionnaire_version_id, 404);
+        if ($this->isExpired($campaign)) {
+            return response()->json(['ok' => false, 'error' => 'This review page needs a subscription renewal. Please try again later.'], 403);
+        }
         if ($this->service->tooManySessions($campaign, $request->ip())) {
             return response()->json(['ok' => false, 'error' => 'Too many attempts. Please try again later.'], 429);
         }
@@ -94,8 +108,9 @@ class PublicQrController extends Controller
     {
         $campaign = $this->campaign($publicId);
         abort_unless($session->review_campaign_id === $campaign->id, 404);
-        $data = $request->validate(['answers' => 'nullable|array', 'comments' => 'nullable|string|max:2000']);
-        $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null);
+        $data = $request->validate(['answers' => 'nullable|array', 'comments' => 'nullable|string|max:2000', 'item_id' => 'nullable|integer']);
+        // item_id = the service / product chosen on step 2 (the customer may have gone back and changed it).
+        $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null, $data['item_id'] ?? null);
 
         return response()->json(['ok' => true, 'ai_available' => $this->entitlements->canGenerateAi($campaign), 'rating' => $session->fresh()->rating_bucket]);
     }

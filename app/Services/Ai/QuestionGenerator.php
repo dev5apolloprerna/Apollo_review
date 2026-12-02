@@ -5,22 +5,33 @@ namespace App\Services\Ai;
 use App\Models\BusinessProfile;
 use App\Models\Setting;
 
+/**
+ * Generates a rating-based questionnaire once (at setup); results are saved and reused, never generated per QR scan.
+ *
+ * Output order (this becomes the sort_order the customer sees and the order the AI review follows):
+ *   1. "How would you rate your overall experience?" — 5-star rating (decides the follow-up questions)
+ *   2. Questions + answer options for a GOOD rating   (4–5★)  → show_for = ['good']
+ *   3. Questions + answer options for an AVERAGE rating (3★)  → show_for = ['average']
+ *   4. Questions + answer options for a POOR rating   (1–2★)  → show_for = ['poor']
+ * The business can edit, re-order and publish them in Questions & Rating Flow.
+ */
 class QuestionGenerator
 {
+    public const RATING_QUESTION = 'How would you rate your overall experience?';
+
     public function __construct(private OpenAiClient $client) {}
 
     /**
-     * Generates questions once (at setup); results are saved and reused, never generated per QR scan.
-     *
-     * @return array<int,array<string,mixed>> validated question definitions
+     * @return array<int,array<string,mixed>> validated question definitions (rating question first)
      */
     public function generate(BusinessProfile $profile, ?int $count = null, ?string $language = null): array
     {
-        $min = Setting::int('questionnaire.min_questions', 3);
-        $max = Setting::int('questionnaire.max_questions', 8);
-        $count = max($min, min($max, $count ?? Setting::int('questionnaire.default_questions', 5)));
+        $count = $count ?? Setting::int('questionnaire.default_questions', 5);
+        $maxFollowUps = Setting::int('questionnaire.max_followup_questions', 6);
+        // Questions per rating group: about a third of the requested count, within the follow-up limit.
+        $perRating = max(1, min(3, (int) ceil($count / 3), intdiv(max(3, $maxFollowUps), 3)));
         $language ??= $profile->preferred_language;
-        $types = config('apollo.question_types');
+        $types = array_values(array_diff(config('apollo.question_types'), ['star_rating', 'emoji_rating']));
 
         $data = [
             'industry' => $profile->industry?->name ?? $profile->custom_industry,
@@ -29,7 +40,7 @@ class QuestionGenerator
             'business_description' => mb_substr((string) $profile->description, 0, 1000),
             'products_and_services' => $profile->productsServices()->where('is_active', true)->pluck('name')->take(30)->all(),
             'preferred_language' => config('apollo.supported_languages')[$language] ?? 'English',
-            'question_count' => $count,
+            'questions_per_rating_group' => $perRating,
             'supported_question_types' => $types,
         ];
 
@@ -44,8 +55,9 @@ class QuestionGenerator
                     'items' => [
                         'type' => 'object',
                         'additionalProperties' => false,
-                        'required' => ['question', 'type', 'options', 'required', 'allow_other'],
+                        'required' => ['rating_group', 'question', 'type', 'options', 'required', 'allow_other'],
                         'properties' => [
+                            'rating_group' => ['type' => 'string', 'enum' => ['good', 'average', 'poor']],
                             'question' => ['type' => 'string'],
                             'type' => ['type' => 'string', 'enum' => $types],
                             'options' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -57,19 +69,38 @@ class QuestionGenerator
             ],
         ];
 
+        $instructions = "The customer first gives an overall 1–5 star rating (this question is added automatically — do NOT create a rating question)."
+            ."\nThen create exactly {$perRating} follow-up question(s) for EACH rating_group, in this order: good (4–5 stars), average (3 stars), poor (1–2 stars)."
+            ."\n- good: what the customer liked (e.g. staff, quality, speed, value, specific services) — these answers are used to write their review."
+            ."\n- average: what would have made the experience better."
+            ."\n- poor: what went wrong, so the owner can fix it."
+            ."\nPrefer multi_select or single_select with 4–6 short, specific, industry-relevant answer options (2–5 words each). Do not include \"Other\" as an option; set allow_other instead."
+            ."\nWrite everything in the preferred language.";
+
         $result = $this->client->structured(
             'question_generation',
             Prompts::get('question_generation'),
-            "<business_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n</business_data>",
+            $instructions."\n<business_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n</business_data>",
             'questionnaire',
             $schema,
             ['business_account_id' => $profile->business_account_id, 'business_profile_id' => $profile->id],
         );
 
-        return self::validate($result['questions'] ?? [], $count);
+        $questions = self::validate($result['questions'] ?? [], $perRating * 3);
+        // Group in a fixed order: good → average → poor (stable within each group).
+        $rank = ['good' => 0, 'average' => 1, 'poor' => 2];
+        usort($questions, fn ($a, $b) => ($rank[$a['show_for'][0] ?? 'good'] ?? 0) <=> ($rank[$b['show_for'][0] ?? 'good'] ?? 0));
+
+        // The overall star rating always comes first: it decides which follow-up questions are asked.
+        array_unshift($questions, [
+            'title' => self::RATING_QUESTION, 'type' => 'star_rating', 'scale' => 5, 'options' => [],
+            'is_required' => true, 'allow_other' => false, 'show_for' => null,
+        ]);
+
+        return $questions;
     }
 
-    /** Server-side validation of AI output: types, option counts, lengths, limits. */
+    /** Server-side validation of AI output: types, option counts, lengths, limits, rating group. */
     public static function validate(array $questions, int $limit): array
     {
         $types = config('apollo.question_types');
@@ -78,8 +109,8 @@ class QuestionGenerator
         foreach ($questions as $q) {
             $title = trim(strip_tags((string) ($q['question'] ?? '')));
             $type = $q['type'] ?? null;
-            if ($title === '' || mb_strlen($title) > 300 || ! in_array($type, $types, true)) {
-                continue;
+            if ($title === '' || mb_strlen($title) > 300 || ! in_array($type, $types, true) || in_array($type, ['star_rating', 'emoji_rating'], true)) {
+                continue; // the overall rating question is added by generate(); extra rating questions would confuse the flow
             }
             $options = array_values(array_unique(array_filter(array_map(
                 fn ($o) => mb_substr(trim(strip_tags((string) $o)), 0, 120), (array) ($q['options'] ?? [])
@@ -94,12 +125,14 @@ class QuestionGenerator
             if (in_array($type, $needsOptions, true) && count($options) < 2) {
                 continue;
             }
+            $group = $q['rating_group'] ?? null;
             $clean[] = [
                 'title' => $title,
                 'type' => $type,
                 'options' => in_array($type, $needsOptions, true) ? array_slice($options, 0, 12) : [],
                 'is_required' => (bool) ($q['required'] ?? false),
                 'allow_other' => in_array($type, $needsOptions, true) && $allowOther,
+                'show_for' => in_array($group, ['good', 'average', 'poor'], true) ? [$group] : null,
             ];
             if (count($clean) >= $limit) {
                 break;

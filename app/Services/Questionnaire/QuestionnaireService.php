@@ -114,6 +114,11 @@ class QuestionnaireService
             }
 
             $followUps = array_values(array_filter(self::ratingFollowUps(), fn ($q) => ! in_array(mb_strtolower($q['title']), $titles, true)));
+            // "Fix: add missing questions": when some rating groups have no questions, only add questions for those groups.
+            $missing = self::coverage($draft->questions()->get())['missing'];
+            if ($missing) {
+                $followUps = array_values(array_filter($followUps, fn ($q) => array_intersect($q['show_for'] ?? [], $missing)));
+            }
             if ($followUps) {
                 $this->assertRoom($draft, 0, count($followUps));
             }
@@ -153,6 +158,27 @@ class QuestionnaireService
         });
     }
 
+    /**
+     * Does the questionnaire give every customer the full flow? Needs an overall star / emoji rating question and at
+     * least one follow-up question (tagged for that rating, or asked to everyone) for Good, Average and Poor.
+     *
+     * @return array{has_rating:bool,good:int,average:int,poor:int,missing:list<string>}
+     */
+    public static function coverage(iterable $questions): array
+    {
+        $active = collect($questions)->filter(fn ($q) => $q->is_active ?? true);
+        $driver = RatingFlow::driver($active);
+        $out = ['has_rating' => (bool) $driver, 'missing' => []];
+        foreach (array_keys(RatingFlow::BUCKETS) as $b) {
+            $out[$b] = $active->filter(fn ($q) => ! ($driver && $q->id === $driver->id) && ! RatingFlow::isRatingType($q->type) && RatingFlow::visible($q, $b, $driver))->count();
+            if ($out[$b] < 1) {
+                $out['missing'][] = $b;
+            }
+        }
+
+        return $out;
+    }
+
     public function publish(QuestionnaireVersion $draft): void
     {
         $this->assertDraft($draft);
@@ -160,6 +186,18 @@ class QuestionnaireService
         $min = Setting::int('questionnaire.min_questions', 1);
         if ($active < $min) {
             throw ValidationException::withMessages(['questions' => "Add at least {$min} active question(s) before publishing."]);
+        }
+        // Flow guard: Rating → Service → Questions for that rating → Review. Without this, a customer whose rating
+        // group has no questions would jump from the service step straight to the AI review.
+        if (Setting::bool('questionnaire.require_rating_flow', true)) {
+            $cov = self::coverage($draft->questions()->get());
+            if (! $cov['has_rating']) {
+                throw ValidationException::withMessages(['questions' => 'Add the overall star rating question first (click "Add recommended follow-up questions").']);
+            }
+            if ($cov['missing']) {
+                $names = implode(', ', array_map(fn ($b) => RatingFlow::describe($b), $cov['missing']));
+                throw ValidationException::withMessages(['questions' => "Add at least one question for: {$names}. Otherwise these customers skip straight to the review."]);
+            }
         }
         DB::transaction(function () use ($draft) {
             $campaign = $draft->campaign;
