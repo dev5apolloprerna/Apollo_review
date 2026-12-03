@@ -23,10 +23,10 @@
 </form>
 @include('shared.table', ['rows' => $sessions, 'columns' => [
     'Date' => fn ($s) => $s->completed_at->format('d M Y, h:i A'),
-    'Campaign' => fn ($s) => $s->campaign->name,
+    'Business / campaign' => fn ($s) => \App\View\Cells::business($s->campaign->profile, $s->campaign->name, 26, $s->campaign->name),
     'Rating' => fn ($s) => new \Illuminate\Support\HtmlString(view('shared.rating', ['session' => $s])->render()),
-    'Product/service' => fn ($s) => $s->productService?->name ?? '—',
-    'Review / comment' => fn ($s) => \Illuminate\Support\Str::limit($s->review_text ?: ($s->additional_comments ?? ''), 60) ?: '—',
+    'Product/service' => fn ($s) => \Illuminate\Support\Str::limit($s->productService?->name ?? '—', 28, '...'),
+    'Review / comment' => fn ($s) => \App\View\Cells::text($s->review_text ?: $s->additional_comments, 90),
     'Went to Google' => fn ($s) => $s->google_redirected_at ? 'Yes' : 'No',
     'AI draft' => fn ($s) => $s->drafts_count ? 'Yes' : 'No',
 ], 'link' => fn ($s) => route('feedback.show', $s), 'empty' => 'No feedback yet. Share your QR code to start collecting reviews.'])

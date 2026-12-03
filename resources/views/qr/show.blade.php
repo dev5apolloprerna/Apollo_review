@@ -2,7 +2,7 @@
 @section('title', $profile->name)
 
 {{--
-  Public, login-free, mobile-first review flow (opened from /<profile-slug>/<GUID>).
+  Public, login-free, mobile-first review flow (opened from /<profile-slug>/reviews/<GUID>).
   1. Overall star rating (1–5★). 1–2★ = poor, 3★ = average, 4–5★ = good.
   2. Service / product the customer used (the business's Products & Services list; "Skip" allowed).
   3. The questions + answer options the business set up for that rating (Questions & Rating Flow),
@@ -23,6 +23,24 @@
   Rendering note: only the CURRENT follow-up question is rendered, keyed by its id, so its inputs are always
   bound to that question.
 --}}
+@push('head')
+<style>
+    .qr-bg { background: radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--brand) 22%, white), #f1f5f9 60%); }
+    .qr-hero { background: linear-gradient(140deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 65%, #0f172a) 100%); }
+    .qr-choice { border: 1.5px solid #e2e8f0; transition: border-color .15s, background-color .15s, transform .1s; }
+    .qr-choice:hover { border-color: color-mix(in srgb, var(--brand) 45%, #e2e8f0); }
+    .qr-choice:active { transform: scale(.99); }
+    .qr-choice.is-on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 7%, white); }
+    .qr-btn { background: var(--brand); box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--brand) 70%, transparent); }
+    .qr-btn:hover { filter: brightness(1.06); }
+    .qr-google { background: #1a73e8; box-shadow: 0 8px 20px -8px rgba(26, 115, 232, .7); }
+    .qr-google:hover { background: #1765cc; }
+    .qr-star { transition: transform .12s ease; }
+    .qr-star:hover { transform: scale(1.12); }
+    .qr-page input[type=checkbox] { accent-color: var(--brand); }
+    .qr-page textarea:focus, .qr-page input:focus, .qr-page select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+</style>
+@endpush
 @section('body')
 @php
     $config = [
@@ -42,34 +60,49 @@
         'thankYou' => $campaign->thank_you_message,
         'businessName' => $profile->name,
     ];
-    $btn = 'btn w-full py-3 text-base text-white';
+    $logo = $profile->logoUrl();
+    $initial = mb_strtoupper(mb_substr(trim($profile->name), 0, 1)) ?: 'A';
+    $btn = 'qr-btn w-full rounded-xl py-3.5 text-base font-semibold text-white transition disabled:opacity-50';
+    $star = 'M12 2.5l2.9 6.06 6.6.8-4.88 4.53 1.27 6.53L12 17.2l-5.89 3.22 1.27-6.53L2.5 9.36l6.6-.8L12 2.5z';
 @endphp
-<div class="min-h-full bg-slate-100" style="--brand: {{ $campaign->brand_color ?: '#4f46e5' }}">
-<div x-data="qrFlow(@js($config))" x-cloak class="mx-auto flex min-h-screen max-w-md flex-col bg-white shadow-sm">
-    @if ($preview ?? false)<div class="bg-amber-100 px-4 py-2 text-center text-xs text-amber-800">Preview mode — responses are not saved.</div>@endif
-    <header class="px-5 pb-4 pt-6 text-center" style="background: color-mix(in srgb, var(--brand) 10%, white)">
-        @if ($profile->logo_path)<img src="{{ asset('storage/'.$profile->logo_path) }}" alt="" onerror="this.remove()" class="mx-auto mb-2 h-16 w-16 rounded-full object-cover ring-2 ring-white">@endif
-        <h1 class="text-xl font-bold text-slate-900">{{ $profile->name }}</h1>
-        <div class="mt-2 flex justify-center gap-1" role="group" aria-label="Language" x-show="Object.keys(languages).length > 1">
+<div class="qr-page qr-bg min-h-full" style="--brand: {{ $campaign->brand_color ?: '#4f46e5' }}">
+<div x-data="qrFlow(@js($config))" x-cloak class="mx-auto flex min-h-screen w-full max-w-md flex-col sm:py-8">
+<div class="flex flex-1 flex-col overflow-hidden bg-white sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-black/5">
+    @if ($preview ?? false)<div class="bg-amber-100 px-4 py-2 text-center text-xs font-medium text-amber-800">Preview mode — responses are not saved.</div>@endif
+
+    {{-- Business header --}}
+    <header class="qr-hero relative px-6 pb-7 pt-8 text-center text-white">
+        <div class="relative mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-white shadow-lg ring-4 ring-white/30">
+            {{-- First letter of the name shows when there is no logo (or it fails to load) --}}
+            <span class="text-3xl font-bold" style="color: var(--brand)">{{ $initial }}</span>
+            @if ($logo)
+                <img src="{{ $logo }}" alt="{{ $profile->name }} logo" class="absolute inset-0 h-full w-full bg-white object-contain p-1.5" onerror="this.remove()">
+            @endif
+        </div>
+        <h1 class="mt-3 text-2xl font-bold tracking-tight">{{ $profile->name }}</h1>
+        @if ($profile->city)<p class="mt-0.5 text-sm text-white/75">📍 {{ $profile->city }}</p>@endif
+        <div class="mt-4 inline-flex gap-1 rounded-full bg-white/15 p-1" role="group" aria-label="Language" x-show="Object.keys(languages).length > 1">
             <template x-for="(name, code) in languages" :key="code">
-                <button @click="lang = code" class="rounded-full px-3 py-1 text-xs" :class="lang === code ? 'text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'" :style="lang === code ? 'background: var(--brand)' : ''" x-text="name"></button>
+                <button type="button" @click="lang = code" class="rounded-full px-3 py-1 text-xs font-medium transition" :class="lang === code ? 'bg-white shadow-sm' : 'text-white/90 hover:bg-white/10'" :style="lang === code ? 'color: var(--brand)' : ''" x-text="name"></button>
             </template>
         </div>
     </header>
 
-    <div class="flex-1 px-5 py-6">
-        {{-- Fixed order, always visible: 1 Rating → 2 Service → 3 Questions → 4 Your review --}}
+    <main class="flex-1 px-5 pb-6 pt-5">
+        {{-- Progress: 1 Rating → 2 Service → 3 Questions → 4 Your review --}}
         @if ($collecting)
-        <ol class="mb-5 flex items-center justify-between gap-1 text-[11px] font-medium" x-show="stepNo() > 0" aria-label="Progress">
+        <ol class="mb-6 flex items-start" x-show="stepNo() > 0" aria-label="Progress">
             <template x-for="(s, i) in stepList()" :key="s">
-                <li class="flex flex-1 flex-col items-center gap-1">
-                    <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs"
-                        :class="i + 1 <= stepNo() ? 'text-white' : 'bg-slate-100 text-slate-400'" :style="i + 1 <= stepNo() ? 'background: var(--brand)' : ''" x-text="i + 1"></span>
-                    <span :class="i + 1 === stepNo() ? 'text-slate-800' : 'text-slate-400'" x-text="t('step_' + s)"></span>
+                <li class="relative flex flex-1 flex-col items-center gap-1.5">
+                    <div class="absolute left-1/2 top-3.5 h-0.5 w-full" x-show="i < stepList().length - 1" :style="'background:' + (i + 1 < stepNo() ? 'var(--brand)' : '#e2e8f0')"></div>
+                    <span class="relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ring-4 ring-white"
+                        :class="i + 1 <= stepNo() ? 'text-white' : 'bg-slate-100 text-slate-400'" :style="i + 1 <= stepNo() ? 'background: var(--brand)' : ''" x-text="i + 1 < stepNo() ? '✓' : i + 1"></span>
+                    <span class="text-[11px] font-medium" :class="i + 1 === stepNo() ? 'text-slate-900' : 'text-slate-400'" x-text="t('step_' + s)"></span>
                 </li>
             </template>
         </ol>
         @endif
+
         @unless ($collecting)
             @if ($expired ?? false)
                 {{-- Subscription expired: renewal notice instead of the questions --}}
@@ -80,21 +113,30 @@
                     <p class="mt-4 text-xs text-amber-700" x-text="t('expired_owner')"></p>
                 </div>
             @else
-                <p class="text-center text-slate-600" x-text="t('closed')"></p>
+                <div class="rounded-2xl bg-slate-50 p-6 text-center ring-1 ring-slate-200">
+                    <div class="text-4xl">🔒</div>
+                    <p class="mt-3 text-slate-600" x-text="t('closed')"></p>
+                </div>
             @endif
         @else
+
         {{-- 1a. Overall rating (shown first when the questionnaire has a star / emoji question) --}}
         <section x-show="step === 'rating'">
-            @if ($campaign->welcome_message)<p class="mb-4 text-center text-slate-600">{{ $campaign->welcome_message }}</p>@endif
+            @if ($campaign->welcome_message)<p class="mb-5 rounded-2xl bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">{{ $campaign->welcome_message }}</p>@endif
             <template x-if="driver">
                 <div class="text-center">
-                    <h2 class="text-xl font-semibold" x-text="driver.title"></h2>
-                    <p class="muted mt-1" x-text="driver.help_text || t('tap_star')"></p>
-                    <div class="mt-6 flex justify-center gap-1 text-5xl" role="radiogroup" x-show="driver.type === 'star_rating'">
-                        <template x-for="n in driver.options" :key="n"><button type="button" @click="rate(n)" :aria-label="n + ' stars'" class="transition hover:scale-110" :class="rating() >= n ? 'text-amber-400' : 'text-slate-300'">★</button></template>
+                    <h2 class="text-xl font-bold text-slate-900" x-text="driver.title"></h2>
+                    <p class="mt-1 text-sm text-slate-500" x-text="driver.help_text || t('tap_star')"></p>
+                    <div class="mt-7 flex justify-center gap-1.5" role="radiogroup" x-show="driver.type === 'star_rating'">
+                        <template x-for="n in driver.options" :key="n">
+                            <button type="button" @click="rate(n)" :aria-label="n + ' stars'" class="qr-star rounded-lg p-0.5">
+                                <svg viewBox="0 0 24 24" class="h-11 w-11 sm:h-12 sm:w-12" :class="rating() >= n ? 'text-amber-400 drop-shadow' : 'text-slate-200'" fill="currentColor" aria-hidden="true"><path d="{{ $star }}"/></svg>
+                            </button>
+                        </template>
                     </div>
-                    <div class="mt-6 flex justify-between text-5xl" x-show="driver.type === 'emoji_rating'">
-                        <template x-for="(e, i) in driver.options" :key="i"><button type="button" @click="rate(i + 1)" class="rounded-full p-1" :class="rating() === i + 1 ? 'ring-2 ring-offset-2' : 'opacity-70'" x-text="e"></button></template>
+                    <p class="mt-3 h-5 text-sm font-semibold" style="color: var(--brand)" x-show="rating()" x-text="rating() + ' / ' + driver.options.length"></p>
+                    <div class="mt-7 flex justify-between text-5xl" x-show="driver.type === 'emoji_rating'">
+                        <template x-for="(e, i) in driver.options" :key="i"><button type="button" @click="rate(i + 1)" class="qr-star rounded-full p-1.5" :class="rating() === i + 1 ? 'bg-slate-100 ring-2 ring-offset-2' : 'opacity-70'" x-text="e"></button></template>
                     </div>
                     <p class="mt-4 text-sm text-rose-600" x-show="error" x-text="error"></p>
                 </div>
@@ -102,169 +144,194 @@
         </section>
 
         {{-- 1b. Welcome (questionnaires without a rating question) --}}
-        <section x-show="step === 'welcome'">
-            @if ($campaign->welcome_message)<p class="text-center text-lg text-slate-700">{{ $campaign->welcome_message }}</p>@else<p class="text-center text-lg text-slate-700" x-text="t('welcome')"></p>@endif
-            <button type="button" @click="begin()" class="{{ $btn }} mt-8" style="background: var(--brand)" x-text="t('start')"></button>
+        <section x-show="step === 'welcome'" class="py-4 text-center">
+            <div class="text-5xl">👋</div>
+            @if ($campaign->welcome_message)<p class="mt-4 text-lg text-slate-700">{{ $campaign->welcome_message }}</p>@else<p class="mt-4 text-lg text-slate-700" x-text="t('welcome')"></p>@endif
+            <button type="button" @click="begin()" class="{{ $btn }} mt-8" x-text="t('start')"></button>
         </section>
-
 
         {{-- 2. Service / product used (from the business's Products & Services) --}}
         <section x-show="step === 'item'">
-            <div class="mb-4 h-1.5 w-full rounded-full bg-slate-100"><div class="h-1.5 rounded-full" style="background: var(--brand); width: 10%"></div></div>
-            <h2 class="text-lg font-semibold" x-text="t('choose_item')"></h2>
-            <div class="mt-4 grid gap-2">
+            <h2 class="text-lg font-bold text-slate-900" x-text="t('choose_item')"></h2>
+            <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <template x-for="item in items" :key="item.id">
-                    <button type="button" @click="itemId = item.id; startSession()" :disabled="busy" class="rounded-xl px-4 py-3 text-left ring-1 ring-slate-200 hover:ring-2" :class="itemId === item.id && 'ring-2 font-semibold'" x-text="item.name"></button>
+                    <button type="button" @click="itemId = item.id; startSession()" :disabled="busy" class="qr-choice flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-medium text-slate-700" :class="itemId === item.id && 'is-on'">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm" style="background: color-mix(in srgb, var(--brand) 12%, white); color: var(--brand)" x-text="item.type === 'product' ? '🛍️' : '✨'"></span>
+                        <span x-text="item.name"></span>
+                    </button>
                 </template>
             </div>
             <p class="mt-3 text-sm text-rose-600" x-show="error" x-text="error"></p>
             <div class="mt-6 flex gap-2">
-                <button type="button" @click="error = ''; step = driver ? 'rating' : 'welcome'" class="btn-secondary flex-1" x-text="t('back')"></button>
-                <button type="button" @click="itemId = null; startSession()" :disabled="busy" class="btn-secondary flex-1" x-text="t('skip')"></button>
+                <button type="button" @click="error = ''; step = driver ? 'rating' : 'welcome'" class="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-medium text-slate-700 hover:bg-slate-200" x-text="t('back')"></button>
+                <button type="button" @click="itemId = null; startSession()" :disabled="busy" class="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-medium text-slate-700 hover:bg-slate-200" x-text="t('skip')"></button>
             </div>
         </section>
 
         {{-- 3. Questions for this rating: only the current one is rendered (fresh inputs per question) --}}
         <section x-show="step === 'questions'">
-            <div class="mb-4 h-1.5 w-full rounded-full bg-slate-100"><div class="h-1.5 rounded-full transition-all" style="background: var(--brand)" :style="`width: ${Math.round(100 * (qi + 1) / (flow.length + 1))}%`"></div></div>
+            <div class="mb-5 flex items-center gap-3">
+                <div class="h-1.5 flex-1 rounded-full bg-slate-100"><div class="h-1.5 rounded-full transition-all duration-300" style="background: var(--brand)" :style="`width: ${Math.round(100 * (qi + 1) / (flow.length + 1))}%`"></div></div>
+                <span class="text-xs font-medium text-slate-400" x-text="(qi + 1) + ' / ' + flow.length"></span>
+            </div>
             <template x-for="q in (step === 'questions' && current() ? [current()] : [])" :key="'q-' + q.id">
                 <div>
-                    <h2 class="text-lg font-semibold" x-text="q.title"></h2>
-                    <p class="muted mt-1" x-show="q.help_text" x-text="q.help_text"></p>
+                    <h2 class="text-lg font-bold leading-snug text-slate-900" x-text="q.title"></h2>
+                    <p class="mt-1 text-sm text-slate-500" x-show="q.help_text" x-text="q.help_text"></p>
                     <div class="mt-4">
                         <template x-if="['single_select','like_dislike','yes_no'].includes(q.type)">
-                            <div class="grid gap-2">
-                                <template x-for="(o, oi) in q.options" :key="oi"><button type="button" @click="pick(q, o)" class="rounded-xl px-4 py-3 text-left ring-1 ring-slate-200" :class="answers[q.id] === o && 'ring-2 font-semibold'" x-text="optLabel(q, o)"></button></template>
-                                <template x-if="q.allow_other"><button type="button" @click="setAnswer(q, '__other')" class="rounded-xl px-4 py-3 text-left ring-1 ring-slate-200" :class="answers[q.id] === '__other' && 'ring-2'" x-text="t('other')"></button></template>
+                            <div class="grid gap-2.5">
+                                <template x-for="(o, oi) in q.options" :key="oi">
+                                    <button type="button" @click="pick(q, o)" class="qr-choice flex items-center justify-between rounded-2xl px-4 py-3.5 text-left text-sm text-slate-700" :class="answers[q.id] === o && 'is-on font-semibold'">
+                                        <span x-text="optLabel(q, o)"></span>
+                                        <span class="grid h-5 w-5 place-items-center rounded-full border-2 text-[10px] text-white" :style="answers[q.id] === o ? 'background: var(--brand); border-color: var(--brand)' : 'border-color: #cbd5e1'" x-text="answers[q.id] === o ? '✓' : ''"></span>
+                                    </button>
+                                </template>
+                                <template x-if="q.allow_other">
+                                    <button type="button" @click="setAnswer(q, '__other')" class="qr-choice flex items-center justify-between rounded-2xl px-4 py-3.5 text-left text-sm text-slate-700" :class="answers[q.id] === '__other' && 'is-on font-semibold'">
+                                        <span x-text="t('other')"></span>
+                                        <span class="grid h-5 w-5 place-items-center rounded-full border-2 text-[10px] text-white" :style="answers[q.id] === '__other' ? 'background: var(--brand); border-color: var(--brand)' : 'border-color: #cbd5e1'" x-text="answers[q.id] === '__other' ? '✓' : ''"></span>
+                                    </button>
+                                </template>
                             </div>
                         </template>
                         <template x-if="q.type === 'multi_select'">
-                            <div class="grid gap-2">
+                            <div class="grid gap-2.5">
                                 <template x-for="(o, oi) in q.options" :key="oi">
-                                    <label class="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-slate-200"><input type="checkbox" :checked="isChecked(q, o)" @change="toggle(q, o, $event.target.checked)" class="rounded"><span x-text="o"></span></label>
+                                    <label class="qr-choice flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm text-slate-700" :class="isChecked(q, o) && 'is-on font-semibold'"><input type="checkbox" :checked="isChecked(q, o)" @change="toggle(q, o, $event.target.checked)" class="h-5 w-5 rounded"><span x-text="o"></span></label>
                                 </template>
                                 <template x-if="q.allow_other">
-                                    <label class="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-slate-200"><input type="checkbox" :checked="isChecked(q, '__other')" @change="toggle(q, '__other', $event.target.checked)" class="rounded"><span x-text="t('other')"></span></label>
+                                    <label class="qr-choice flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 text-sm text-slate-700" :class="isChecked(q, '__other') && 'is-on font-semibold'"><input type="checkbox" :checked="isChecked(q, '__other')" @change="toggle(q, '__other', $event.target.checked)" class="h-5 w-5 rounded"><span x-text="t('other')"></span></label>
                                 </template>
                             </div>
                         </template>
                         <template x-if="q.type === 'dropdown'">
-                            <select @change="setAnswer(q, $event.target.value)" class="input">
+                            <select @change="setAnswer(q, $event.target.value)" class="input rounded-xl py-3">
                                 <option value="" x-text="t('select')"></option>
                                 <template x-for="(o, oi) in q.options" :key="oi"><option :value="o" :selected="answers[q.id] === o" x-text="o"></option></template>
                                 <template x-if="q.allow_other"><option value="__other" :selected="answers[q.id] === '__other'" x-text="t('other')"></option></template>
                             </select>
                         </template>
                         <template x-if="q.type === 'star_rating'">
-                            <div class="flex justify-center gap-1 text-4xl" role="radiogroup">
-                                <template x-for="n in q.options" :key="n"><button type="button" @click="pick(q, n)" :aria-label="n" :class="(Number(answers[q.id]) || 0) >= n ? 'text-amber-400' : 'text-slate-300'">★</button></template>
+                            <div class="flex justify-center gap-1.5" role="radiogroup">
+                                <template x-for="n in q.options" :key="n">
+                                    <button type="button" @click="pick(q, n)" :aria-label="n" class="qr-star p-0.5">
+                                        <svg viewBox="0 0 24 24" class="h-10 w-10" :class="(Number(answers[q.id]) || 0) >= n ? 'text-amber-400' : 'text-slate-200'" fill="currentColor" aria-hidden="true"><path d="{{ $star }}"/></svg>
+                                    </button>
+                                </template>
                             </div>
                         </template>
                         <template x-if="q.type === 'emoji_rating'">
                             <div class="flex justify-between text-4xl">
-                                <template x-for="(e, i) in q.options" :key="i"><button type="button" @click="pick(q, i + 1)" class="rounded-full p-1" :class="answers[q.id] === i + 1 ? 'ring-2 ring-offset-2' : 'opacity-70'" x-text="e"></button></template>
+                                <template x-for="(e, i) in q.options" :key="i"><button type="button" @click="pick(q, i + 1)" class="qr-star rounded-full p-1.5" :class="answers[q.id] === i + 1 ? 'bg-slate-100 ring-2 ring-offset-2' : 'opacity-70'" x-text="e"></button></template>
                             </div>
                         </template>
-                        <template x-if="q.type === 'short_text'"><input :value="answers[q.id] || ''" @input="setAnswer(q, $event.target.value)" :maxlength="q.max_chars || 200" :placeholder="q.placeholder || ''" class="input"></template>
-                        <template x-if="q.type === 'long_text'"><textarea @input="setAnswer(q, $event.target.value)" x-init="$el.value = answers[q.id] || ''" rows="4" :maxlength="q.max_chars || 500" :placeholder="q.placeholder || ''" class="input"></textarea></template>
+                        <template x-if="q.type === 'short_text'"><input :value="answers[q.id] || ''" @input="setAnswer(q, $event.target.value)" :maxlength="q.max_chars || 200" :placeholder="q.placeholder || ''" class="input rounded-xl py-3"></template>
+                        <template x-if="q.type === 'long_text'"><textarea @input="setAnswer(q, $event.target.value)" x-init="$el.value = answers[q.id] || ''" rows="4" :maxlength="q.max_chars || 500" :placeholder="q.placeholder || ''" class="input rounded-xl"></textarea></template>
                         <template x-if="q.allow_other && (answers[q.id] === '__other' || isChecked(q, '__other'))">
-                            <input :value="others[q.id] || ''" @input="others[q.id] = $event.target.value" :placeholder="t('other_ph')" maxlength="200" class="input mt-3">
+                            <input :value="others[q.id] || ''" @input="others[q.id] = $event.target.value" :placeholder="t('other_ph')" maxlength="200" class="input mt-3 rounded-xl py-3">
                         </template>
                     </div>
                 </div>
             </template>
-            <p class="mt-2 text-sm text-rose-600" x-show="error" x-text="error"></p>
+            <p class="mt-3 text-sm text-rose-600" x-show="error" x-text="error"></p>
             <div class="mt-6 flex gap-2">
-                <button type="button" @click="prev()" class="btn-secondary flex-1" x-text="t('back')"></button>
-                <button type="button" @click="next()" :disabled="busy" class="btn flex-1 text-white" style="background: var(--brand)" x-text="busy ? t('generating') : (qi >= flow.length - 1 ? t('show_options') : t('next'))"></button>
+                <button type="button" @click="prev()" class="w-1/3 rounded-xl bg-slate-100 py-3.5 text-sm font-medium text-slate-700 hover:bg-slate-200" x-text="t('back')"></button>
+                <button type="button" @click="next()" :disabled="busy" class="qr-btn flex-1 rounded-xl py-3.5 text-sm font-semibold text-white disabled:opacity-50" x-text="busy ? t('generating') : (qi >= flow.length - 1 ? t('show_options') : t('next'))"></button>
             </div>
         </section>
 
-
         {{-- 4. Every rating → choose your review: Option 1 (AI), Option 2 (AI), Option 3 (write my own) --}}
         <section x-show="step === 'compose'">
-            <h2 class="text-lg font-semibold" x-text="t('choose_title')"></h2>
-            <p class="muted mt-1" x-text="t('choose_help')"></p>
+            <h2 class="text-lg font-bold text-slate-900" x-text="t('choose_title')"></h2>
+            <p class="mt-1 text-sm text-slate-500" x-text="t('choose_help')"></p>
             <p class="mt-2 text-xs text-slate-400" x-show="aiAvailable && !preview" x-text="t('privacy')"></p>
-            <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700" x-show="notice" x-text="notice"></p>
+            <p class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 ring-1 ring-amber-100" x-show="notice" x-text="notice"></p>
 
             <div class="mt-4 grid gap-3" role="radiogroup">
                 {{-- Loading placeholders while the AI writes Options 1 and 2 --}}
                 <template x-if="busy && mode === 'ai'">
                     <div class="grid gap-3">
-                        <div class="h-24 animate-pulse rounded-xl bg-slate-100"></div>
-                        <div class="h-24 animate-pulse rounded-xl bg-slate-100"></div>
-                        <p class="text-center text-sm text-slate-500" x-text="t('generating')"></p>
+                        <div class="h-28 animate-pulse rounded-2xl bg-slate-100"></div>
+                        <div class="h-28 animate-pulse rounded-2xl bg-slate-100"></div>
+                        <p class="text-center text-sm text-slate-500"><span class="mr-1 inline-block animate-spin">✨</span><span x-text="t('generating')"></span></p>
                     </div>
                 </template>
                 <template x-for="(text, i) in (busy && mode === 'ai' ? [] : options)" :key="'opt-' + i + '-' + optionsVersion">
-                    <button type="button" role="radio" :aria-checked="choice === i" @click="choose(i)"
-                        class="rounded-xl p-4 text-left ring-1 ring-slate-200 transition"
-                        :class="choice === i ? 'ring-2 bg-slate-50' : 'hover:ring-slate-300'" :style="choice === i ? 'box-shadow: 0 0 0 2px var(--brand)' : ''">
-                        <div class="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            <span class="flex h-4 w-4 items-center justify-center rounded-full ring-1 ring-slate-300" :style="choice === i ? 'background: var(--brand)' : ''"><span class="h-1.5 w-1.5 rounded-full bg-white" x-show="choice === i"></span></span>
+                    <button type="button" role="radio" :aria-checked="choice === i" @click="choose(i)" class="qr-choice rounded-2xl p-4 text-left" :class="choice === i && 'is-on'">
+                        <div class="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            <span class="grid h-4 w-4 place-items-center rounded-full border-2" :style="choice === i ? 'border-color: var(--brand); background: var(--brand)' : 'border-color: #cbd5e1'"><span class="h-1.5 w-1.5 rounded-full bg-white" x-show="choice === i"></span></span>
                             <span x-text="optionLabel(i)"></span>
-                            <span x-show="aiOptions" class="rounded-full px-2 py-0.5 text-[10px] text-white" style="background: var(--brand)">AI</span>
+                            <span x-show="aiOptions" class="ml-auto rounded-full px-2 py-0.5 text-[10px] text-white" style="background: var(--brand)">✨ AI</span>
                         </div>
                         <p class="text-sm leading-relaxed text-slate-700" x-text="text"></p>
                     </button>
                 </template>
                 {{-- Option 3: write my own --}}
-                <button type="button" role="radio" :aria-checked="choice === 'own'" @click="chooseOwn()" x-show="!(busy && mode === 'ai')"
-                    class="rounded-xl p-4 text-left ring-1 ring-slate-200 transition"
-                    :class="choice === 'own' ? 'ring-2 bg-slate-50' : 'hover:ring-slate-300'" :style="choice === 'own' ? 'box-shadow: 0 0 0 2px var(--brand)' : ''">
-                    <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <span class="flex h-4 w-4 items-center justify-center rounded-full ring-1 ring-slate-300" :style="choice === 'own' ? 'background: var(--brand)' : ''"><span class="h-1.5 w-1.5 rounded-full bg-white" x-show="choice === 'own'"></span></span>
+                <button type="button" role="radio" :aria-checked="choice === 'own'" @click="chooseOwn()" x-show="!(busy && mode === 'ai')" class="qr-choice rounded-2xl p-4 text-left" :class="choice === 'own' && 'is-on'">
+                    <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        <span class="grid h-4 w-4 place-items-center rounded-full border-2" :style="choice === 'own' ? 'border-color: var(--brand); background: var(--brand)' : 'border-color: #cbd5e1'"><span class="h-1.5 w-1.5 rounded-full bg-white" x-show="choice === 'own'"></span></span>
                         <span x-text="ownLabel()"></span>
                     </div>
-                    <p class="mt-1 text-sm text-slate-500" x-text="t('own_help')"></p>
+                    <p class="mt-1.5 text-sm text-slate-500" x-text="t('own_help')"></p>
                 </button>
             </div>
 
             {{-- The text that will be copied: the chosen option (editable) or the customer's own words --}}
             <div class="mt-5" x-show="choice !== null && !(busy && mode === 'ai')">
-                <label for="review-text" class="text-sm font-medium text-slate-700" x-text="t('your_review')"></label>
+                <label for="review-text" class="text-sm font-semibold text-slate-800" x-text="t('your_review')"></label>
                 <p class="text-xs text-slate-400" x-show="choice !== 'own'" x-text="t('preview_help')"></p>
-                <textarea id="review-text" x-ref="reviewBox" :value="review" @input="onEdit($event.target.value)" rows="6" maxlength="5000" :placeholder="t('review_ph')" class="input mt-1"></textarea>
+                <textarea id="review-text" x-ref="reviewBox" :value="review" @input="onEdit($event.target.value)" rows="6" maxlength="5000" :placeholder="t('review_ph')" class="input mt-2 rounded-xl text-sm leading-relaxed"></textarea>
+                <div class="mt-1 text-right text-[11px] text-slate-400" x-text="review.length + ' / 5000'"></div>
             </div>
 
             <p class="mt-3 text-sm text-rose-600" x-show="error" x-text="error"></p>
             <p class="mt-3 text-sm font-medium text-emerald-600" x-show="flash" x-text="flash"></p>
 
-            <div class="mt-5 grid gap-2">
+            <div class="mt-5 grid gap-2.5">
                 {{-- 4–5★ only: copy + save + open Google review page in a new tab --}}
-                <button type="button" x-show="showGoogleButton()" @click="copyAndGo()" :disabled="busy || !review.trim()" class="{{ $btn }} disabled:opacity-50" style="background: var(--brand)" x-text="'⭐ ' + t('save_google')"></button>
-                <p class="text-center text-xs text-slate-500" x-show="showGoogleButton()" x-text="t('google_steps')"></p>
+                <template x-if="showGoogleButton()">
+                    <div class="rounded-2xl bg-blue-50 p-4 ring-1 ring-blue-100">
+                        <div class="flex items-start gap-3 text-sm text-blue-900">
+                            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base shadow-sm">⭐</span>
+                            <p x-text="t('google_steps')"></p>
+                        </div>
+                        <button type="button" @click="copyAndGo()" :disabled="busy || !review.trim()" class="qr-google mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-base font-semibold text-white transition disabled:opacity-50">
+                            <span x-text="t('save_google')"></span><span aria-hidden="true">↗</span>
+                        </button>
+                    </div>
+                </template>
                 {{-- 1–3★ (or no Google link set): save in the database only --}}
-                <button type="button" x-show="!showGoogleButton()" @click="submitReview()" :disabled="busy || !review.trim()" class="{{ $btn }} disabled:opacity-50" style="background: var(--brand)" x-text="t('submit_review')"></button>
-                <button type="button" @click="copyOnly()" :disabled="busy || !review.trim()" class="btn-secondary w-full py-3 disabled:opacity-50" x-text="'📋 ' + t('copy')"></button>
-                <button type="button" x-show="canRegenerate()" @click="regenerate()" :disabled="busy" class="w-full py-2 text-sm text-slate-600 underline" x-text="'🔄 ' + t('regenerate')"></button>
-                <button type="button" x-show="showGoogleButton()" @click="submitReview(true)" :disabled="busy" class="w-full py-2 text-xs text-slate-400 underline" x-text="t('just_submit')"></button>
+                <button type="button" x-show="!showGoogleButton()" @click="submitReview()" :disabled="busy || !review.trim()" class="{{ $btn }}" x-text="t('submit_review')"></button>
+                <button type="button" @click="copyOnly()" :disabled="busy || !review.trim()" class="w-full rounded-xl border border-slate-200 bg-white py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" x-text="'📋 ' + t('copy')"></button>
+                <button type="button" x-show="canRegenerate()" @click="regenerate()" :disabled="busy" class="w-full py-2 text-sm font-medium text-slate-600 hover:text-slate-900" x-text="'🔄 ' + t('regenerate')"></button>
+                <button type="button" x-show="showGoogleButton()" @click="submitReview(true)" :disabled="busy" class="w-full py-1 text-xs text-slate-400 underline" x-text="t('just_submit')"></button>
             </div>
         </section>
 
         {{-- 5. Thank you --}}
-        <section x-show="step === 'thanks'" class="text-center">
-            <div class="text-5xl" x-text="isGood() ? '🎉' : '🙏'"></div>
-            <h2 class="mt-3 text-xl font-semibold" x-text="thankYou || (isGood() ? t('thanks_good') : (isPoor() ? t('thanks_poor') : t('thanks')))"></h2>
+        <section x-show="step === 'thanks'" class="py-4 text-center">
+            <div class="mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl" style="background: color-mix(in srgb, var(--brand) 12%, white)" x-text="isGood() ? '🎉' : '🙏'"></div>
+            <h2 class="mt-4 text-xl font-bold text-slate-900" x-text="thankYou || (isGood() ? t('thanks_good') : (isPoor() ? t('thanks_poor') : t('thanks')))"></h2>
             <template x-if="wentToGoogle">
                 <div>
-                    <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" x-show="copied" x-text="'✅ ' + t('google_opened')"></p>
-                    <p class="mt-2 text-xs text-amber-600" x-show="!copied && review" x-text="t('manual_copy')"></p>
-                    <p class="mt-2 select-all whitespace-pre-line rounded-lg bg-slate-50 p-3 text-left text-sm text-slate-700" x-show="!copied && review" x-text="review"></p>
-                    <p class="mt-2 text-xs text-slate-500" x-show="popupBlocked" x-text="t('popup_blocked')"></p>
+                    <p class="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-left text-sm text-emerald-800 ring-1 ring-emerald-100" x-show="copied" x-text="'✅ ' + t('google_opened')"></p>
+                    <p class="mt-3 text-xs text-amber-600" x-show="!copied && review" x-text="t('manual_copy')"></p>
+                    <p class="mt-2 select-all whitespace-pre-line rounded-xl bg-slate-50 p-3 text-left text-sm text-slate-700 ring-1 ring-slate-200" x-show="!copied && review" x-text="review"></p>
+                    <p class="mt-3 text-xs text-slate-500" x-show="popupBlocked" x-text="t('popup_blocked')"></p>
                     {{-- In case the new tab was blocked or closed: open it again (also a new tab) --}}
-                    <a :href="googleHref()" target="_blank" rel="noopener" class="btn mt-6 inline-block px-6 py-3 text-white" style="background: var(--brand)" x-text="t('post_google')"></a>
+                    <a :href="googleHref()" target="_blank" rel="noopener" class="qr-google mt-6 inline-flex items-center gap-2 rounded-xl px-6 py-3.5 font-semibold text-white"><span x-text="t('post_google')"></span><span aria-hidden="true">↗</span></a>
                 </div>
             </template>
         </section>
         @endunless
-    </div>
+    </main>
 
-    <footer class="border-t px-5 py-4 text-center">
-        <a x-show="googleUrl && step !== 'thanks' && googleAllowed()" :href="googleHref()" target="_blank" rel="noopener" class="text-sm font-medium text-slate-600 underline" x-text="t('direct')"></a>
-        <div class="mt-2 text-[11px] text-slate-400">Powered by Apollo Review</div>
+    <footer class="border-t border-slate-100 px-5 py-5 text-center">
+        <a x-show="googleUrl && step !== 'thanks' && googleAllowed()" :href="googleHref()" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"><span aria-hidden="true">✍️</span><span x-text="t('direct')"></span></a>
+        <div class="mt-3 text-[11px] text-slate-400">Powered by <span class="font-semibold text-slate-500">Apollo Review</span></div>
     </footer>
+</div>
 </div>
 </div>
 

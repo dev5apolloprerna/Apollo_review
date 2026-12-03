@@ -6,7 +6,7 @@
     <div class="flex justify-center">
         <div class="flex h-[480px] w-[320px] flex-col items-center justify-between rounded-2xl bg-gradient-to-b from-white to-slate-50 p-6 text-center shadow-xl ring-1 ring-slate-200">
             <div>
-                @if ($campaign->profile->logo_path)<img src="{{ asset('storage/'.$campaign->profile->logo_path) }}" class="mx-auto h-14 w-14 rounded-full object-cover">@endif
+                @if ($logo = $campaign->profile->logoUrl())<img src="{{ $logo }}" alt="" class="mx-auto h-14 w-14 rounded-full bg-white object-contain">@endif
                 <div class="mt-2 text-lg font-bold">{{ $campaign->profile->name }}</div>
             </div>
             <div><div class="text-xl font-extrabold" style="color: {{ $campaign->brand_color }}" x-text="headline"></div><img src="{{ $qr }}" class="mx-auto mt-3 w-44" alt="QR"><div class="mt-2 text-sm text-slate-600" x-text="subline"></div></div>

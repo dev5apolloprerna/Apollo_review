@@ -2,6 +2,7 @@
 
 namespace App\Services\Questionnaire;
 
+use App\Models\BusinessProfile;
 use App\Models\Question;
 use App\Models\QuestionnaireVersion;
 use App\Models\QuestionTemplate;
@@ -14,15 +15,27 @@ use Illuminate\Validation\ValidationException;
 /**
  * Questionnaires are versioned. Customers edit a draft version; publishing freezes it and points the campaign at it.
  * Historical feedback answers keep referencing the exact question rows they were collected against.
+ *
+ * Default templates: when a campaign's questionnaire has never been published and nobody has touched the draft,
+ * the default template for the business's industry / category / services is applied automatically
+ * (template_mode = 'auto'). Any edit, AI generation or manual template choice switches the draft to 'manual',
+ * after which it is never replaced automatically. Published versions are never changed.
  */
 class QuestionnaireService
 {
+    public const RATING_QUESTION = 'How would you rate your overall experience?';
+
+    public function __construct(private TemplateSelector $templates) {}
+
     public function newDraft(ReviewCampaign $campaign): QuestionnaireVersion
     {
         return DB::transaction(function () use ($campaign) {
             $next = (int) $campaign->versions()->lockForUpdate()->max('version') + 1;
-            $draft = $campaign->versions()->create(['version' => $next, 'status' => 'draft']);
-            if ($active = $campaign->activeVersion) {
+            $active = $campaign->activeVersion;
+            $draft = $campaign->versions()->create(['version' => $next, 'status' => 'draft',
+                // A copy of the live version keeps its origin, but is the user's own questionnaire from now on.
+                'question_template_id' => $active?->question_template_id, 'template_mode' => $active ? 'manual' : null]);
+            if ($active) {
                 foreach ($active->questions as $q) {
                     $draft->questions()->create($q->only([
                         'title', 'type', 'options', 'placeholder', 'help_text', 'is_required', 'allow_other', 'allow_neutral',
@@ -44,17 +57,89 @@ class QuestionnaireService
             foreach (array_values($questions) as $i => $q) {
                 $draft->questions()->create(self::normalise($q) + ['sort_order' => $i + 1, 'source' => $source]);
             }
+            if ($source !== 'template') {
+                $draft->forceFill(['question_template_id' => null, 'template_mode' => 'manual'])->save();
+            }
         });
     }
 
-    public function applyTemplate(QuestionnaireVersion $draft, QuestionTemplate $template): void
+    /**
+     * Replace the draft with a template's questions. A template without an overall rating question gets the
+     * standard 5-star rating question first (same as AI output), so the questionnaire can be published as is.
+     *
+     * @param  'manual'|'auto'  $mode
+     */
+    public function applyTemplate(QuestionnaireVersion $draft, QuestionTemplate $template, string $mode = 'manual'): void
     {
-        $this->replaceDraftQuestions($draft, array_map(fn ($q) => [
+        $questions = array_map(fn ($q) => [
             'title' => $q['question'] ?? $q['title'] ?? '', 'type' => $q['type'], 'options' => $q['options'] ?? [],
-            'is_required' => $q['required'] ?? false, 'allow_other' => $q['allow_other'] ?? false,
-            'show_for' => $q['show_for'] ?? null,
-        ], $template->questions), 'template');
+            'is_required' => $q['required'] ?? $q['is_required'] ?? false, 'allow_other' => $q['allow_other'] ?? false,
+            'show_for' => $q['show_for'] ?? null, 'scale' => $q['scale'] ?? null, 'placeholder' => $q['placeholder'] ?? null,
+        ], (array) $template->questions);
+        if (! collect($questions)->contains(fn ($q) => RatingFlow::isRatingType($q['type']))) {
+            array_unshift($questions, ['title' => self::RATING_QUESTION, 'type' => 'star_rating', 'scale' => 5, 'is_required' => true]);
+        }
+        DB::transaction(function () use ($draft, $template, $questions, $mode) {
+            $this->replaceDraftQuestions($draft, $questions, 'template');
+            $draft->forceFill(['question_template_id' => $template->id, 'template_mode' => $mode === 'auto' ? 'auto' : 'manual'])->save();
+        });
     }
+
+    /* ------------------------------------------------------------------ default templates */
+
+    /**
+     * Apply the default template of the campaign's business to its draft when that is safe:
+     *   - the questionnaire was never published (a live QR is never changed automatically), and
+     *   - the draft is empty and untouched, or still holds an earlier automatic default nobody edited.
+     * When the business no longer has a default (e.g. its industry changed), an untouched automatic default is
+     * cleared so the user picks a template, uses AI or writes questions instead.
+     * Returns the template now applied automatically, or null.
+     */
+    public function applyDefaultTemplate(ReviewCampaign $campaign): ?QuestionTemplate
+    {
+        if (! Setting::bool('questionnaire.auto_apply_default_template', true) || $campaign->active_questionnaire_version_id || ! $campaign->profile || $campaign->profile->trashed()) {
+            return null;
+        }
+        $draft = $campaign->draftVersion();
+        $untouched = $draft->template_mode === null && ! $draft->questions()->exists();
+        if (! $untouched && ! $draft->isAutoTemplate()) {
+            return null;
+        }
+        $template = $this->templates->defaultFor($campaign->profile);
+        if (! $template) {
+            if ($draft->isAutoTemplate()) {
+                DB::transaction(function () use ($draft) {
+                    $draft->questions()->delete();
+                    $draft->forceFill(['question_template_id' => null, 'template_mode' => null])->save();
+                });
+            }
+
+            return null;
+        }
+        if ($draft->isAutoTemplate() && (int) $draft->question_template_id === (int) $template->id) {
+            return $template; // already applied
+        }
+        $this->applyTemplate($draft, $template, 'auto');
+
+        return $template;
+    }
+
+    /** Re-check every campaign of a profile after its industry, category, language or services changed. */
+    public function refreshDefaultTemplates(BusinessProfile $profile): void
+    {
+        $profile->unsetRelation('industry');
+        $profile->campaigns()->get()->each(fn (ReviewCampaign $c) => $this->applyDefaultTemplate($c->setRelation('profile', $profile)));
+    }
+
+    /** The user has changed the questions by hand: never replace them automatically again. */
+    public function markCustomised(QuestionnaireVersion $draft): void
+    {
+        if ($draft->template_mode !== 'manual') {
+            $draft->forceFill(['template_mode' => 'manual'])->save();
+        }
+    }
+
+    /* ------------------------------------------------------------------ editing */
 
     public function saveQuestion(QuestionnaireVersion $draft, array $data, ?Question $question = null): Question
     {
@@ -63,6 +148,7 @@ class QuestionnaireService
         if (! $question) {
             $this->assertRoom($draft, $attrs['show_for'] ? 0 : 1, $attrs['show_for'] ? 1 : 0);
         }
+        $this->markCustomised($draft);
         if ($question) {
             abort_unless($question->questionnaire_version_id === $draft->id, 404);
             $question->update($attrs);
@@ -71,6 +157,14 @@ class QuestionnaireService
         }
 
         return $draft->questions()->create($attrs + ['sort_order' => (int) $draft->questions()->max('sort_order') + 1, 'source' => 'manual']);
+    }
+
+    public function deleteQuestion(QuestionnaireVersion $draft, Question $question): void
+    {
+        $this->assertDraft($draft);
+        abort_unless($question->questionnaire_version_id === $draft->id, 404);
+        $question->delete();
+        $this->markCustomised($draft);
     }
 
     /**
@@ -108,7 +202,7 @@ class QuestionnaireService
                 $this->assertRoom($draft, 1, 0);
                 Question::where('questionnaire_version_id', $draft->id)->increment('sort_order');
                 $draft->questions()->create(self::normalise([
-                    'title' => 'How would you rate your overall experience?', 'type' => 'star_rating', 'scale' => 5, 'is_required' => true,
+                    'title' => self::RATING_QUESTION, 'type' => 'star_rating', 'scale' => 5, 'is_required' => true,
                 ]) + ['sort_order' => 1, 'source' => 'template']);
                 $added++;
             }
@@ -126,6 +220,9 @@ class QuestionnaireService
             foreach ($followUps as $q) {
                 $draft->questions()->create(self::normalise($q) + ['sort_order' => ++$order, 'source' => 'template']);
                 $added++;
+            }
+            if ($added) {
+                $this->markCustomised($draft);
             }
 
             return $added;
@@ -155,6 +252,7 @@ class QuestionnaireService
             foreach (array_values($orderedIds) as $i => $id) {
                 $draft->questions()->whereKey($id)->update(['sort_order' => $i + 1]);
             }
+            $this->markCustomised($draft);
         });
     }
 

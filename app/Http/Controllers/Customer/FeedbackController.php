@@ -13,7 +13,7 @@ class FeedbackController extends Controller
     public function index(Request $request)
     {
         $ids = current_business()->campaigns()->pluck('id');
-        $q = FeedbackSession::whereIn('review_campaign_id', $ids)->whereNotNull('completed_at')->with('campaign', 'productService')->latest('completed_at');
+        $q = FeedbackSession::whereIn('review_campaign_id', $ids)->whereNotNull('completed_at')->with('campaign.profile', 'productService')->latest('completed_at');
         if ($c = $request->integer('campaign')) {
             $q->where('review_campaign_id', $c);
         }
@@ -43,7 +43,8 @@ class FeedbackController extends Controller
 
     public function show(FeedbackSession $session)
     {
-        abort_unless($session->campaign->business_account_id === current_business()->id, 404);
+        // Integer comparison: some MySQL drivers return foreign keys as strings, which made === fail (404).
+        abort_unless((int) $session->campaign?->business_account_id === (int) current_business()->id, 404);
 
         return view('customer.feedback.show', ['session' => $session->load('answers.question', 'drafts', 'campaign.profile', 'productService', 'events')]);
     }

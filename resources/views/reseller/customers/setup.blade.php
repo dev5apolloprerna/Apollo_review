@@ -81,7 +81,13 @@
         <div class="sm:col-span-2"><label class="label">Google review link</label><input name="google_review_url" required class="input" value="{{ old('google_review_url', $profile->google_review_url) }}" placeholder="https://g.page/r/XXXX/review">
             <p class="help">Google Business Profile → “Ask for reviews” → copy the link. 4–5★ customers are sent here.</p></div>
         <div class="sm:col-span-2"><label class="label">Short description (helps the AI write better questions)</label><textarea name="description" rows="2" class="input">{{ old('description', $profile->description) }}</textarea></div>
-        <div><label class="label">Logo (optional)</label><input type="file" name="logo" accept="image/*" class="input"></div>
+        <div><label class="label">Logo (optional)</label>
+            <div class="flex items-center gap-3">
+                @if ($hasProfile && ($logo = $profile->logoUrl()))<img src="{{ $logo }}" alt="Logo" class="h-12 w-12 rounded-full bg-white object-contain ring-1 ring-slate-200">@endif
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="input">
+            </div>
+            @if ($hasProfile && $profile->logo_path)<label class="mt-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="remove_logo" value="1" class="rounded"> Remove the current logo</label>@endif
+            <p class="help">Saved in the business folder on the website: /{{ $profile->slug ?: 'business-name' }}/logo/</p></div>
     </div>
     <button class="btn bg-emerald-700 text-white">{{ $hasProfile ? 'Save profile' : 'Create profile & continue' }}</button>
 </form>
@@ -111,14 +117,30 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'ai']) }}" data-confirm="Replace the current draft questions with AI-generated ones?">@csrf
-                <button class="btn-secondary">✨ Generate with AI</button></form>
+            @if ($aiReady)
+                <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'ai']) }}" data-confirm="Replace the current draft questions with AI-generated ones?">@csrf
+                    <button class="btn-secondary">✨ Generate with AI</button></form>
+            @endif
             <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'recommended']) }}">@csrf
                 <button class="btn-secondary">Add recommended questions</button></form>
             <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'publish']) }}">@csrf
                 <button class="btn bg-emerald-700 text-white">Publish</button></form>
         </div>
     </div>
+
+    @include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])
+
+    @if ($templates->isNotEmpty())
+        <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'template']) }}" class="flex flex-wrap items-center gap-2" data-confirm="Replace the current draft questions with this template?">@csrf
+            <label class="text-sm text-slate-600">Template</label>
+            <select name="template_id" class="input max-w-md">
+                @foreach ($templates as $t)
+                    <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft?->question_template_id ?? $suggested?->id))>{{ $t->name }} (v{{ $t->version }}){{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
+                @endforeach
+            </select>
+            <button class="btn-secondary">Apply template</button>
+        </form>
+    @endif
 
     {{-- Flow check --}}
     <div class="grid gap-2 text-sm sm:grid-cols-4">
@@ -161,7 +183,7 @@
                 </div>
             </li>
         @empty
-            <li class="rounded-lg p-4 text-center text-sm text-slate-500 ring-1 ring-slate-200">No questions yet — click “Generate with AI” or “Add recommended questions”.</li>
+            <li class="rounded-lg p-4 text-center text-sm text-slate-500 ring-1 ring-slate-200">No questions yet — {{ $templates->isNotEmpty() ? 'apply a template, ' : '' }}{{ $aiReady ? 'click “Generate with AI”, ' : '' }}or click “Add recommended questions”.</li>
         @endforelse
     </ol>
 
@@ -220,22 +242,24 @@
         <h2 class="h2">Reviews & answers ({{ $feedbackCount }})</h2>
         <a href="{{ route('reseller.customers.feedback', $account->id) }}" class="text-sm text-emerald-700">See all →</a>
     </div>
-    <table class="table mt-3 w-full text-sm">
+    <div class="mt-3 overflow-x-auto">
+    <table class="table w-full text-sm">
         <thead><tr><th>Date</th><th>Rating</th><th>Service</th><th>Review</th><th></th></tr></thead>
-        <tbody>
+        <tbody class="divide-y divide-slate-100">
         @forelse ($feedback as $s)
-            <tr>
-                <td>{{ $s->completed_at?->format('d M Y H:i') }}</td>
+            <tr class="align-top hover:bg-slate-50">
+                <td class="text-slate-500">{{ $s->completed_at?->format('d M Y') }}<div class="text-xs text-slate-400">{{ $s->completed_at?->format('h:i A') }}</div></td>
                 <td>@include('shared.rating', ['session' => $s])</td>
-                <td>{{ $s->productService?->name ?? '—' }}</td>
-                <td class="max-w-md truncate">{{ $s->review_text ? \Illuminate\Support\Str::limit($s->review_text, 90) : '—' }}</td>
-                <td><a href="{{ route('reseller.customers.feedback.show', [$account->id, $s->id]) }}" class="text-emerald-700">View</a></td>
+                <td title="{{ $s->productService?->name }}">{{ \Illuminate\Support\Str::limit($s->productService?->name ?? '—', 28, '...') }}</td>
+                <td>{{ \App\View\Cells::text($s->review_text, 90) }}</td>
+                <td class="text-right"><a href="{{ route('reseller.customers.feedback.show', [$account->id, $s->uuid]) }}" class="text-emerald-700 hover:underline">View →</a></td>
             </tr>
         @empty
-            <tr><td colspan="5" class="text-slate-400">No feedback yet.</td></tr>
+            <tr><td colspan="5" class="py-6 text-center text-slate-400">No feedback yet.</td></tr>
         @endforelse
         </tbody>
     </table>
+    </div>
 </div>
 @endif
 

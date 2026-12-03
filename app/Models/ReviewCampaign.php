@@ -76,7 +76,8 @@ class ReviewCampaign extends Model
     }
 
     /**
-     * The link printed on the QR code: https://<domain>/<business-profile-slug>/<GUID>.
+     * The link printed on the QR code: https://<domain>/<business-profile-slug>/reviews/<GUID>.
+     * Older printed links (/<slug>/<GUID> and /r/<public_id>) redirect here.
      * Falls back to the short /r/<public_id> link only if the campaign has no profile.
      */
     public function publicUrl(): string
@@ -89,7 +90,7 @@ class ReviewCampaign extends Model
             $this->forceFill(['qr_uuid' => (string) Str::uuid()])->saveQuietly();
         }
 
-        return url('/'.$profile->ensureSlug().'/'.$this->qr_uuid);
+        return url('/'.$profile->ensureSlug().'/reviews/'.$this->qr_uuid);
     }
 
     /** Old style short link; printed QR codes that use it keep working (they redirect to publicUrl()). */

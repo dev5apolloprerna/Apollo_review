@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\BusinessAccount;
 use App\Models\BusinessProfile;
 use App\Models\Industry;
-use App\Models\QuestionTemplate;
 use App\Services\Ai\AiException;
 use App\Services\Ai\QuestionGenerator;
 use App\Services\CampaignService;
 use App\Services\Questionnaire\QuestionnaireService;
+use App\Services\Questionnaire\TemplateSelector;
+use App\Support\BusinessFiles;
 use App\Support\Gstin;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class OnboardingController extends Controller
 {
-    public function __construct(private CampaignService $campaigns, private QuestionnaireService $questionnaires) {}
+    public function __construct(private CampaignService $campaigns, private QuestionnaireService $questionnaires, private TemplateSelector $templates) {}
 
     private function profile(): ?BusinessProfile
     {
@@ -41,7 +42,7 @@ class OnboardingController extends Controller
         };
     }
 
-    public function show(int $step)
+    public function show(int $step, QuestionGenerator $generator)
     {
         // Still on the reseller's auto-generated password → set own password first.
         if (auth('web')->user()?->must_change_password) {
@@ -63,12 +64,17 @@ class OnboardingController extends Controller
             return redirect()->route('onboarding.show', 1);
         }
         $campaign = $account->campaigns()->oldest()->first();
+        if ($campaign && $step === 4) {
+            $this->questionnaires->applyDefaultTemplate($campaign);
+        }
         $draft = $campaign?->draftVersion();
 
         return view('customer.onboarding', [
-            'step' => min(max($step, 1), 5), 'account' => $account, 'profile' => $profile, 'campaign' => $campaign, 'draft' => $draft?->load('questions'),
+            'step' => min(max($step, 1), 5), 'account' => $account, 'profile' => $profile, 'campaign' => $campaign, 'draft' => $draft?->load('questions', 'template.industry'),
             'industries' => Industry::where('is_active', true)->orderBy('sort_order')->get(),
-            'templates' => $profile?->industry_id ? QuestionTemplate::where('industry_id', $profile->industry_id)->where('is_active', true)->get() : collect(),
+            'templates' => $profile ? $this->templates->candidates($profile) : collect(),
+            'suggested' => $profile ? $this->templates->defaultFor($profile) : null,
+            'aiReady' => $generator->available(),
             'states' => Gstin::STATES, 'languages' => config('apollo.supported_languages'),
         ]);
     }
@@ -92,16 +98,16 @@ class OnboardingController extends Controller
                     'address' => 'nullable|string|max:255', 'city' => 'required|string|max:100', 'state' => 'required|string|max:100', 'country' => 'required|string|max:80',
                     'website' => 'nullable|url|max:190', 'contact_number' => 'nullable|string|max:20', 'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
                 ]);
-                if ($request->hasFile('logo')) {
-                    $data['logo_path'] = $request->file('logo')->store('logos', 'public');
-                }
                 unset($data['logo']);
                 $profile = $profile ? tap($profile)->update($data) : $account->profiles()->create($data);
+                BusinessFiles::storeLogoFromRequest($profile, $request); // <public_html>/<business-slug>/logo/
                 if ($profile->wasRecentlyCreated && $profile->industry) {
                     foreach (array_merge((array) $profile->industry->default_services, (array) $profile->industry->default_products) as $i => $name) {
                         $profile->productsServices()->create(['name' => $name, 'type' => in_array($name, (array) $profile->industry->default_products, true) ? 'product' : 'service', 'sort_order' => $i]);
                     }
                 }
+                // Going back and changing the industry / category switches an untouched default template too.
+                $this->questionnaires->refreshDefaultTemplates($profile);
                 break;
 
             case 2:
@@ -115,6 +121,7 @@ class OnboardingController extends Controller
                 if (! $keep) {
                     throw ValidationException::withMessages(['items' => 'Add at least one product or service.']);
                 }
+                $this->questionnaires->refreshDefaultTemplates($profile);
                 break;
 
             case 3:
@@ -130,7 +137,7 @@ class OnboardingController extends Controller
                 $draft = $campaign->draftVersion();
                 if ($request->input('action') === 'ai') {
                     try {
-                        $this->questionnaires->replaceDraftQuestions($draft, $generator->generate($profile), 'ai');
+                        $this->questionnaires->replaceDraftQuestions($draft, $generator->generate($profile, null, null, $draft->template), 'ai');
                     } catch (AiException $e) {
                         return back()->withErrors(['ai' => $e->getMessage().' You can use a template or add questions manually.']);
                     }
@@ -138,9 +145,11 @@ class OnboardingController extends Controller
                     return back()->with('status', 'Questions generated. Review and edit them below.');
                 }
                 if ($request->input('action') === 'template') {
-                    $this->questionnaires->applyTemplate($draft, QuestionTemplate::where('is_active', true)->findOrFail($request->integer('template_id')));
+                    $request->validate(['template_id' => 'required|integer']);
+                    $template = $this->templates->findForProfile($profile, $request->integer('template_id'));
+                    $this->questionnaires->applyTemplate($draft, $template);
 
-                    return back()->with('status', 'Template applied.');
+                    return back()->with('status', "Template “{$template->name}” applied.");
                 }
                 $this->questionnaires->publish($draft);
                 break;

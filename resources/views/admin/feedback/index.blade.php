@@ -25,10 +25,10 @@
 </form>
 @include('shared.table', ['rows' => $sessions, 'columns' => [
     'Date' => fn ($s) => $s->completed_at->format('d M Y, h:i A'),
-    'Business' => fn ($s) => $s->campaign->businessAccount?->name,
-    'Campaign' => fn ($s) => $s->campaign->name,
+    'Business' => fn ($s) => \App\View\Cells::business($s->campaign->profile, $s->campaign->businessAccount?->name, 26, $s->campaign->businessAccount?->name),
+    'Campaign' => fn ($s) => \Illuminate\Support\Str::limit($s->campaign->name, 30, '...'),
     'Rating' => fn ($s) => new \Illuminate\Support\HtmlString(view('shared.rating', ['session' => $s])->render()),
-    'Review / comment' => fn ($s) => \Illuminate\Support\Str::limit($s->review_text ?: ($s->additional_comments ?? ''), 60) ?: '—',
+    'Review / comment' => fn ($s) => \App\View\Cells::text($s->review_text ?: $s->additional_comments, 90),
     'Went to Google' => fn ($s) => $s->google_redirected_at ? 'Yes' : 'No',
     'AI drafts' => fn ($s) => $s->drafts_count,
 ], 'link' => fn ($s) => route('admin.feedback.show', $s), 'empty' => 'No feedback yet.'])

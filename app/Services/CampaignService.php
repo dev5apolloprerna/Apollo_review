@@ -33,7 +33,10 @@ class CampaignService
         $campaign->status = 'draft';
         $campaign->save();
         $campaign->productsServices()->sync($profile->productsServices()->where('is_active', true)->pluck('id'));
-        app(Questionnaire\QuestionnaireService::class)->newDraft($campaign);
+        $questionnaires = app(Questionnaire\QuestionnaireService::class);
+        $questionnaires->newDraft($campaign);
+        // Start from the default review template of the business's industry / category / services, if Admin set one.
+        $questionnaires->applyDefaultTemplate($campaign->setRelation('profile', $profile));
 
         return $campaign;
     }

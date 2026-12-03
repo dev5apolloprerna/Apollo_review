@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ReviewCampaign;
 use App\Services\CampaignService;
 use App\Services\Qr\QrCodeService;
+use App\Services\Questionnaire\TemplateSelector;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
@@ -22,9 +23,15 @@ class CampaignController extends Controller
         return view('customer.campaigns.index', compact('campaigns'));
     }
 
-    public function create()
+    public function create(TemplateSelector $templates)
     {
-        return view('customer.campaigns.form', ['campaign' => new ReviewCampaign(['brand_color' => '#4f46e5']), 'profiles' => current_business()->profiles]);
+        $profiles = current_business()->profiles()->with('industry')->get();
+
+        return view('customer.campaigns.form', [
+            'campaign' => new ReviewCampaign(['brand_color' => '#4f46e5']), 'profiles' => $profiles,
+            // Which questions each business will start with (shown live when the business is picked).
+            'defaults' => $profiles->mapWithKeys(fn ($p) => [$p->id => ($t = $templates->defaultFor($p)) ? ['name' => $t->name, 'scope' => $t->targetLabel()] : null]),
+        ]);
     }
 
     private function rules(): array
@@ -43,8 +50,11 @@ class CampaignController extends Controller
         $data = $request->validate($this->rules() + ['business_profile_id' => 'required|integer']);
         $profile = current_business()->profiles()->findOrFail($data['business_profile_id']);
         $campaign = $this->service->create(current_business(), $profile, collect($data)->except(['business_profile_id', 'items'])->all());
+        $draft = $campaign->draftVersion();
 
-        return redirect()->route('questionnaire.edit', $campaign)->with('status', 'Campaign created. Now set up its questions.');
+        return redirect()->route('questionnaire.edit', $campaign)->with('status', $draft->isAutoTemplate()
+            ? "Campaign created with the default “{$draft->template?->name}” questions for this business. Review them, then click Publish."
+            : 'Campaign created. Now set up its questions.');
     }
 
     public function show(ReviewCampaign $campaign)

@@ -70,6 +70,11 @@ Artisan::command('apollo:cleanup', function () {
     \App\Models\FeedbackSession::whereNull('completed_at')->where('created_at', '<', now()->subDays(Setting::int('retention.incomplete_feedback_days', 30)))->delete();
     \App\Models\NotificationLog::where('created_at', '<', now()->subDays(180))->delete();
 })->purpose('Temp files & data retention');
+// One-time, safe to repeat: copies logos saved by older versions (storage/app/public/logos) to <web root>/<slug>/logo/.
+Artisan::command('apollo:move-logos', function () {
+    $this->info('Business files folder: '.\App\Support\BusinessFiles::root());
+    $this->info(\App\Support\BusinessFiles::migrateLegacyLogos().' logo(s) moved.');
+})->purpose('Move business logos to <web root>/<business-slug>/logo/');
 
 Schedule::command('apollo:trials')->hourly()->withoutOverlapping();
 Schedule::command('apollo:subscriptions')->everyFifteenMinutes()->withoutOverlapping();

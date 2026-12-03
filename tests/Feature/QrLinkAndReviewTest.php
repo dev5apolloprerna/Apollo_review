@@ -10,20 +10,23 @@ use Tests\TestCase;
 
 class QrLinkAndReviewTest extends TestCase
 {
-    public function test_qr_link_is_profile_slug_and_guid(): void
+    public function test_qr_link_is_profile_slug_reviews_and_guid(): void
     {
         $c = $this->customer();
         $url = $c['campaign']->fresh()->publicUrl();
-        $this->assertMatchesRegularExpression('#/smile-dental/[0-9a-f-]{36}$#', $url);
+        $this->assertMatchesRegularExpression('#/smile-dental/reviews/[0-9a-f-]{36}$#', $url);
         $this->get($url)->assertOk()->assertSee('Smile Dental');
     }
 
-    public function test_old_short_link_and_old_slug_redirect_to_current_link(): void
+    public function test_old_links_and_old_slug_redirect_to_current_link(): void
     {
         $c = $this->customer();
         $campaign = $c['campaign']->fresh();
         $this->get('/r/'.$campaign->public_id)->assertRedirect($campaign->publicUrl());
-        $this->get('/old-name/'.$campaign->qr_uuid)->assertRedirect($campaign->publicUrl());
+        // Previous printed format /<slug>/<GUID>
+        $this->get('/smile-dental/'.$campaign->qr_uuid)->assertRedirect($campaign->publicUrl());
+        $this->get('/old-name/reviews/'.$campaign->qr_uuid)->assertRedirect($campaign->publicUrl());
+        $this->get('/smile-dental/reviews/00000000-0000-0000-0000-000000000000')->assertNotFound();
         $this->get('/smile-dental/00000000-0000-0000-0000-000000000000')->assertNotFound();
     }
 

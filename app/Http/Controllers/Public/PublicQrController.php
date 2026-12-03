@@ -25,7 +25,7 @@ class PublicQrController extends Controller
         return ReviewCampaign::where('public_id', $publicId)->with(['profile.industry', 'businessAccount'])->firstOrFail();
     }
 
-    /** /<profile-slug>/<GUID> — the link printed on QR codes. A changed slug redirects to the current one. */
+    /** /<profile-slug>/reviews/<GUID> — the link printed on QR codes. A changed slug redirects to the current one. */
     public function pretty(string $profileSlug, string $qrUuid)
     {
         $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->firstOrFail();
@@ -35,6 +35,14 @@ class PublicQrController extends Controller
         }
 
         return $this->render($campaign);
+    }
+
+    /** Previous link format /<profile-slug>/<GUID> (already printed QR codes) → permanent move to the new link. */
+    public function legacyPretty(string $profileSlug, string $qrUuid)
+    {
+        $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with('profile')->firstOrFail();
+
+        return redirect()->to($campaign->publicUrl(), 301);
     }
 
     /** Old /r/<public_id> links (already printed QR codes) keep working and move to the new link. */

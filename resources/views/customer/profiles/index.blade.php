@@ -14,9 +14,16 @@
     @php $paidRunning = $p->campaigns->filter(fn ($c) => $c->subscription && ! $c->subscription->is_trial && $c->subscription->isUsable())->count(); @endphp
     <div class="card" x-data="{ confirmDelete: false, typed: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 class="h2">{{ $p->name }} @unless ($p->is_active)<span class="badge-gray">Inactive</span>@endunless</h2>
-                <p class="muted">{{ collect([$p->city, $p->state])->filter()->implode(', ') ?: 'No address' }} · {{ $p->products_services_count }} products/services · Google link {{ $p->google_review_url ? 'added' : 'missing' }}</p>
+            <div class="flex min-w-0 items-center gap-3">
+                @php $logo = $p->logoUrl(); @endphp
+                <span class="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-lg font-semibold text-slate-500 ring-1 ring-slate-200">
+                    {{ mb_strtoupper(mb_substr(trim($p->name), 0, 1)) }}
+                    @if ($logo)<img src="{{ $logo }}" alt="{{ $p->name }} logo" class="absolute inset-0 h-full w-full bg-white object-contain p-0.5" onerror="this.remove()">@endif
+                </span>
+                <div class="min-w-0">
+                    <h2 class="h2 truncate" title="{{ $p->name }}">{{ $p->name }} @unless ($p->is_active)<span class="badge-gray">Inactive</span>@endunless</h2>
+                    <p class="muted">{{ collect([$p->city, $p->state])->filter()->implode(', ') ?: 'No address' }} · {{ $p->products_services_count }} products/services · Google link {{ $p->google_review_url ? 'added' : 'missing' }}</p>
+                </div>
             </div>
             <div class="flex gap-2">
                 <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
@@ -47,7 +54,7 @@
                 @forelse ($p->campaigns as $c)
                     @php $s = $c->subscription; $usable = $s && $s->isUsable(); @endphp
                     <tr>
-                        <td>{{ $c->name }}<div class="mt-0.5 max-w-xs break-all font-mono text-[11px] text-slate-400">{{ $c->publicUrl() }}</div></td>
+                        <td>{{ $c->name }}<div class="mt-0.5 max-w-xs break-all font-mono text-[11px] text-slate-400" style="white-space: normal">{{ $c->publicUrl() }}</div></td>
                         <td>{{ badge($c->status) }}</td>
                         <td>@if ($s){{ $s->is_trial ? 'Free trial' : $s->snapshot('name') }} {!! $usable ? '' : '<span class="badge-red">Expired</span>' !!}@else<span class="text-slate-400">No plan</span>@endif</td>
                         <td>{{ $s?->expires_at?->format('d M Y') ?? '—' }}</td>

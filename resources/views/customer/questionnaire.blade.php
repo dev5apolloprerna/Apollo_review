@@ -14,6 +14,8 @@
     </div>
 </div>
 
+@include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])
+
 @php
     $driver = \App\Support\RatingFlow::driver($draft->questions);
     $driverMax = $driver ? \App\Support\RatingFlow::max($driver) : 5;
@@ -87,7 +89,7 @@
                     <div x-show="edit" x-cloak>@include('customer.partials.question-form', ['q' => $q, 'action' => route('questions.update', [$campaign, $q]), 'method' => 'PUT'])</div>
                 </li>
             @empty
-                <li class="card text-center text-slate-500">No questions yet — generate with AI, use a template, or add one manually.</li>
+                <li class="card text-center text-slate-500">No questions yet — {{ $templates->isNotEmpty() ? 'use a template, ' : '' }}{{ $aiReady ? 'generate with AI, ' : '' }}or add one manually.</li>
             @endforelse
         </ul>
         <div class="card">
@@ -96,6 +98,20 @@
         </div>
     </div>
     <div class="space-y-4">
+        @if ($templates->isNotEmpty())
+        <div class="card">
+            <h2 class="h2">Templates</h2>
+            <p class="muted mt-1">Ready-made questions for your industry, category and services.@if ($suggested) The recommended one is pre-selected.@endif</p>
+            <form method="POST" action="{{ route('questionnaire.template', $campaign) }}" class="mt-3 space-y-2" data-confirm="Replace the draft questions with this template?">@csrf
+                <select name="template_id" class="input">
+                    @foreach ($templates as $t)
+                        <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft->question_template_id ?? $suggested?->id))>{{ $t->name }} (v{{ $t->version }}){{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
+                    @endforeach
+                </select>
+                <button class="btn-secondary w-full">Apply template</button>
+            </form>
+        </div>
+        @endif
         <div class="card ring-2 ring-brand-100">
             <h2 class="h2">⭐ Rating-based questions</h2>
             <p class="muted mt-1">Ask different follow-up questions depending on the customer's overall rating:</p>
@@ -111,22 +127,17 @@
         </div>
         <div class="card">
             <h2 class="h2">✨ Generate with AI</h2>
-            <p class="muted mt-1">Replaces the draft questions with AI-suggested, balanced questions for your industry and services. Used {{ $aiUsed }} / {{ $aiLimit }} this month.</p>
-            <form method="POST" action="{{ route('questionnaire.generate', $campaign) }}" class="mt-4 space-y-2">@csrf
-                <select name="count" class="input">@foreach (range(3, 8) as $n)<option value="{{ $n }}" @selected($n === $recommended[1])>{{ $n }} questions</option>@endforeach</select>
-                <select name="language" class="input">@foreach (config('apollo.supported_languages') as $c => $n)<option value="{{ $c }}" @selected($campaign->profile->preferred_language === $c)>{{ $n }}</option>@endforeach</select>
-                <button class="btn-primary w-full" @disabled($aiUsed >= $aiLimit)>Generate Questions with AI</button>
-            </form>
+            <p class="muted mt-1">Replaces the draft questions with AI-suggested, balanced questions for your industry and services{{ $draft->template ? ', based on the “'.$draft->template->name.'” template' : '' }}. Used {{ $aiUsed }} / {{ $aiLimit }} this month.</p>
+            @if ($aiReady)
+                <form method="POST" action="{{ route('questionnaire.generate', $campaign) }}" class="mt-4 space-y-2" data-confirm="Replace the draft questions with AI-generated ones?">@csrf
+                    <select name="count" class="input">@foreach (range(3, 8) as $n)<option value="{{ $n }}" @selected($n === $recommended[1])>{{ $n }} questions</option>@endforeach</select>
+                    <select name="language" class="input">@foreach (config('apollo.supported_languages') as $c => $n)<option value="{{ $c }}" @selected($campaign->profile->preferred_language === $c)>{{ $n }}</option>@endforeach</select>
+                    <button class="btn-primary w-full" @disabled($aiUsed >= $aiLimit)>Generate Questions with AI</button>
+                </form>
+            @else
+                <p class="mt-3 text-sm text-slate-500">AI is not available right now. Use a template or add questions manually.</p>
+            @endif
         </div>
-        @if ($templates->isNotEmpty())
-        <div class="card">
-            <h2 class="h2">Templates</h2>
-            <form method="POST" action="{{ route('questionnaire.template', $campaign) }}" class="mt-3 space-y-2" data-confirm="Replace the draft questions with this template?">@csrf
-                <select name="template_id" class="input">@foreach ($templates as $t)<option value="{{ $t->id }}">{{ $t->name }} (v{{ $t->version }})</option>@endforeach</select>
-                <button class="btn-secondary w-full">Apply template</button>
-            </form>
-        </div>
-        @endif
     </div>
 </div>
 </div>
