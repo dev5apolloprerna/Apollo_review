@@ -72,12 +72,19 @@
 
     @elseif ($step === 4)
         <h1 class="h1">Customer questions</h1>
-        <p class="muted mt-1">Use AI to create questions for your industry, start from a template, or write your own. 3–5 short questions work best.</p>
-        <div class="mt-6 flex flex-wrap gap-2">
-            <form method="POST" action="{{ route('onboarding.store', 4) }}">@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">✨ Generate Questions with AI</button></form>
+        <p class="muted mt-1">We start you with the default questions for your business category when there are any. You can also use AI, pick another template, or write your own. 3–5 short questions work best.</p>
+        <div class="mt-4">@include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])</div>
+        <div class="mt-2 flex flex-wrap gap-2">
+            @if ($aiReady)
+                <form method="POST" action="{{ route('onboarding.store', 4) }}" @if ($draft && $draft->questions->isNotEmpty()) data-confirm="Replace the current questions with AI-generated ones?" @endif>@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">✨ Generate Questions with AI</button></form>
+            @endif
             @if ($templates->isNotEmpty())
                 <form method="POST" action="{{ route('onboarding.store', 4) }}" class="flex gap-2">@csrf<input type="hidden" name="action" value="template">
-                    <select name="template_id" class="input">@foreach ($templates as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select><button class="btn-secondary">Use template</button></form>
+                    <select name="template_id" class="input">
+                        @foreach ($templates as $t)
+                            <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft?->question_template_id ?? $suggested?->id))>{{ $t->name }}{{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
+                        @endforeach
+                    </select><button class="btn-secondary">Use template</button></form>
             @endif
             @if ($campaign)<a href="{{ route('questionnaire.edit', $campaign) }}" class="btn-secondary">Open full question editor</a>@endif
         </div>

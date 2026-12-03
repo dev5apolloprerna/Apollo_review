@@ -56,7 +56,7 @@
 
 <h2 id="profiles" class="h2 mb-3 mt-8">Business profiles</h2>
 @include('shared.table', ['rows' => $account->profiles, 'columns' => [
-    'Profile' => fn ($p) => $p->name, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry ?? '—',
+    'Profile' => fn ($p) => \App\View\Cells::business($p, null, 30, $p->slug ? '/'.$p->slug : null), 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry ?? '—',
     'City' => fn ($p) => trim(($p->city ?? '').', '.($p->state ?? ''), ', ') ?: '—', 'Language' => fn ($p) => strtoupper((string) $p->preferred_language),
     'Google review link' => fn ($p) => $p->google_review_url ? new \Illuminate\Support\HtmlString('<a href="'.e($p->google_review_url).'" target="_blank" rel="noopener" class="text-brand-700 hover:underline">Open ↗</a>') : 'Not set',
     'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
@@ -69,10 +69,10 @@
 
 <div id="feedback" class="mb-3 mt-8 flex items-center justify-between"><h2 class="h2">Latest feedback &amp; reviews</h2><a href="{{ route('admin.feedback.index', ['account' => $account->id]) }}" class="text-sm text-brand-700">See all →</a></div>
 @include('shared.table', ['rows' => $recentFeedback, 'columns' => [
-    'Date' => fn ($s) => $s->completed_at->format('d M Y, h:i A'), 'Campaign' => fn ($s) => $s->campaign->name,
+    'Date' => fn ($s) => $s->completed_at->format('d M Y, h:i A'), 'Campaign' => fn ($s) => \Illuminate\Support\Str::limit($s->campaign->name, 30, '...'),
     'Rating' => fn ($s) => new \Illuminate\Support\HtmlString(view('shared.rating', ['session' => $s])->render()),
-    'Product/service' => fn ($s) => $s->productService?->name ?? '—',
-    'Comment' => fn ($s) => \Illuminate\Support\Str::limit($s->additional_comments ?? '', 50) ?: '—', 'AI drafts' => fn ($s) => $s->drafts_count,
+    'Product/service' => fn ($s) => \Illuminate\Support\Str::limit($s->productService?->name ?? '—', 28, '...'),
+    'Review / comment' => fn ($s) => \App\View\Cells::text($s->review_text ?: $s->additional_comments, 80), 'AI drafts' => fn ($s) => $s->drafts_count,
 ], 'link' => fn ($s) => route('admin.feedback.show', $s), 'empty' => 'No feedback received yet.'])
 
 <h2 id="campaigns" class="h2 mb-3 mt-8">QR campaigns</h2>
@@ -93,7 +93,7 @@
 
 @if ($complimentary->isNotEmpty())
 <h2 class="h2 mb-3 mt-8">Complimentary entitlements</h2>
-@include('shared.table', ['rows' => $complimentary, 'columns' => ['Date' => fn ($c) => $c->created_at->format('d M Y'), 'Type' => fn ($c) => label($c->type), 'Days' => fn ($c) => $c->days, 'Qty/AI' => fn ($c) => $c->quantity, 'Admin' => fn ($c) => $c->admin?->name, 'Reason' => fn ($c) => $c->reason]])
+@include('shared.table', ['rows' => $complimentary, 'columns' => ['Date' => fn ($c) => $c->created_at->format('d M Y'), 'Type' => fn ($c) => label($c->type), 'Days' => fn ($c) => $c->days, 'Qty/AI' => fn ($c) => $c->quantity, 'Admin' => fn ($c) => $c->admin?->name, 'Reason' => fn ($c) => \App\View\Cells::text($c->reason, 60)]])
 @endif
 
 @if ($canManage && $account->status !== 'deleted')

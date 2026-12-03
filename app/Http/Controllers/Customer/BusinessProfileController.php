@@ -8,7 +8,9 @@ use App\Models\Industry;
 use App\Models\ProductService;
 use App\Services\BusinessDeletionService;
 use App\Services\CampaignService;
+use App\Services\Questionnaire\QuestionnaireService;
 use App\Services\Subscription\EntitlementService;
+use App\Support\BusinessFiles;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -56,15 +58,18 @@ class BusinessProfileController extends Controller
             throw ValidationException::withMessages(['name' => 'You can have up to '.$e->profileAllowance($account).' business profiles. Contact support if you need more.']);
         }
         $data = $request->validate($this->rules());
-        if ($request->hasFile('logo')) {
-            $data['logo_path'] = $request->file('logo')->store('logos', 'public');
-        }
         unset($data['logo']);
         $profile = $account->profiles()->create($data);
-        // Every profile gets its own QR campaign, which carries its own subscription.
-        $campaigns->create($account, $profile, ['name' => $profile->name.' — Main QR']);
+        // Logo goes to the web root: <public_html>/<business-slug>/logo/
+        BusinessFiles::storeLogoFromRequest($profile, $request);
+        // Every profile gets its own QR campaign, which carries its own subscription (and its category's default template).
+        $campaign = $campaigns->create($account, $profile, ['name' => $profile->name.' — Main QR']);
+        $draft = $campaign->draftVersion();
+        $template = $draft->isAutoTemplate() ? $draft->template : null;
 
-        return redirect()->route('profiles.edit', $profile)->with('status', 'Business profile created with its own QR. Next: add products & services below, set its questions, then choose a plan for it under Business Profiles.');
+        return redirect()->route('profiles.edit', $profile)->with('status', 'Business profile created with its own QR.'
+            .($template ? " The default “{$template->name}” questions for this category were added automatically." : '')
+            .' Next: add products & services below, check its questions, then choose a plan for it under Business Profiles.');
     }
 
     public function edit(BusinessProfile $profile)
@@ -74,16 +79,17 @@ class BusinessProfileController extends Controller
         return view('customer.profiles.form', ['profile' => $profile->load('productsServices'), 'industries' => Industry::where('is_active', true)->get()]);
     }
 
-    public function update(Request $request, BusinessProfile $profile)
+    public function update(Request $request, BusinessProfile $profile, QuestionnaireService $questionnaires)
     {
         $this->own($profile);
         $data = $request->validate($this->rules($profile));
         $data['slug'] = ($data['slug'] ?? null) ?: $profile->ensureSlug();
-        if ($request->hasFile('logo')) {
-            $data['logo_path'] = $request->file('logo')->store('logos', 'public');
-        }
         unset($data['logo']);
-        $profile->update($data);
+        $profile->update($data); // a changed slug also moves the business folder (see BusinessProfile::booted)
+        BusinessFiles::storeLogoFromRequest($profile, $request);
+        if ($profile->wasChanged(['industry_id', 'category', 'custom_industry', 'preferred_language'])) {
+            $questionnaires->refreshDefaultTemplates($profile);
+        }
 
         return back()->with('status', 'Saved. Printed QR codes keep working — the new Google link applies immediately.');
     }
@@ -106,31 +112,34 @@ class BusinessProfileController extends Controller
         return redirect()->route('profiles.index')->with('status', "“{$name}” was deleted. Its QR codes no longer collect feedback.");
     }
 
-    public function storeItem(Request $request, BusinessProfile $profile)
+    public function storeItem(Request $request, BusinessProfile $profile, QuestionnaireService $questionnaires)
     {
         $this->own($profile);
         $data = $request->validate(['name' => 'required|string|max:120', 'type' => 'required|in:product,service', 'description' => 'nullable|string|max:500']);
         $item = $profile->productsServices()->create($data + ['sort_order' => (int) $profile->productsServices()->max('sort_order') + 1]);
         $profile->campaigns->each(fn ($c) => $c->productsServices()->syncWithoutDetaching([$item->id]));
+        $questionnaires->refreshDefaultTemplates($profile);
 
         return back()->with('status', 'Added.');
     }
 
-    public function updateItem(Request $request, BusinessProfile $profile, ProductService $item)
+    public function updateItem(Request $request, BusinessProfile $profile, ProductService $item, QuestionnaireService $questionnaires)
     {
         $this->own($profile);
         abort_unless($item->business_profile_id === $profile->id, 404);
         $item->update($request->validate(['name' => 'required|string|max:120', 'type' => 'required|in:product,service', 'description' => 'nullable|string|max:500', 'is_active' => 'boolean']));
+        $questionnaires->refreshDefaultTemplates($profile);
 
         return back()->with('status', 'Updated.');
     }
 
-    public function destroyItem(BusinessProfile $profile, ProductService $item)
+    public function destroyItem(BusinessProfile $profile, ProductService $item, QuestionnaireService $questionnaires)
     {
         $this->own($profile);
         abort_unless($item->business_profile_id === $profile->id, 404);
         // Historical feedback keeps its reference (nullOnDelete); deactivate instead if it has feedback.
         \App\Models\FeedbackSession::where('business_products_service_id', $item->id)->exists() ? $item->update(['is_active' => false]) : $item->delete();
+        $questionnaires->refreshDefaultTemplates($profile);
 
         return back()->with('status', 'Removed.');
     }

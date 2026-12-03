@@ -72,7 +72,7 @@ class ReviewFlowController extends Controller
             ],
             'business' => [
                 'name' => $profile?->name, 'city' => $profile?->city,
-                'logo_url' => $profile?->logo_path ? asset('storage/'.$profile->logo_path) : null,
+                'logo_url' => $profile?->logoUrl(),
             ],
             'collecting' => (bool) $collecting,
             'ai_available' => $collecting && $this->entitlements->canGenerateAi($campaign),

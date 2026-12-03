@@ -72,6 +72,7 @@ class SettingsSchema
                 'questionnaire.max_questions' => ['Maximum questions asked to everyone', 'int', 8],
                 'questionnaire.max_followup_questions' => ['Maximum rating-based follow-up questions (poor / average / good)', 'int', 6],
                 'questionnaire.max_text_chars' => ['Maximum characters for text answers', 'int', 500],
+                'questionnaire.auto_apply_default_template' => ['Automatically apply the default question template of a business\'s industry / category / services to new questionnaires', 'bool', true],
             ],
             'Security & retention' => [
                 'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],

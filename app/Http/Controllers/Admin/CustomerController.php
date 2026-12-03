@@ -12,6 +12,7 @@ use App\Services\BusinessDeletionService;
 use App\Services\Reseller\ResellerService;
 use App\Services\Subscription\EntitlementService;
 use App\Services\Subscription\ExtensionService;
+use App\View\Cells;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
@@ -142,14 +143,19 @@ class CustomerController extends Controller
 
         return view('admin.simple-table', ['title' => 'QR campaigns', 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
             'Campaign' => fn ($c) => $c->name, 'Public ID' => fn ($c) => $c->public_id, 'Customer' => fn ($c) => $c->businessAccount->name,
-            'Profile' => fn ($c) => $c->profile ? $c->profile->name.($c->profile->trashed() ? ' (deleted)' : '') : null, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
+            'Profile' => fn ($c) => $c->profile ? Cells::business($c->profile, null, 28, $c->profile->trashed() ? '(deleted)' : null) : null, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
         ], 'link' => fn ($c) => route('admin.customers.show', $c->business_account_id)]);
     }
 
     public function profiles(Request $request)
     {
-        return view('admin.simple-table', ['title' => 'Business profiles', 'rows' => BusinessProfile::with('businessAccount', 'industry')->whereHas('businessAccount')->latest()->paginate(40), 'columns' => [
-            'Profile' => fn ($p) => $p->name, 'Customer' => fn ($p) => $p->businessAccount->name, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry,
+        $q = BusinessProfile::with('businessAccount', 'industry')->whereHas('businessAccount')->latest();
+        if ($s = $request->query('q')) {
+            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('slug', 'like', "%{$s}%")->orWhere('city', 'like', "%{$s}%"));
+        }
+
+        return view('admin.simple-table', ['title' => 'Business profiles', 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
+            'Profile' => fn ($p) => Cells::business($p, null, 30, $p->slug ? '/'.$p->slug : null), 'Customer' => fn ($p) => $p->businessAccount->name, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry,
             'City' => fn ($p) => $p->city, 'Language' => fn ($p) => $p->preferred_language, 'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
         ], 'link' => fn ($p) => route('admin.customers.show', $p->business_account_id)]);
     }

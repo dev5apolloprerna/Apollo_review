@@ -43,7 +43,7 @@ Route::middleware(['auth:reseller', 'noindex'])->group(function () {
             Route::get('/setup', 'show')->whereNumber(['account', 'profile', 'question'])->name('customers.setup');
             Route::post('/setup/profile', 'saveProfile')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.profile');
             Route::post('/setup/{profile}/services', 'saveServices')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.services');
-            Route::post('/setup/{profile}/questions/do/{action}', 'questionsAction')->whereNumber(['account', 'profile', 'question'])->whereIn('action', ['ai', 'recommended', 'publish'])->middleware('throttle:20,10')->name('customers.setup.questions.action');
+            Route::post('/setup/{profile}/questions/do/{action}', 'questionsAction')->whereNumber(['account', 'profile', 'question'])->whereIn('action', ['ai', 'template', 'recommended', 'publish'])->middleware('throttle:20,10')->name('customers.setup.questions.action');
             Route::post('/setup/{profile}/questions', 'storeQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.store');
             Route::put('/setup/{profile}/questions/{question}', 'updateQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.update');
             Route::delete('/setup/{profile}/questions/{question}', 'destroyQuestion')->whereNumber(['account', 'profile', 'question'])->name('customers.setup.questions.destroy');

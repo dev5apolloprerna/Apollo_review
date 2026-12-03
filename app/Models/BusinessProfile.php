@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BusinessFiles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -18,6 +19,12 @@ class BusinessProfile extends Model
     {
         // The slug is part of the printed QR link, so it is created once and only changes if the owner edits it.
         static::creating(fn (BusinessProfile $p) => $p->slug = $p->slug ? static::uniqueSlug($p->slug) : static::uniqueSlug($p->name));
+        // The business folder in the web root (<slug>/logo/...) follows a slug change.
+        static::updated(function (BusinessProfile $p) {
+            if ($p->wasChanged('slug') && $p->getOriginal('slug')) {
+                BusinessFiles::renameSlugFolder($p, (string) $p->getOriginal('slug'), (string) $p->slug);
+            }
+        });
     }
 
     /** URL-safe, unique slug that never clashes with an app page such as /login or /feedback. */
@@ -43,7 +50,7 @@ class BusinessProfile extends Model
         $reserved ??= collect(app('router')->getRoutes()->getRoutes())
             ->map(fn ($r) => explode('/', trim($r->uri(), '/'))[0] ?? '')
             ->filter(fn ($seg) => $seg !== '' && ! str_starts_with($seg, '{'))
-            ->merge(['r', 'api', 'admin', 'reseller', 'webhooks', 'storage', 'build', 'js', 'css', 'images', 'up', 'vendor'])
+            ->merge(['r', 'api', 'admin', 'reseller', 'webhooks', 'storage', 'build', 'js', 'css', 'images', 'up', 'vendor', 'fonts', 'img', 'assets', 'uploads', 'favicon'])
             ->unique()->flip()->all();
 
         return isset($reserved[$slug]);
@@ -57,6 +64,18 @@ class BusinessProfile extends Model
         }
 
         return $this->slug;
+    }
+
+    /** Public logo URL (https://<domain>/<slug>/logo/<file>), or null when there is no logo file. */
+    public function logoUrl(): ?string
+    {
+        return BusinessFiles::logoUrl($this->logo_path);
+    }
+
+    /** Logo as a data URI for PDFs (poster, print artwork). */
+    public function logoDataUri(): ?string
+    {
+        return BusinessFiles::logoDataUri($this->logo_path);
     }
 
     public function businessAccount()

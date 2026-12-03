@@ -34,11 +34,15 @@ class Resources
                 'default_products' => ['lines', 'Default products (one per line)', 'nullable'], 'default_services' => ['lines', 'Default services (one per line)', 'nullable'],
                 'ai_context' => ['textarea', 'Industry-specific AI context', 'nullable|max:2000'], 'is_active' => ['bool', 'Active', ''], 'sort_order' => ['int', 'Sort order', 'integer'],
             ]],
-            'question_templates' => ['label' => 'Question templates', 'model' => Models\QuestionTemplate::class, 'permission' => 'cms.manage', 'deletable' => true, 'columns' => ['name', 'industry_id', 'version', 'language', 'is_active'], 'fields' => [
-                'name' => ['text', 'Name', 'required|max:120'], 'industry_id' => ['select', 'Industry', 'nullable|exists:industries,id', $industries],
+            'question_templates' => ['label' => 'Question templates', 'model' => Models\QuestionTemplate::class, 'permission' => 'cms.manage', 'deletable' => true, 'columns' => ['name', 'industry_id', 'category', 'version', 'language', 'is_default', 'is_active'], 'fields' => [
+                'name' => ['text', 'Name', 'required|max:120'], 'industry_id' => ['select', 'Industry (blank = any industry)', 'nullable|exists:industries,id', $industries],
+                'category' => ['text', 'Business category (optional; matches the business category, industry category or industry name)', 'nullable|max:100'],
+                'services' => ['lines', 'Services / products (optional, one per line; used when the business offers at least one of them)', 'nullable|max:5000'],
                 'version' => ['int', 'Version (bump on change; existing customer questionnaires are never altered)', 'required|integer|min:1'],
                 'language' => ['select', 'Language', 'required', config('apollo.supported_languages')],
-                'questions' => ['json', 'Questions JSON [{question,type,options,required,allow_other}]', 'required'], 'is_active' => ['bool', 'Active', ''],
+                'questions' => ['json', 'Questions JSON [{question,type,options,required,allow_other,show_for}]', 'required'],
+                'is_default' => ['bool', 'Default template — applied automatically to new questionnaires of matching businesses (one per industry / category / services / language)', ''],
+                'is_active' => ['bool', 'Active', ''],
             ]],
             'plans' => ['label' => 'Subscription plans', 'model' => Models\SubscriptionPlan::class, 'permission' => 'plans.manage', 'columns' => ['name', 'code', 'kind', 'regular_price', 'offer_price', 'duration', 'ai_allowance', 'is_active'], 'order' => 'sort_order', 'fields' => [
                 'code' => ['text', 'Code', 'required|alpha_dash|max:40|unique:subscription_plans,code,{id}', null, 'create_only'], 'name' => ['text', 'Name', 'required|max:120'],

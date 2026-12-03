@@ -3,7 +3,10 @@
 namespace App\Services\Ai;
 
 use App\Models\BusinessProfile;
+use App\Models\QuestionTemplate;
 use App\Models\Setting;
+use App\Services\Questionnaire\QuestionnaireService;
+use App\Services\Questionnaire\TemplateSelector;
 
 /**
  * Generates a rating-based questionnaire once (at setup); results are saved and reused, never generated per QR scan.
@@ -14,17 +17,28 @@ use App\Models\Setting;
  *   3. Questions + answer options for an AVERAGE rating (3★)  → show_for = ['average']
  *   4. Questions + answer options for a POOR rating   (1–2★)  → show_for = ['poor']
  * The business can edit, re-order and publish them in Questions & Rating Flow.
+ *
+ * Template integration: when the business's category / service has a review template (the one on the draft, or the
+ * Admin default), its questions are sent as reference_questions so the AI keeps the approved coverage and tailors
+ * the wording to this business instead of starting from nothing.
  */
 class QuestionGenerator
 {
-    public const RATING_QUESTION = 'How would you rate your overall experience?';
+    public const RATING_QUESTION = QuestionnaireService::RATING_QUESTION;
 
-    public function __construct(private OpenAiClient $client) {}
+    public function __construct(private OpenAiClient $client, private TemplateSelector $templates) {}
+
+    /** AI question generation can be used right now (switched on in Admin → AI Management and an API key is set). */
+    public function available(): bool
+    {
+        return $this->client->isConfigured();
+    }
 
     /**
+     * @param  QuestionTemplate|null  $reference  template to build on; defaults to the business's default template
      * @return array<int,array<string,mixed>> validated question definitions (rating question first)
      */
-    public function generate(BusinessProfile $profile, ?int $count = null, ?string $language = null): array
+    public function generate(BusinessProfile $profile, ?int $count = null, ?string $language = null, ?QuestionTemplate $reference = null): array
     {
         $count = $count ?? Setting::int('questionnaire.default_questions', 5);
         $maxFollowUps = Setting::int('questionnaire.max_followup_questions', 6);
@@ -32,6 +46,7 @@ class QuestionGenerator
         $perRating = max(1, min(3, (int) ceil($count / 3), intdiv(max(3, $maxFollowUps), 3)));
         $language ??= $profile->preferred_language;
         $types = array_values(array_diff(config('apollo.question_types'), ['star_rating', 'emoji_rating']));
+        $reference ??= $this->templates->defaultFor($profile);
 
         $data = [
             'industry' => $profile->industry?->name ?? $profile->custom_industry,
@@ -43,6 +58,9 @@ class QuestionGenerator
             'questions_per_rating_group' => $perRating,
             'supported_question_types' => $types,
         ];
+        if ($ref = self::referenceQuestions($reference)) {
+            $data['reference_questions'] = $ref;
+        }
 
         $schema = [
             'type' => 'object',
@@ -75,6 +93,9 @@ class QuestionGenerator
             ."\n- average: what would have made the experience better."
             ."\n- poor: what went wrong, so the owner can fix it."
             ."\nPrefer multi_select or single_select with 4–6 short, specific, industry-relevant answer options (2–5 words each). Do not include \"Other\" as an option; set allow_other instead."
+            .(isset($data['reference_questions'])
+                ? "\nreference_questions is the approved review template for this business category / service. Cover the same topics and keep its rating groups, but tailor the wording and answer options to this business's products and services. Do not copy questions that do not fit."
+                : '')
             ."\nWrite everything in the preferred language.";
 
         $result = $this->client->structured(
@@ -98,6 +119,32 @@ class QuestionGenerator
         ]);
 
         return $questions;
+    }
+
+    /** Compact, data-only view of a template's follow-up questions (rating questions are left out; at most 12). */
+    public static function referenceQuestions(?QuestionTemplate $template): array
+    {
+        if (! $template) {
+            return [];
+        }
+        $out = [];
+        foreach ((array) $template->questions as $q) {
+            $type = $q['type'] ?? null;
+            $title = trim(strip_tags((string) ($q['question'] ?? $q['title'] ?? '')));
+            if ($title === '' || in_array($type, ['star_rating', 'emoji_rating'], true)) {
+                continue;
+            }
+            $out[] = array_filter([
+                'question' => mb_substr($title, 0, 300), 'type' => $type,
+                'options' => array_slice(array_map(fn ($o) => mb_substr((string) $o, 0, 120), (array) ($q['options'] ?? [])), 0, 12),
+                'rating_groups' => $q['show_for'] ?? null,
+            ], fn ($v) => $v !== null && $v !== []);
+            if (count($out) >= 12) {
+                break;
+            }
+        }
+
+        return $out;
     }
 
     /** Server-side validation of AI output: types, option counts, lengths, limits, rating group. */

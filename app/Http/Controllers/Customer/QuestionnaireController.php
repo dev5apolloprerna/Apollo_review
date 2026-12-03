@@ -4,18 +4,18 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Question;
-use App\Models\QuestionTemplate;
 use App\Models\ReviewCampaign;
 use App\Models\Setting;
 use App\Services\Ai\AiException;
 use App\Services\Ai\QuestionGenerator;
 use App\Services\Questionnaire\QuestionnaireService;
+use App\Services\Questionnaire\TemplateSelector;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 class QuestionnaireController extends Controller
 {
-    public function __construct(private QuestionnaireService $service) {}
+    public function __construct(private QuestionnaireService $service, private TemplateSelector $templates) {}
 
     private function rules(): array
     {
@@ -67,14 +67,18 @@ class QuestionnaireController extends Controller
             : 'Your questionnaire already has the rating-based follow-up questions.');
     }
 
-    public function edit(ReviewCampaign $campaign)
+    public function edit(ReviewCampaign $campaign, QuestionGenerator $generator)
     {
         $this->own($campaign);
-        $draft = $campaign->draftVersion()->load('questions');
+        // Existing campaigns whose questionnaire was never set up get their category's default template now.
+        $this->service->applyDefaultTemplate($campaign);
+        $draft = $campaign->draftVersion()->load('questions', 'template.industry');
 
         return view('customer.questionnaire', [
             'campaign' => $campaign, 'draft' => $draft, 'types' => config('apollo.question_types'),
-            'templates' => QuestionTemplate::where('is_active', true)->where(fn ($q) => $q->whereNull('industry_id')->orWhere('industry_id', $campaign->profile->industry_id))->get(),
+            'templates' => $this->templates->candidates($campaign->profile),
+            'suggested' => $this->templates->defaultFor($campaign->profile),
+            'aiReady' => $generator->available(),
             'aiUsed' => (int) Cache::get("qgen:{$campaign->business_account_id}:".now()->format('Ym'), 0),
             'aiLimit' => Setting::int('ai.question_generations_per_month', 10),
             'recommended' => [Setting::int('questionnaire.min_questions', 3), Setting::int('questionnaire.default_questions', 5)],
@@ -84,17 +88,20 @@ class QuestionnaireController extends Controller
     public function generate(Request $request, ReviewCampaign $campaign, QuestionGenerator $generator)
     {
         $this->own($campaign);
+        $request->validate(['count' => 'nullable|integer|min:1|max:12', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
         $key = "qgen:{$campaign->business_account_id}:".now()->format('Ym');
         if ((int) Cache::get($key, 0) >= Setting::int('ai.question_generations_per_month', 10)) {
             return back()->withErrors(['ai' => 'You have reached this month\'s AI question generation limit. Use a template or add questions manually.']);
         }
+        $draft = $campaign->draftVersion();
         try {
-            $questions = $generator->generate($campaign->profile, $request->integer('count') ?: null, $request->input('language'));
+            // The draft's template (chosen or default) guides the AI so the questions stay on-topic for the category.
+            $questions = $generator->generate($campaign->profile, $request->integer('count') ?: null, $request->input('language'), $draft->template);
         } catch (AiException $e) {
-            return back()->withErrors(['ai' => $e->getMessage()]);
+            return back()->withErrors(['ai' => $e->getMessage().' You can use a template or add questions manually.']);
         }
         Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfMonth());
-        $this->service->replaceDraftQuestions($campaign->draftVersion(), $questions, 'ai');
+        $this->service->replaceDraftQuestions($draft, $questions, 'ai');
 
         return back()->with('status', 'AI generated '.count($questions).' questions. Review, edit and publish.');
     }
@@ -102,9 +109,11 @@ class QuestionnaireController extends Controller
     public function template(Request $request, ReviewCampaign $campaign)
     {
         $this->own($campaign);
-        $this->service->applyTemplate($campaign->draftVersion(), QuestionTemplate::where('is_active', true)->findOrFail($request->integer('template_id')));
+        $request->validate(['template_id' => 'required|integer']);
+        $template = $this->templates->findForProfile($campaign->profile, $request->integer('template_id'));
+        $this->service->applyTemplate($campaign->draftVersion(), $template);
 
-        return back()->with('status', 'Template applied.');
+        return back()->with('status', "Template “{$template->name}” applied. Review the questions, then click Publish.");
     }
 
     public function store(Request $request, ReviewCampaign $campaign)
@@ -126,9 +135,7 @@ class QuestionnaireController extends Controller
     public function destroy(ReviewCampaign $campaign, Question $question)
     {
         $this->own($campaign);
-        $draft = $campaign->draftVersion();
-        abort_unless($question->questionnaire_version_id === $draft->id, 404);
-        $question->delete();
+        $this->service->deleteQuestion($campaign->draftVersion(), $question);
 
         return back()->with('status', 'Question removed.');
     }

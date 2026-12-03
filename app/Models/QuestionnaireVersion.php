@@ -19,4 +19,16 @@ class QuestionnaireVersion extends Model
     {
         return $this->hasMany(Question::class, 'questionnaire_version_id')->orderBy('sort_order');
     }
+
+    /** Template the questions were built from (null when written by AI or by hand). */
+    public function template()
+    {
+        return $this->belongsTo(QuestionTemplate::class, 'question_template_id');
+    }
+
+    /** The default template was applied automatically and nobody has changed the questions since. */
+    public function isAutoTemplate(): bool
+    {
+        return $this->template_mode === 'auto' && $this->question_template_id !== null;
+    }
 }

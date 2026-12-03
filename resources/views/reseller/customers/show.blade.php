@@ -41,7 +41,7 @@
 
 @if ($canManage && $profiles->isNotEmpty())
 <h2 class="h2 mt-6 mb-3">Business profiles</h2>
-@include('shared.table', ['rows' => $profiles, 'columns' => ['Name' => fn ($p) => $p->name, 'City' => fn ($p) => $p->city, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry, 'Google link set' => fn ($p) => $p->google_review_url ? 'Yes' : 'No',
+@include('shared.table', ['rows' => $profiles, 'columns' => ['Name' => fn ($p) => \App\View\Cells::business($p, null, 30, $p->slug ? '/'.$p->slug : null), 'City' => fn ($p) => $p->city, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry, 'Google link set' => fn ($p) => $p->google_review_url ? 'Yes' : 'No',
     '' => fn ($p) => new \Illuminate\Support\HtmlString('<a class="text-emerald-700 underline" href="'.e(route('reseller.customers.setup', [$account->id, 'profile' => $p->id])).'">Edit setup</a>')]])
 @endif
 
