@@ -1,0 +1,76 @@
+/* ==========================================================
+   Apollo Review — "Crossed ribbons" marquee (load after header.css)
+   Two tapes cross like an X: plum runs left, rose runs right.
+   Words alternate soft-serif italic / outlined caps; separators are
+   little spinning stars. Scroll speeds them up; hover pauses one word.
+   Scoped to .marquee only.
+   ========================================================== */
+.marquee.mq {
+  position: relative; overflow: hidden; background: #F3E8DC !important; color: inherit;
+  border: 0 !important; margin: 0 !important; padding: 46px 0; isolation: isolate;
+}
+.mq::before { /* faint dot grid behind the tapes */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .6;
+  background: radial-gradient(circle at 1px 1px, rgba(104,45,67,.14) 1px, transparent 1.5px) 0 0 / 22px 22px;
+}
+.mq__ribbon {
+  position: relative; width: 106%; margin-left: -3%; overflow: hidden;
+  box-shadow: 0 14px 26px -14px rgba(104,45,67,.55);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+          mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.mq__ribbon--a { background: #682D43; color: #F3E8DC; rotate: -2.2deg; z-index: 2; }
+.mq__ribbon--b { background: #C58C91; color: #682D43; rotate: 2.4deg; margin-top: -30px; z-index: 1; }
+.mq__ribbon::before, .mq__ribbon::after { /* stitched edges */
+  content: ""; position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed currentColor; opacity: .28; pointer-events: none;
+}
+.mq__ribbon::before { top: 7px; } .mq__ribbon::after { bottom: 7px; }
+
+.mq .marquee__track {
+  display: flex; align-items: center; gap: 30px; width: max-content; padding: 18px 0 !important;
+  animation: none !important; will-change: transform; font-size: 1rem !important;
+}
+.mq .marquee__track span {
+  position: relative; display: inline-block; padding: 4px 14px; border-radius: 999px; white-space: nowrap; cursor: default;
+  transition: background .4s, color .4s, transform .5s cubic-bezier(.16,1,.3,1);
+}
+.mq .marquee__track span:nth-of-type(odd) {
+  font: italic 400 clamp(24px, 2.6vw, 36px)/1.1 var(--f-display); letter-spacing: -.02em;
+}
+.mq .marquee__track span:nth-of-type(even) {
+  font: 700 clamp(18px, 1.9vw, 26px)/1.1 var(--f-body); letter-spacing: .06em; text-transform: uppercase;
+  color: transparent; -webkit-text-stroke: 1.2px currentColor;
+}
+.mq__ribbon--a .marquee__track span:nth-of-type(even) { -webkit-text-stroke-color: #F3E8DC; }
+.mq__ribbon--b .marquee__track span:nth-of-type(even) { -webkit-text-stroke-color: #682D43; }
+.mq__ribbon--a .marquee__track span:hover { background: #F3E8DC; color: #682D43; -webkit-text-stroke-color: transparent; transform: rotate(-3deg) scale(1.08); }
+.mq__ribbon--b .marquee__track span:hover { background: #682D43; color: #F3E8DC; -webkit-text-stroke-color: transparent; transform: rotate(3deg) scale(1.08); }
+
+.mq .marquee__track b {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; font-size: 15px !important; line-height: 1;
+  border-radius: 50%; animation: mqSpin 6s linear infinite;
+}
+.mq__ribbon--a .marquee__track b { color: #C58C91; background: rgba(197,140,145,.14); }
+.mq__ribbon--b .marquee__track b { color: #F3E8DC; background: rgba(104,45,67,.16); }
+@keyframes mqSpin { to { transform: rotate(360deg); } }
+
+/* centre badge where the tapes cross */
+.mq__badge {
+  position: absolute; left: 50%; top: 50%; z-index: 3; width: 92px; height: 92px; margin: -46px 0 0 -46px;
+  border-radius: 50%; display: grid; place-items: center; background: #F3E8DC; color: #682D43;
+  box-shadow: 0 0 0 6px #F3E8DC, 0 14px 24px -10px rgba(104,45,67,.6); pointer-events: none;
+}
+.mq__badge svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); animation: mqSpin 14s linear infinite reverse; }
+.mq__badge text { font: 600 8.6px var(--f-mono); letter-spacing: .2em; fill: #8A4B60; }
+.mq__badge b { font-size: 26px; color: #C58C91; }
+
+@media (max-width: 700px) {
+  .marquee.mq { padding: 34px 0; }
+  .mq__ribbon--b { margin-top: 2px; }
+  .mq .marquee__track { gap: 18px; padding: 13px 0 !important; }
+  .mq__badge { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
+  .mq__badge text { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mq .marquee__track b, .mq__badge svg { animation: none; }
+}
