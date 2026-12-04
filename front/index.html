@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Apollo Review — Real experiences, honestly written</title>
+    <meta
+        content="Apollo Review helps your customers turn real experiences into honest Google reviews, with AI-assisted questionnaires and a QR code at your counter."
+        name="description" />
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,50..100;1,9..144,300..800,50..100&amp;family=Hanken+Grotesk:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap"
+        rel="stylesheet" />
+    <link href="css/style.css" rel="stylesheet" />
+    <link href="css/depth.css" rel="stylesheet" />
+    <link href="css/sections.css" rel="stylesheet" />
+    <link href="css/v8.css" rel="stylesheet" />
+    <link href="css/header.css" rel="stylesheet" />
+    <link href="css/marquee.css" rel="stylesheet" />
+    <script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+
+<body>
+    <!-- Loader -->
+    <div class="loader" id="loader">
+        <div class="loader__mark">
+            <svg aria-hidden="true" viewbox="0 0 100 100">
+                <path class="loader__star" d="M50 6 L61 38 L95 38 L67 58 L78 92 L50 71 L22 92 L33 58 L5 38 L39 38 Z">
+                </path>
+            </svg>
+        </div>
+        <p class="loader__word"><span>Apollo</span><em>Review</em></p>
+    </div>
+    <!-- Custom cursor -->
+    <div class="cursor" id="cursor"><span></span></div>
+    <!-- Header -->
+    <header class="nav" id="nav">
+        <a aria-label="Apollo Review home" class="nav__logo" href="#top">
+            <svg aria-hidden="true" viewbox="0 0 40 40">
+                <circle cx="20" cy="20" r="18"></circle>
+                <path d="M20 8 L23 17 L32 17 L25 23 L28 32 L20 26 L12 32 L15 23 L8 17 L17 17 Z"></path>
+            </svg>
+            <span>Apollo<em>Review</em></span>
+        </a>
+        <nav class="nav__links" id="navLinks"><a href="#top">Home</a>
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
+            <a href="blog/">Blog</a>
+            <a href="#reseller">Become a Reseller</a>
+            <a class="nav__login" href="login/">Login</a>
+            <a class="btn btn--small" href="register/">Start free trial</a>
+        </nav>
+        <button aria-label="Open menu" class="nav__burger" id="burger"><span></span><span></span></button>
+    </header>
+    <main id="top">
+        <!-- HERO -->
+        <section class="hero">
+
+            <div class="hero__grain"></div>
+            <div class="hero__inner">
+                <p class="eyebrow reveal"><span class="dot"></span> Review &amp; reputation tool · Made in Gujarat</p>
+                <h1 class="hero__title"><span class="line"><span>Turn Real Customer</span></span><span
+                        class="line"><span>Experiences Into</span></span><span class="line"><span>Meaningful Reviews
+                            <em>With AI.</em></span></span></h1>
+                <div class="hero__foot">
+                    <p class="hero__lede reveal">Create intelligent customer questionnaires, generate AI-assisted review
+                        drafts and help customers share their genuine experiences using a simple QR code.</p>
+                    <div class="hero__cta reveal">
+                        <a class="btn btn--magnet" href="register/"><span>Start free trial</span><i>→</i></a>
+                        <a class="link-u" href="#how">See how it works</a>
+                    </div>
+                    <p class="hero__note reveal">Free for 7 days or 5 AI review drafts, whichever comes first. No credit
+                        card required.</p>
+                </div>
+            </div>
+            <div class="hero-stage" aria-hidden="true">
+                <div class="stage-orbit orbit-one"></div>
+                <div class="stage-orbit orbit-two"></div>
+                <div class="stage-world" id="stageWorld">
+                    <div class="stage-platform"></div>
+                    <div class="stage-phone">
+                        <div class="phone-screen">
+                            <div class="phone-notch"></div>
+                            <div class="phone-logo">✦ Apollo<em>Review</em></div>
+                            <div class="phone-label">CUSTOMER EXPERIENCE</div>
+                            <div class="phone-question">How was your overall experience?</div>
+                            <div class="phone-stars">★★★★★</div>
+                            <div class="phone-line"></div>
+                            <div class="phone-line short"></div>
+                            <div class="phone-action">Generate My Review with AI</div>
+                        </div>
+                    </div>
+                    <div class="stage-card stage-review"><span>✦ AI draft</span>
+                        <div>★★★★★</div><i></i><i></i><i></i>
+                    </div>
+                    <div class="stage-card stage-qr">
+                        <div class="mini-qr"></div><span>Scan QR code</span>
+                    </div>
+                    <div class="stage-spark spark-one">✦</div>
+                    <div class="stage-spark spark-two">★</div>
+                </div><canvas class="hero__canvas" id="webgl"></canvas>
+            </div>
+        </section>
+        <!-- MARQUEE -->
+        <div aria-hidden="true" class="marquee">
+            <div class="marquee__track">
+                <span>Dental
+                    clinics</span><b>✦</b><span>Restaurants</span><b>✦</b><span>Salons</span><b>✦</b><span>Hotels</span><b>✦</b><span>Auto
+                    service</span><b>✦</b><span>Real
+                    estate</span><b>✦</b><span>Cafés</span><b>✦</b><span>Hospitals</span><b>✦</b><span>Retail</span><b>✦</b><span>Institutes</span><b>✦</b>
+                <span>Dental
+                    clinics</span><b>✦</b><span>Restaurants</span><b>✦</b><span>Salons</span><b>✦</b><span>Hotels</span><b>✦</b><span>Auto
+                    service</span><b>✦</b><span>Real
+                    estate</span><b>✦</b><span>Cafés</span><b>✦</b><span>Hospitals</span><b>✦</b><span>Retail</span><b>✦</b><span>Institutes</span><b>✦</b>
+            </div>
+        </div>
+        <!-- SEE IT IN ACTION: answers become a draft -->
+        <section class="manifesto act" id="demo">
+            <div class="act__left">
+                <p class="tag"><svg class="tag__star" viewBox="0 0 24 24">
+                        <path
+                            d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                    </svg>See it in action</p>
+                <h2 class="hd">A few taps in.<br><span class="s">A genuine review</span> out.</h2>
+                <p class="act__lede">Customers don't start from a blank box. They answer simple questions, and their own
+                    answers become a draft they can edit. Try it on the card.</p>
+                <div class="slips" aria-live="polite">
+                    <div class="slip slip--a"><small>They rated</small><b id="slipStars">★★★★★</b></div>
+                    <div class="slip slip--b"><small>They visited for</small><b id="slipService">Dental Cleaning</b>
+                    </div>
+                    <div class="slip slip--c"><small>They said</small><b id="slipWord">Loved it</b></div>
+                    <svg class="slips__thread" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M20 40 C 140 10, 120 140, 230 120 S 360 200, 395 280" />
+                    </svg>
+                </div>
+                <p class="act__note">Example illustration · The customer always decides what gets posted.</p>
+            </div>
+            <div class="ticket" data-tilt="">
+                <div class="ticket__top">
+                    <span class="ticket__logo">S</span>
+                    <div>
+                        <p class="demo-card__biz">Smile Dental Clinic</p>
+                        <p class="ticket__sub">Feedback · Table-top QR</p>
+                    </div>
+                    <span class="ticket__stamp">Example</span>
+                </div>
+                <p class="demo-card__q">How was your overall experience?</p>
+                <div class="stars" id="demoStars">
+                    <button aria-label="1 star">★</button><button aria-label="2 stars">★</button><button
+                        aria-label="3 stars">★</button><button aria-label="4 stars">★</button><button
+                        aria-label="5 stars">★</button>
+                </div>
+                <p class="demo-card__q">Which service did you receive?</p>
+                <div class="chips"><span class="chip is-on">Dental Cleaning</span><span class="chip">Root Canal
+                        Treatment</span></div>
+                <div class="ticket__perf" aria-hidden="true"></div>
+                <div class="ticket__draft">
+                    <span class="ticket__label">Your draft — edit anything</span>
+                    <p id="typeTarget"></p>
+                </div>
+                <button class="btn btn--block" id="regen">Generate My Review with AI ✦</button>
+            </div>
+        </section>
+
+        <!-- HOW IT WORKS: a trail of pinned postcards -->
+        <section class="trail" id="how">
+            <div class="trail__pin">
+                <header class="trail__head">
+                    <div>
+                        <p class="tag tag--light"><svg class="tag__star" viewBox="0 0 24 24">
+                                <path
+                                    d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                            </svg>How it works</p>
+                        <h2 class="hd hd--light">From your counter<br>to <span class="s">their own words.</span></h2>
+                    </div>
+                    <div class="trail__meter"><i id="howBar"></i></div>
+                </header>
+                <div class="trail__track" id="howTrack">
+                    <svg class="trail__path" id="trailPath" aria-hidden="true" preserveAspectRatio="none">
+                        <path class="base" />
+                        <path class="ink" />
+                    </svg>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <path d="M8 26h48l-4-12H12z" />
+                                <path d="M12 26v28h40V26" />
+                                <path d="M26 54V40h12v14" />
+                                <path
+                                    d="M8 26c0 4 3 6 6.7 6S21 30 21 26c0 4 3 6 6.7 6s6.6-2 6.6-6c0 4 3 6 6.7 6S47.7 30 47.7 26c0 4 2.6 6 6.3 6" />
+                            </svg></div>
+                        <h3>Register your business</h3>
+                        <p>Name, logo and your Google review link.</p>
+                    </article>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <path d="M10 34 32 12h20v20L30 54z" />
+                                <circle cx="44" cy="20" r="3.5" />
+                                <path d="M22 34l8 8" />
+                            </svg></div>
+                        <h3>Add products and services</h3>
+                        <p>So every answer lands on the right thing.</p>
+                    </article>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <rect x="10" y="12" width="44" height="32" rx="8" />
+                                <path d="M22 44l-6 10 14-10" />
+                                <path d="M27 24c0-3 2.4-5 5-5s5 2 5 4.6c0 4-5 4-5 8" />
+                                <circle cx="32" cy="36" r=".6" />
+                                <path d="M50 6l1.4 4 4 1.4-4 1.4L50 17l-1.4-4.2-4-1.4 4-1.4z" />
+                            </svg></div>
+                        <h3>Generate questions using AI</h3>
+                        <p>Industry-aware starters. Edit any of them.</p>
+                    </article>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <rect x="8" y="8" width="18" height="18" rx="3" />
+                                <rect x="38" y="8" width="18" height="18" rx="3" />
+                                <rect x="8" y="38" width="18" height="18" rx="3" />
+                                <rect x="14" y="14" width="6" height="6" />
+                                <rect x="44" y="14" width="6" height="6" />
+                                <rect x="14" y="44" width="6" height="6" />
+                                <path d="M38 38h6v6h-6zM50 38h6M38 50h6v6M50 50h6v6h-6" />
+                            </svg></div>
+                        <h3>Download and display your QR code</h3>
+                        <p>Print it, frame it, or use our desk stand.</p>
+                    </article>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <rect x="18" y="6" width="28" height="52" rx="6" />
+                                <path d="M28 12h8" />
+                                <path d="M24 26h16M24 32h10" />
+                                <path d="M25 42l3 3 6-6" />
+                            </svg></div>
+                        <h3>Customers answer simple questions</h3>
+                        <p>A few taps on their own phone. No app.</p>
+                    </article>
+                    <article class="pc"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <path d="M14 50l4-14L44 10l10 10-26 26z" />
+                                <path d="M38 16l10 10" />
+                                <path d="M8 58h22" />
+                                <path d="M50 40l1.2 3.4 3.4 1.2-3.4 1.2L50 49l-1.2-3.2-3.4-1.2 3.4-1.2z" />
+                            </svg></div>
+                        <h3>AI helps customers write their reviews</h3>
+                        <p>A draft built from their answers only.</p>
+                    </article>
+                    <article class="pc pc--last"><span class="pc__tape"></span>
+                        <div class="pc__art"><svg viewBox="0 0 64 64">
+                                <circle cx="32" cy="32" r="22" />
+                                <path d="M22 33l7 7 14-15" />
+                            </svg></div>
+                        <h3>Customers choose whether to publish on Google</h3>
+                        <p>Always their decision. Never ours.</p>
+                    </article>
+                </div>
+                <p class="trail__hint">Keep scrolling — the trail follows you</p>
+            </div>
+        </section>
+        <!-- FEATURES: bento -->
+        <section class="features" id="features">
+            <div class="sec-head">
+                <p class="kicker">03 — Inside the box</p>
+                <h2 class="h2 split">Everything you need to collect genuine feedback</h2>
+            </div>
+            <div class="bento">
+                <article class="tile tilt tile--xl" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>AI-generated industry questions</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Custom questionnaire builder</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Multiple question types</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>AI review writing assistance</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Multilingual support</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Dynamic QR codes</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Multiple business profiles</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Multiple QR campaigns</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Google review redirection</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Feedback analytics</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Subscription automation</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>GST tax invoices</h3>
+                </article>
+                <article class="tile tilt" data-tilt=""><span class="tile__icon">✦</span>
+                    <h3>Premium Acrylic Desk Stand</h3>
+                </article>
+            </div>
+        </section>
+        <!-- INDUSTRIES -->
+        <section class="industries">
+            <p class="kicker">Built for every kind of business</p>
+            <ul class="ind-list" id="indList">
+                <li><a href="https://getdemo.in/apollo_review/"><span>Dental Clinics</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Hospitals and Clinics</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Restaurants</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Cafes</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Hotels</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Salons</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Retail Stores</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Automobile Service Centers</span><em>↗</em></a>
+                </li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Manufacturers</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Software Companies</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Real Estate Companies</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Educational Institutes</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Professional Services</span><em>↗</em></a></li>
+                <li><a href="https://getdemo.in/apollo_review/"><span>Other Businesses</span><em>↗</em></a></li>
+            </ul>
+        </section>
+        <!-- PRICING: hanging price tags -->
+        <section class="pricing" id="pricing">
+            <div class="sec-head sec-head--center">
+                <p class="tag tag--center"><svg class="tag__star" viewBox="0 0 24 24">
+                        <path
+                            d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                    </svg>Pricing</p>
+                <h2 class="hd">Simple, <span class="s">honest</span> pricing.</h2>
+                <p class="sub">All prices are in INR and include GST. Each plan includes one QR campaign.</p>
+            </div>
+            <div class="rack">
+                <div class="rack__rail" aria-hidden="true"></div>
+                <div class="plans">
+                    <article class="plan plan--hero">
+                        <span class="plan__hole" aria-hidden="true"></span>
+                        <span class="plan__ribbon">Limited offer</span>
+                        <p class="plan__name">Introductory annual</p>
+                        <p class="plan__desc">Launch offer for our first qualifying paying customers.</p>
+                        <p class="plan__price"><s>₹1,499</s><sup>₹</sup><span data-count="999">0</span><small>/ 365 days
+                                · incl. GST</small></p>
+                        <ul class="plan-features">
+                            <li>1,200 AI review drafts per term</li>
+                            <li>1 QR campaign</li>
+                            <li>AI-generated industry questions</li>
+                            <li>AI review drafting</li>
+                            <li>English, Hindi &amp; Gujarati</li>
+                            <li>Feedback analytics</li>
+                            <li>GST tax invoice</li>
+                        </ul>
+                        <a class="btn btn--block" href="register/">Start free trial</a>
+                    </article>
+                    <article class="plan">
+                        <span class="plan__hole" aria-hidden="true"></span>
+                        <p class="plan__name">Monthly</p>
+                        <p class="plan__price"><sup>₹</sup><span data-count="149">0</span><small>/ 30 days · incl.
+                                GST</small></p>
+                        <ul class="plan-features">
+                            <li>100 AI review drafts per term</li>
+                            <li>1 QR campaign</li>
+                            <li>AI-generated industry questions</li>
+                            <li>AI review drafting</li>
+                            <li>English, Hindi &amp; Gujarati</li>
+                            <li>Feedback analytics</li>
+                            <li>GST tax invoice</li>
+                        </ul>
+                        <a class="btn btn--ghost btn--block" href="register/">Start free trial</a>
+                    </article>
+                    <article class="plan">
+                        <span class="plan__hole" aria-hidden="true"></span>
+                        <p class="plan__name">Half yearly</p>
+                        <p class="plan__price"><sup>₹</sup><span data-count="799">0</span><small>/ 180 days · incl.
+                                GST</small></p>
+                        <ul class="plan-features">
+                            <li>600 AI review drafts per term</li>
+                            <li>1 QR campaign</li>
+                            <li>AI-generated industry questions</li>
+                            <li>AI review drafting</li>
+                            <li>English, Hindi &amp; Gujarati</li>
+                            <li>Feedback analytics</li>
+                            <li>GST tax invoice</li>
+                        </ul>
+                        <a class="btn btn--ghost btn--block" href="register/">Start free trial</a>
+                    </article>
+                    <article class="plan">
+                        <span class="plan__hole" aria-hidden="true"></span>
+                        <p class="plan__name">Annual</p>
+                        <p class="plan__price"><sup>₹</sup><span data-count="1499">0</span><small>/ 365 days · incl.
+                                GST</small></p>
+                        <ul class="plan-features">
+                            <li>1,200 AI review drafts per term</li>
+                            <li>1 QR campaign</li>
+                            <li>AI-generated industry questions</li>
+                            <li>AI review drafting</li>
+                            <li>English, Hindi &amp; Gujarati</li>
+                            <li>Feedback analytics</li>
+                            <li>GST tax invoice</li>
+                        </ul>
+                        <a class="btn btn--ghost btn--block" href="register/">Start free trial</a>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- DESK STAND -->
+        <section class="stand">
+            <div class="stand__visual">
+                <div class="acrylic" id="acrylic">
+                    <div class="holder">
+                        <div class="holder__shadow"></div>
+                        <div class="holder__foot"></div>
+                        <div class="holder__panel">
+                            <span class="holder__strip"></span>
+                            <span class="holder__edge"></span>
+                            <span class="holder__shine"></span>
+                            <div class="sticker">
+                                <div class="sticker__in">
+                                    <p class="acrylic__logo">Your Logo</p>
+                                    <p class="acrylic__title">Share your<br /><em>experience</em></p>
+                                    <div class="qr" id="qr"></div>
+                                    <p class="acrylic__by">powered by Apollo Review</p>
+                                </div>
+                            </div>
+                            <span class="holder__bend"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="stand__text">
+                <p class="tag"><svg class="tag__star" viewBox="0 0 24 24">
+                        <path
+                            d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                    </svg>Desk stand</p>
+                <h2 class="hd">Premium acrylic<br><span class="s">desk stand.</span></h2>
+                <p>A premium 4 × 6 inch, 3 mm acrylic desk stand printed with your business logo, business name and your
+                    permanent Apollo Review QR code.</p>
+                <ul class="plan-features">
+                    <li>Size: 4 × 6 inches</li>
+                    <li>Material: 3 mm premium acrylic</li>
+                    <li>Printed business logo &amp; name</li>
+                    <li>Printed permanent QR code</li>
+                    <li>Apollo Review branding</li>
+                </ul>
+                <p class="stand__price">₹349 <small>incl. GST + delivery</small></p>
+                <a class="btn btn--magnet" href="desk-stand/"><span>Order a stand</span><i>→</i></a>
+            </div>
+        </section>
+
+        <!-- RESELLER: a fanned deck of client cards -->
+        <section class="reseller" id="reseller">
+            <div class="partner">
+                <div class="partner__text">
+                    <p class="tag tag--light"><svg class="tag__star" viewBox="0 0 24 24">
+                            <path
+                                d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                        </svg>Partner program</p>
+                    <h2 class="hd hd--light">Grow with the Apollo Review <span class="s">partner program.</span></h2>
+                    <ol class="partner__steps">
+                        <li><b>Promote</b> Apollo Review to businesses.</li>
+                        <li><b>Onboard</b> customers.</li>
+                        <li><b>Earn</b> eligible commissions, plus recurring renewal commissions where enabled.</li>
+                        <li><b>Manage</b> customer accounts from a dedicated reseller dashboard.</li>
+                    </ol>
+                    <p class="partner__fine">Earnings are not guaranteed and depend entirely on your own sales.</p>
+                    <div class="reseller__cta">
+                        <a class="btn btn--magnet" href="reseller/register/"><span>Become a reseller</span><i>→</i></a>
+                        <a class="link-u" href="contact/">Have a question? Contact us</a>
+                    </div>
+                </div>
+                <div class="deck" aria-hidden="true">
+                    <div class="bcard" style="--r:-10deg;--x:-110px;--y:-105px"><span
+                            class="bcard__ini">G</span><b>Green Leaf Café</b><small>Café ·
+                            Ahmedabad</small><em>Onboarded</em></div>
+                    <div class="bcard" style="--r:4deg;--x:-30px;--y:-35px"><span class="bcard__ini">S</span><b>Studio
+                            Nine Salon</b><small>Salon · Surat</small><em>Onboarded</em></div>
+                    <div class="bcard" style="--r:-5deg;--x:40px;--y:35px"><span class="bcard__ini">P</span><b>Patel
+                            Auto Care</b><small>Service centre · Vadodara</small><em>Onboarded</em></div>
+                    <div class="bcard bcard--you" style="--r:7deg;--x:110px;--y:105px"><span
+                            class="bcard__ini">✦</span><b>Your next client</b><small>Any business,
+                            anywhere</small><em>Waiting</em></div>
+                    <p class="deck__note">Sample businesses, for illustration</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="faq" id="faq">
+            <div class="faq__left">
+                <p class="tag"><svg class="tag__star" viewBox="0 0 24 24">
+                        <path
+                            d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z" />
+                    </svg>FAQs</p>
+                <h2 class="hd">Questions,<br><span class="s">answered plainly.</span></h2>
+            </div>
+            <div class="faq__list">
+                <details open="">
+                    <summary>Does Apollo Review post reviews on Google for my customers?<i></i></summary>
+                    <p>No. Customers always review you themselves. Apollo Review helps them put their genuine experience
+                        into words; they choose whether to publish it and select their own star rating on Google.</p>
+                </details>
+                <details>
+                    <summary>Can unhappy customers still leave a Google review?<i></i></summary>
+                    <p>Yes. Every customer can go directly to your Google review page at any time, whatever they
+                        answered. Apollo Review never filters out negative feedback.</p>
+                </details>
+                <details>
+                    <summary>Will Apollo Review improve my Google ranking?<i></i></summary>
+                    <p>We do not guarantee any ranking or SEO outcome. Apollo Review makes it easier for real customers
+                        to share genuine feedback.</p>
+                </details>
+                <details>
+                    <summary>Which languages are supported?<i></i></summary>
+                    <p>English, Hindi and Gujarati, with more languages planned.</p>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <!-- CONTACT: a wall of floating questions -->
+    <section class="contact-strip ask">
+        <div class="ask__bubbles" aria-hidden="true">
+            <span style="--x:6%;--y:18%;--d:0s">Which plan suits me?</span>
+            <span style="--x:72%;--y:12%;--d:-2s">How does the QR work?</span>
+            <span style="--x:14%;--y:70%;--d:-4s">Can I try it first?</span>
+            <span style="--x:76%;--y:68%;--d:-1s">Hindi questions too?</span>
+            <span style="--x:40%;--y:84%;--d:-3s">Need a desk stand?</span>
+        </div>
+        <div class="ask__inner">
+            <h2 class="hd">Still have a <span class="s">question?</span></h2>
+            <p>Our team is happy to help you get started.</p>
+            <a class="ask__btn" href="contact/"><span>Contact us</span><i>→</i></a>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="footer foot">
+        <div class="foot__top">
+            <a class="foot__brand" href="#top" aria-label="Apollo Review home">
+                <span class="foot__seal" aria-hidden="true">
+                    <svg viewBox="0 0 120 120">
+                        <defs>
+                            <path id="sealPath" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0" />
+                        </defs><text>
+                            <textPath href="#sealPath">HONEST REVIEWS · REAL CUSTOMERS · APOLLO ·</textPath>
+                        </text>
+                    </svg>
+                    <b>✦</b>
+                </span>
+                <span class="foot__word">Apollo<em>Review</em></span>
+            </a>
+            <p class="foot__line">Helping real customers find the words, since day one.<br>A product of Apollo Infotech,
+                Gujarat, India.</p>
+        </div>
+        <div class="foot__cols">
+            <div>
+                <h4>Company</h4><a href="about/">About us</a><a href="contact/">Contact us</a><a href="blog/">Blog</a><a
+                    href="#faq">FAQs</a><a href="reseller/">Reseller program</a><a href="reseller/login/">Reseller
+                    login</a>
+            </div>
+            <div>
+                <h4>Legal</h4><a href="legal/">Terms and Conditions</a><a href="privacy/">Privacy Policy</a><a
+                    href="legal/">Refund and Cancellation Policy</a><a href="legal/">Shipping and Delivery Policy</a><a
+                    href="legal/">Subscription Policy</a><a href="legal/">Auto-Renewal Policy</a><a
+                    href="legal/">Acceptable Use Policy</a><a href="ai-disclaimer/">AI Usage Disclaimer</a><a
+                    href="legal/">Cookie Policy</a>
+            </div>
+            <div>
+                <h4>More policies</h4><a href="legal/">Data Retention Policy</a><a href="legal/">Account Deletion
+                    Policy</a><a href="legal/">Contact and Grievance Information</a><a href="legal/">Reseller
+                    Agreement</a><a href="legal/">Reseller Terms and Conditions</a><a href="legal/">Reseller Commission
+                    Policy</a><a href="legal/">Reseller Payout Policy</a><a href="legal/">Reseller Wallet and Wholesale
+                    Purchase Policy</a>
+            </div>
+            <div class="foot__support">
+                <h4>Support</h4><a class="foot__mail" href="mailto:support@example.com">support@example.com</a><a
+                    class="foot__cta" href="register/">Start free trial →</a>
+            </div>
+        </div>
+        <div class="foot__base">
+            <p>© 2026 Apollo Infotech · Gujarat, India</p>
+            <p>Apollo Review does not publish reviews for customers and does not guarantee search rankings.</p>
+        </div>
+    </footer>
+    <script src="js/scene.js" type="module"></script>
+    <script src="js/main.js"></script>
+    <script src="js/creative.js"></script>
+    <script src="js/sections.js"></script>
+    <!-- <script src="js/depth.js" type="module"></script> -->
+    <script src="js/v8.js"></script>
+    <script src="js/header.js"></script>
+    <script src="js/marquee.js"></script>
+</body>
+
+</html>
