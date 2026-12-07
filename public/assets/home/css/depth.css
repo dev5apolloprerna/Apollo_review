@@ -1,0 +1,51 @@
+/* Apollo Review v5 — depth layer (loads after style.css) */
+@property --a { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
+.gem-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+
+.hero__title { perspective: 900px; }
+.hero__title .line > span {
+  display: inline-block; transform-origin: 0 50%;
+  rotate: 0 1 0 calc(var(--tx, 0) * 12deg);
+  text-shadow: 1px 1px 0 #D9A3A7, 2px 2px 0 #CF969B, 3px 3px 0 #C58C91, 4px 4px 0 #B27E84, 6px 7px 16px rgba(104,45,67,.28);
+}
+.hero__title .line:nth-child(1) > span { translate: calc(var(--tx, 0) * -18px) calc(var(--ty, 0) * -8px); }
+.hero__title .line:nth-child(3) > span { translate: calc(var(--tx, 0) * 18px) calc(var(--ty, 0) * 8px); }
+
+.bento, .plans, .how__track { perspective: 1100px; perspective-origin: 50% 40%; }
+.tile, .plan, .step { will-change: rotate, translate; transition: box-shadow .4s var(--ease); }
+.tile:hover, .plan:hover, .step:hover { box-shadow: 0 30px 60px rgba(104,45,67,.28), 0 0 0 1px #C58C91; }
+
+.plan-glow {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; padding: 3px;
+  background: conic-gradient(from var(--a), transparent 0 55%, #C58C91 78%, #682D43 90%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: glowSpin 5s linear infinite;
+}
+@keyframes glowSpin { to { --a: 360deg; } }
+
+.marquee { will-change: transform; }
+
+.footer { perspective: 1000px; }
+.footer__giant {
+  transform-origin: 50% 100%;
+  text-shadow: 1px 1px 0 #7C3C56, 2px 2px 0 #763751, 3px 3px 0 #70334D, 4px 4px 0 #6A2F48,
+               5px 5px 0 #642B43, 6px 6px 16px rgba(0,0,0,.45);
+}
+
+.scroll-prog {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 300; pointer-events: none;
+  background: linear-gradient(90deg, #C58C91, #F3E8DC, #682D43);
+  transform: scaleX(0); transform-origin: 0 50%;
+}
+.burst { position: fixed; z-index: 400; pointer-events: none; color: #C58C91; font-size: 16px; line-height: 1; }
+
+@media (max-width: 860px) {
+  .bento, .plans, .how__track { perspective: 800px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile, .plan, .step { rotate: none !important; translate: none !important; }
+  .plan-glow { animation: none; }
+  .hero__title .line > span { rotate: none; translate: none; }
+}

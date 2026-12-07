@@ -1,0 +1,88 @@
+/* ==========================================================
+   Apollo Review — homepage integration layer (loads last)
+   Styles for live-data sections the static design didn't include
+   (testimonials, blog), plus layout fixes for variable data.
+   Palette: Midnight Plum #682D43 · Champagne #F3E8DC · Dusty Rose #C58C91
+   ========================================================== */
+
+/* ---------- Pricing: any number of plans ---------- */
+@media (min-width: 1101px) {
+  .pricing .plans { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+  .pricing .plans[style*="--n:1"],
+  .pricing .plans[style*="--n:2"] { max-width: 760px; margin-inline: auto; }
+}
+@media (min-width: 1101px) and (max-width: 1360px) {
+  .pricing .plans[style*="--n:5"],
+  .pricing .plans[style*="--n:6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 90px; }
+}
+.pricing .plan { display: flex; flex-direction: column; }
+.pricing .plan .plan-features { flex: 1; }
+.pricing .plan__price .plan__amt { font-size: .78em; }
+.pricing__more { text-align: center; margin-top: 46px; }
+.pricing__more a { font-weight: 600; color: var(--ink, #682D43); border-bottom: 1.5px solid #C58C91; padding-bottom: 2px; }
+.pricing__more a:hover { color: #8A4B60; }
+
+/* ---------- Industries: extra "all industries" link ---------- */
+.ix__all { display: inline-block; margin: 26px 0 0 18px; color: #C58C91; font-weight: 600; border-bottom: 1.5px solid transparent; transition: border-color .3s; }
+.ix__all:hover { border-color: #C58C91; }
+.industries .ind-list a b { font-style: normal; margin-right: 10px; }
+
+/* ---------- FAQ: link to the full page ---------- */
+.faq__all { display: inline-flex; gap: 8px; margin-top: 26px; font-weight: 600; color: #682D43; border-bottom: 1.5px solid #C58C91; padding-bottom: 2px; }
+.faq__all:hover { gap: 12px; }
+
+/* ---------- Testimonials ---------- */
+.voices { background: #F3E8DC; color: #682D43; padding: 120px var(--pad); }
+.voices .sec-head { margin-bottom: 50px; }
+.voices__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.voice {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+  padding: 34px 28px 26px; border-radius: 22px 22px 22px 6px; background: #FBF5EE;
+  box-shadow: 6px 7px 0 #C58C91; transition: transform .4s var(--ease), box-shadow .4s var(--ease);
+}
+.voice:nth-child(3n+2) { border-radius: 22px 22px 6px 22px; background: #682D43; color: #F3E8DC; box-shadow: 6px 7px 0 #C58C91; }
+.voice:hover { transform: translate(-3px, -3px); box-shadow: 10px 11px 0 #C58C91; }
+.voice::before { content: "“"; position: absolute; top: -6px; left: 22px; font: italic 400 84px/1 var(--f-display); color: #C58C91; }
+.voice blockquote { font: italic 400 19px/1.45 var(--f-display); padding-top: 18px; }
+.voice figcaption { font-size: 14px; font-weight: 600; border-top: 1.5px dashed rgba(104,45,67,.18); padding-top: 14px; }
+.voice:nth-child(3n+2) figcaption { border-color: rgba(243,232,220,.25); }
+.voice figcaption span { display: block; font-weight: 400; opacity: .75; font-size: 13px; }
+
+/* ---------- Blog ---------- */
+.journal { background: #FBF5EE; color: #682D43; padding: 120px var(--pad); }
+.journal__head { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 46px; }
+.journal__all { font-weight: 600; border-bottom: 1.5px solid #C58C91; padding-bottom: 2px; white-space: nowrap; }
+.journal__all:hover { color: #8A4B60; }
+.journal__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.post { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: #F3E8DC; border: 1px solid rgba(104,45,67,.12); transition: transform .45s var(--ease), box-shadow .45s var(--ease); }
+.post:hover { transform: translateY(-6px); box-shadow: 0 22px 34px -18px rgba(104,45,67,.45); }
+.post__img { aspect-ratio: 16 / 9; width: 100%; object-fit: cover; display: block; background: radial-gradient(circle at 30% 30%, #F3E8DC, #C58C91); }
+.post__img--empty { display: grid; place-items: center; font-size: 46px; color: #682D43; }
+.post__body { padding: 22px 22px 26px; display: grid; gap: 8px; }
+.post__date { font: 500 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: #8A4B60; }
+.post__title { font: 700 20px/1.2 var(--f-body); letter-spacing: -.03em; }
+.post:hover .post__title { color: #8A4B60; }
+.post__excerpt { font-size: 14.5px; color: #7A4A5C; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- Footer: up to 5 columns ---------- */
+.foot__cols { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+.foot__phone { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; }
+@media (max-width: 1100px) { .foot__cols { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px)  { .foot__cols { grid-template-columns: 1fr; } }
+
+/* ---------- Responsive for new sections ---------- */
+@media (max-width: 960px) {
+  .voices__grid, .journal__grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .voices, .journal { padding: 80px var(--pad); }
+  .voices__grid, .journal__grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Accessibility ---------- */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 1000; padding: 10px 16px; border-radius: 10px; background: #F3E8DC; color: #682D43; font-weight: 600; }
+.skip-link:focus { top: 12px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid #C58C91; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .voice, .post { transition: none; }
+}
