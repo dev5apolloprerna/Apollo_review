@@ -1,18 +1,133 @@
 @extends('layouts.base', ['noindex' => true])
 @section('title', 'Set up your business')
 
+@push('head')
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+    .mr-onboard {
+        --plum: #682D43;
+        --plum-deep: #4A1D2F;
+        --plum-soft: #7E3A55;
+        --champ: #F3E8DC;
+        --rose: #C58C91;
+        min-height: 100vh;
+        min-height: 100dvh;
+        color: var(--plum-deep);
+        font-family: 'Hanken Grotesk', sans-serif;
+        background: radial-gradient(ellipse at 100% 0%, rgba(197,140,145,.22), transparent 40%), var(--champ);
+    }
+    .mr-onboard *, .mr-onboard *::before, .mr-onboard *::after { box-sizing: border-box; }
+    .mr-ob-header { border-bottom: 1px solid rgba(104,45,67,.13); background: rgba(255,253,252,.48); }
+    .mr-ob-header-inner { max-width: 1160px; margin: auto; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .mr-ob-logo { display: block; width: 158px; height: auto; }
+    .mr-ob-logout { display: inline-flex; align-items: center; gap: 8px; color: var(--plum) !important; font: inherit; font-size: 13px; font-weight: 700; background: transparent; border: 1px solid rgba(104,45,67,.2); border-radius: 9px; padding: 9px 14px; cursor: pointer; }
+    .mr-ob-logout:hover { background: rgba(104,45,67,.07); }
+    .mr-ob-shell { width: 100%; max-width: 940px; margin: auto; padding: 28px 24px 32px; }
+    .mr-ob-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .mr-ob-kicker { color: var(--plum-soft); font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; }
+    .mr-ob-heading { font: 500 clamp(27px,3vw,36px)/1.2 'Fraunces', Georgia, serif; letter-spacing: -.8px; margin: 6px 0 0; color: var(--plum-deep); }
+    .mr-ob-heading em { color: var(--plum-soft); font-weight: 400; }
+    .mr-ob-count { white-space: nowrap; color: var(--plum); font-size: 12px; font-weight: 700; background: #FFFDFC; border: 1px solid rgba(104,45,67,.12); border-radius: 30px; padding: 7px 13px; }
+    .mr-ob-steps { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 0 0 24px; padding: 18px 12px; list-style: none; background: rgba(255,253,252,.65); border: 1px solid rgba(104,45,67,.12); border-radius: 15px; }
+    .mr-ob-step { position: relative; text-align: center; min-width: 0; }
+    .mr-ob-step:not(:last-child)::after { content: ''; position: absolute; top: 18px; left: calc(50% + 23px); width: calc(100% - 46px); height: 2px; background: #E5D2CF; }
+    .mr-ob-step.is-complete::after { background: var(--rose); }
+    .mr-ob-step-number { position: relative; z-index: 1; width: 36px; height: 36px; display: grid; place-items: center; margin: 0 auto 8px; border: 1px solid #E5D2CF; border-radius: 50%; background: #F7EFE7; color: #78636B; font-size: 13px; font-weight: 700; }
+    .mr-ob-step.is-complete .mr-ob-step-number { background: #EAD4D5; border-color: var(--rose); color: var(--plum); }
+    .mr-ob-step.is-current .mr-ob-step-number { background: var(--plum); border-color: var(--plum); color: white; box-shadow: 0 0 0 4px rgba(104,45,67,.10); }
+    .mr-ob-step-label { display: block; padding: 0 3px; font-size: 11px; line-height: 1.4; color: #78636B; }
+    .mr-ob-step.is-current .mr-ob-step-label { color: var(--plum); font-weight: 800; }
+    .mr-ob-card { background: #FFFDFC; border: 1px solid #E4D3CC; border-radius: 20px; padding: clamp(20px,3vw,32px); box-shadow: 0 12px 35px rgba(74,29,47,.06); }
+    .mr-onboard .mr-ob-card .h1 { font: 500 clamp(25px,3vw,34px)/1.2 'Fraunces', Georgia, serif; letter-spacing: -.6px; color: var(--plum-deep); margin: 0 0 8px; }
+    .mr-onboard .mr-ob-card .muted { color: #78636B; font-size: 14px; line-height: 1.6; }
+    .mr-onboard .mr-ob-card .label { display: block; color: var(--plum-deep); font-weight: 700; font-size: 13px; margin-bottom: 7px; }
+    .mr-onboard .mr-ob-card .input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 13px !important; background-color: #FFFDFC !important; color: var(--plum-deep) !important; border: 1px solid #DCCAC5 !important; border-radius: 10px !important; font: 500 14px/1.5 'Hanken Grotesk', sans-serif !important; box-shadow: none !important; }
+    .mr-onboard .mr-ob-card select.input { padding-right: 32px !important; }
+    .mr-onboard .mr-ob-card .input:focus { border-color: var(--plum) !important; outline: none !important; box-shadow: 0 0 0 3px rgba(104,45,67,.1) !important; }
+    .mr-onboard .mr-ob-card textarea.input { resize: vertical; }
+    .mr-onboard .mr-ob-card input[type=file] { max-width: 100%; color: var(--plum-deep); }
+    .mr-onboard .mr-ob-card input[type=file]::file-selector-button { background: var(--champ); border: 1px solid #DCCAC5; border-radius: 8px; padding: 8px 12px; color: var(--plum); margin-right: 10px; cursor: pointer; }
+    .mr-onboard .btn-primary, .mr-onboard .btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 9px 16px !important; border-radius: 10px !important; font: 700 13px/1.4 'Hanken Grotesk', sans-serif; text-decoration: none; white-space: normal; cursor: pointer; transition: background .2s, border-color .2s; }
+    .mr-onboard .btn-primary { background: var(--plum) !important; border: 1px solid var(--plum) !important; color: white !important; }
+    .mr-onboard .btn-primary:hover:not(:disabled) { background: var(--plum-deep) !important; }
+    .mr-onboard .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .mr-onboard .btn-secondary { background: #FFFDFC !important; border: 1px solid #DCCAC5 !important; color: var(--plum) !important; }
+    .mr-onboard .btn-secondary:hover { background: var(--champ) !important; border-color: var(--rose) !important; }
+    .mr-onboard .btn-sm { min-height: 40px; }
+    .mr-onboard .text-brand-700 { color: var(--plum) !important; }
+    .mr-onboard a:focus-visible, .mr-onboard button:focus-visible { outline: 2px solid var(--plum-soft); outline-offset: 3px; }
+    .mr-ob-item { display: grid; grid-template-columns: minmax(0,1fr) 122px 42px 42px; gap: 8px; align-items: center; padding: 8px; margin-bottom: 8px; border: 1px solid #EADDD7; border-radius: 12px; background: #FAF5F0; }
+    .mr-onboard .mr-ob-item .btn-secondary { width: 42px; height: 44px; padding: 0 !important; font-size: 18px; }
+    .mr-ob-item .mr-ob-remove:hover { color: #9E2444 !important; background: #F8E4E6 !important; }
+    .mr-onboard .mr-ob-add { border-style: dashed !important; background: #FAF5F0 !important; }
+    .mr-ob-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 20px; margin-top: 20px; border-top: 1px solid #EADDD7; }
+    .mr-ob-actions .btn-primary { margin-left: auto; }
+    .mr-ob-note { background: #F7EFE7; border: 1px solid #E5D2CF; border-radius: 12px; padding: 16px; color: var(--plum-deep); font-size: 13px; line-height: 1.7; }
+    .mr-ob-question { background: #FAF5F0; border: 1px solid #EADDD7; border-radius: 12px; padding: 14px; overflow-wrap: anywhere; }
+    .mr-ob-question .font-medium { color: var(--plum-deep); }
+    .mr-ob-footer { margin-top: 22px; text-align: center; color: #78636B; font-size: 11px; }
+    @media(max-width: 600px) {
+        .mr-ob-header-inner { padding: 12px 16px; }
+        .mr-ob-logo { width: 125px; }
+        .mr-ob-shell { padding: 20px 14px 24px; }
+        .mr-ob-intro { align-items: center; }
+        .mr-ob-heading { font-size: 25px; }
+        .mr-ob-steps { padding: 14px 5px; }
+        .mr-ob-step-number { width: 30px; height: 30px; }
+        .mr-ob-step:not(:last-child)::after { top: 15px; left: calc(50% + 19px); width: calc(100% - 38px); }
+        .mr-ob-step-label { font-size: 9px; overflow-wrap: anywhere; }
+        .mr-ob-card { padding: 18px 14px; }
+        .mr-ob-item { grid-template-columns: minmax(0,1fr) 42px 42px; }
+        .mr-ob-item input.input { grid-column: 1 / -1; }
+        .mr-onboard .mr-ob-card .input { font-size: 16px !important; }
+        .mr-ob-actions .btn-primary { flex: 1; }
+        .mr-onboard .mr-ob-template { flex-wrap: wrap; width: 100%; }
+    }
+    @media(prefers-reduced-motion: reduce) { .mr-onboard * { transition: none !important; } }
+</style>
+@endpush
+
 @section('body')
 @php $steps = [1 => 'Business information', 2 => 'Products & services', 3 => 'Google review link', 4 => 'Questions', 5 => 'Preview & activate']; @endphp
-<div class="mx-auto max-w-3xl px-4 py-10">
-    <div class="mb-8 flex items-center justify-between"><span class="text-lg font-bold text-brand-700">Apollo Review</span>
-        <form method="POST" action="{{ route('logout') }}">@csrf<button class="text-sm text-slate-500">Log out</button></form></div>
-    <ol class="mb-8 grid grid-cols-5 gap-2 text-center text-xs">
-        @foreach ($steps as $n => $label)
-            <li><div class="mx-auto grid h-8 w-8 place-items-center rounded-full {{ $n < $step ? 'bg-emerald-500 text-white' : ($n === $step ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-500') }}">{{ $n < $step ? '✓' : $n }}</div><div class="mt-1 hidden sm:block">{{ $label }}</div></li>
-        @endforeach
-    </ol>
-    @include('layouts.partials.flash')
-    <div class="card">
+<div class="mr-onboard">
+    <header class="mr-ob-header">
+        <div class="mr-ob-header-inner">
+            <img class="mr-ob-logo" src="{{ asset('assets/home/images/my-reviews-logo.png') }}" alt="My Reviews">
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="mr-ob-logout">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+                    Log out
+                </button>
+            </form>
+        </div>
+    </header>
+    <main class="mr-ob-shell">
+        <div class="mr-ob-intro">
+            <div>
+                <div class="mr-ob-kicker">&#10022; Your business journey</div>
+                <h2 class="mr-ob-heading">Let's get you <em>started.</em></h2>
+            </div>
+            <span class="mr-ob-count">Step {{ $step }} of {{ count($steps) }}</span>
+        </div>
+        <ol class="mr-ob-steps" aria-label="Business setup progress">
+            @foreach ($steps as $n => $label)
+                <li class="mr-ob-step {{ $n < $step ? 'is-complete' : ($n === $step ? 'is-current' : '') }}" @if ($n === $step) aria-current="step" @endif>
+                    <span class="mr-ob-step-number">
+                        @if ($n < $step)
+                            <span aria-label="Completed">&#10003;</span>
+                        @else
+                            {{ $n }}
+                        @endif
+                    </span>
+                    <span class="mr-ob-step-label">{{ $label }}</span>
+                </li>
+            @endforeach
+        </ol>
+        @include('layouts.partials.flash')
+        <div class="mr-ob-card">
     @if ($step === 1)
         <h1 class="h1">Tell us about your business</h1>
         <form method="POST" action="{{ route('onboarding.store', 1) }}" enctype="multipart/form-data" class="mt-6 space-y-4" x-data="{ custom: {{ old('industry_id', $profile?->industry_id) ? 'false' : ($profile?->custom_industry ? 'true' : 'false') }} }">@csrf
@@ -39,7 +154,7 @@
                 <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile?->contact_number) }}"></div>
                 <div><label class="label">Preferred language</label><select name="preferred_language" class="input">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected(old('preferred_language', $profile->preferred_language ?? 'en') === $c)>{{ $n }}</option>@endforeach</select></div>
             </div>
-            <button class="btn-primary">Save & continue</button>
+            <div class="mr-ob-actions"><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 2)
@@ -47,27 +162,27 @@
         <p class="muted mt-1">Customers pick the one they experienced, so their review mentions what actually happened.</p>
         <form method="POST" action="{{ route('onboarding.store', 2) }}" class="mt-6" x-data="{ items: @js($profile->productsServices()->orderBy('sort_order')->get(['id', 'name', 'type'])) }">@csrf
             <template x-for="(it, i) in items" :key="i">
-                <div class="mb-2 flex gap-2">
+                <div class="mr-ob-item">
                     <input type="hidden" :name="`items[${i}][id]`" :value="it.id">
                     <input :name="`items[${i}][name]`" x-model="it.name" required class="input" placeholder="Name">
-                    <select :name="`items[${i}][type]`" x-model="it.type" class="input w-36"><option value="service">Service</option><option value="product">Product</option></select>
-                    <button type="button" @click="i > 0 && ([items[i-1], items[i]] = [items[i], items[i-1]])" class="btn-secondary btn-sm" aria-label="Move up">↑</button>
-                    <button type="button" @click="items.splice(i, 1)" class="btn-secondary btn-sm" aria-label="Remove">✕</button>
+                    <select :name="`items[${i}][type]`" x-model="it.type" class="input"><option value="service">Service</option><option value="product">Product</option></select>
+                    <button type="button" @click="i > 0 && ([items[i-1], items[i]] = [items[i], items[i-1]])" class="btn-secondary btn-sm" aria-label="Move up">&#8593;</button>
+                    <button type="button" @click="items.splice(i, 1)" class="btn-secondary btn-sm mr-ob-remove" aria-label="Remove">&#10005;</button>
                 </div>
             </template>
-            <button type="button" @click="items.push({ id: null, name: '', type: 'service' })" class="btn-secondary btn-sm mt-2">+ Add</button>
-            <div class="mt-6 flex gap-2"><a href="{{ route('onboarding.show', 1) }}" class="btn-secondary">Back</a><button class="btn-primary">Save & continue</button></div>
+            <button type="button" @click="items.push({ id: null, name: '', type: 'service' })" class="btn-secondary btn-sm mr-ob-add mt-2">+ Add product or service</button>
+            <div class="mr-ob-actions"><a href="{{ route('onboarding.show', 1) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 3)
         <h1 class="h1">Your Google review link</h1>
         <p class="muted mt-1">Customers will be sent here to post their review. You can change it later — your printed QR never changes.</p>
-        <details class="mt-4 rounded-lg bg-slate-50 p-4 text-sm"><summary class="cursor-pointer font-medium">How do I find my Google review link?</summary>
+        <details class="mt-4 mr-ob-note"><summary class="cursor-pointer font-medium">How do I find my Google review link?</summary>
             <ol class="mt-2 list-decimal space-y-1 pl-5"><li>Sign in to Google and open your Business Profile (search your business name on Google or open Google Maps).</li><li>Click “Ask for reviews” / “Get more reviews”.</li><li>Copy the link shown (it looks like https://g.page/r/…/review).</li></ol></details>
         <form method="POST" action="{{ route('onboarding.store', 3) }}" class="mt-6 space-y-4" x-data="{ url: @js(old('google_review_url', $profile->google_review_url)) }">@csrf
             <div><label class="label">Google review URL</label><input name="google_review_url" x-model="url" required class="input" placeholder="https://g.page/r/XXXX/review"></div>
-            <a :href="url" target="_blank" rel="noopener" class="text-sm text-brand-700 underline" x-show="url && url.startsWith('https://')">Test Google Review Link ↗</a>
-            <div class="flex gap-2"><a href="{{ route('onboarding.show', 2) }}" class="btn-secondary">Back</a><button class="btn-primary">Save & continue</button></div>
+            <a :href="url" target="_blank" rel="noopener" class="text-sm text-brand-700 underline" x-show="url && url.startsWith('https://')">Test Google Review Link &#8599;</a>
+            <div class="mr-ob-actions"><a href="{{ route('onboarding.show', 2) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 4)
@@ -76,10 +191,10 @@
         <div class="mt-4">@include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])</div>
         <div class="mt-2 flex flex-wrap gap-2">
             @if ($aiReady)
-                <form method="POST" action="{{ route('onboarding.store', 4) }}" @if ($draft && $draft->questions->isNotEmpty()) data-confirm="Replace the current questions with AI-generated ones?" @endif>@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">✨ Generate Questions with AI</button></form>
+                <form method="POST" action="{{ route('onboarding.store', 4) }}" @if ($draft && $draft->questions->isNotEmpty()) data-confirm="Replace the current questions with AI-generated ones?" @endif>@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">&#10022; Generate Questions with AI</button></form>
             @endif
             @if ($templates->isNotEmpty())
-                <form method="POST" action="{{ route('onboarding.store', 4) }}" class="flex gap-2">@csrf<input type="hidden" name="action" value="template">
+                <form method="POST" action="{{ route('onboarding.store', 4) }}" class="flex gap-2 mr-ob-template">@csrf<input type="hidden" name="action" value="template">
                     <select name="template_id" class="input">
                         @foreach ($templates as $t)
                             <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft?->question_template_id ?? $suggested?->id))>{{ $t->name }}{{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
@@ -90,12 +205,12 @@
         </div>
         <ol class="mt-6 space-y-2">
             @forelse ($draft?->questions ?? [] as $q)
-                <li class="rounded-lg p-3 ring-1 ring-slate-200"><div class="font-medium">{{ $q->title }}</div><div class="text-xs text-slate-500">{{ label($q->type) }} {{ $q->is_required ? '· required' : '' }} {{ $q->options ? '· '.implode(', ', $q->options) : '' }}</div></li>
+                <li class="mr-ob-question"><div class="font-medium">{{ $q->title }}</div><div class="text-xs text-slate-500">{{ label($q->type) }} {{ $q->is_required ? '· required' : '' }} {{ $q->options ? '· '.implode(', ', $q->options) : '' }}</div></li>
             @empty
                 <li class="text-sm text-slate-400">No questions yet.</li>
             @endforelse
         </ol>
-        <form method="POST" action="{{ route('onboarding.store', 4) }}" class="mt-6 flex gap-2">@csrf<input type="hidden" name="action" value="publish">
+        <form method="POST" action="{{ route('onboarding.store', 4) }}" class="mr-ob-actions">@csrf<input type="hidden" name="action" value="publish">
             <a href="{{ route('onboarding.show', 3) }}" class="btn-secondary">Back</a><button class="btn-primary" @disabled(! $draft || $draft->questions->isEmpty())>Use these questions & continue</button></form>
 
     @else
@@ -105,16 +220,18 @@
             <iframe src="{{ route('questionnaire.preview', $campaign) }}" class="mt-6 h-[560px] w-full rounded-xl ring-1 ring-slate-200" title="Preview"></iframe>
         @endif
         @unless ($account->trial_used)
-            <div class="mt-6 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200">
-                🎉 <strong>Free for {{ setting('trial.days', 7) }} days</strong> (or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first). No card needed.
+            <div class="mt-6 mr-ob-note">
+                &#10022; <strong>Free for {{ setting('trial.days', 7) }} days</strong> (or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first). No card needed.
                 After the trial, choose a paid plan to keep AI review drafting on. You can add more businesses later — each one gets its own QR and its own plan.
             </div>
         @endunless
-        <form method="POST" action="{{ route('onboarding.store', 5) }}" class="mt-6 flex gap-2">@csrf
+        <form method="POST" action="{{ route('onboarding.store', 5) }}" class="mr-ob-actions">@csrf
             <a href="{{ route('onboarding.show', 4) }}" class="btn-secondary">Back</a>
             <button class="btn-primary">Activate my QR {{ ! $account->trial_used ? '& start free trial' : '' }}</button>
         </form>
     @endif
-    </div>
+        </div>
+        <footer class="mr-ob-footer">&copy; {{ date('Y') }} My Reviews &middot; Powered by Apollo Infotech.</footer>
+    </main>
 </div>
 @endsection
