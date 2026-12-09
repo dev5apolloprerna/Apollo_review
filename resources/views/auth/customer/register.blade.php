@@ -1,24 +1,523 @@
 @extends('layouts.auth', ['tone' => 'customer'])
+
 @section('title', 'Start Free Trial')
-@section('tagline', 'Start free — no credit card required.')
+
+@section('tagline', 'Start free - no credit card required.')
+
 @section('content')
-<h1 class="h1">Create your business account</h1>
-<p class="muted mt-1">Free trial: {{ setting('trial.days', 7) }} days or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first. No card needed.</p>
-<form method="POST" action="{{ route('register') }}" class="mt-6 space-y-4">@csrf
-    <div class="grid gap-4 sm:grid-cols-2">
-        <div><label class="label">Full name</label><input name="name" value="{{ old('name') }}" required class="input" autocomplete="name"></div>
-        <div><label class="label">Business name</label><input name="business_name" value="{{ old('business_name') }}" required class="input" autocomplete="organization"></div>
+
+{{-- REGISTRATION HEADER --}}
+
+<div class="mr-form-label">
+    <span aria-hidden="true">&#10022;</span>
+    Start your journey
+</div>
+
+<h1 class="mr-form-title">
+    Let's grow <em>together.</em>
+</h1>
+
+<p class="mr-form-description">
+    Create your business account and turn genuine customer
+    feedback into meaningful growth.
+</p>
+
+{{-- FREE TRIAL INFORMATION --}}
+
+<div class="mb-5 rounded-xl border border-[#C58C91]/40 bg-white/40 p-3">
+
+    <div class="flex items-center gap-3">
+
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#682D43] text-[#F3E8DC]">
+
+            <svg width="21" height="21"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.6"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <rect x="3" y="8" width="18" height="4" rx="1"/>
+                <path d="M5 12v9h14v-9M12 8v13"/>
+                <path d="M12 8H7.5A2.5 2.5 0 1 1 10 5.5L12 8z"/>
+                <path d="M12 8h4.5A2.5 2.5 0 1 0 14 5.5L12 8z"/>
+
+            </svg>
+
+        </div>
+
+        <div>
+
+            <p class="text-sm font-bold text-[#682D43]">
+                Start your free trial
+            </p>
+
+            <p class="mt-1 text-xs leading-relaxed text-[#80666F]">
+                {{ setting('trial.days', 7) }} days or
+                {{ setting('trial.ai_generations', 5) }} AI review drafts,
+                whichever comes first. No card needed.
+            </p>
+
+        </div>
+
     </div>
-    <div><label class="label">Email</label><input name="email" type="email" value="{{ old('email') }}" required class="input" autocomplete="email"></div>
-    <div><label class="label">Mobile number</label><input name="mobile" inputmode="numeric" maxlength="10" value="{{ old('mobile') }}" required class="input" placeholder="10-digit mobile"></div>
+
+</div>
+
+{{-- REGISTRATION FORM --}}
+
+<form method="POST"
+      action="{{ route('register') }}"
+      class="mr-form">
+
+    @csrf
+
+    {{-- FULL NAME & BUSINESS NAME --}}
+
     <div class="grid gap-4 sm:grid-cols-2">
-        <div><label class="label">Password</label><input name="password" type="password" required class="input" autocomplete="new-password"><p class="help">Min 10 characters with letters & numbers.</p></div>
-        <div><label class="label">Confirm password</label><input name="password_confirmation" type="password" required class="input" autocomplete="new-password"></div>
+
+        {{-- FULL NAME --}}
+
+        <div class="mr-field">
+
+            <label for="name">
+                Full name
+            </label>
+
+            <div class="mr-input-wrap">
+
+                <svg class="mr-input-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+
+                </svg>
+
+                <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    value="{{ old('name') }}"
+                    placeholder="Full name"
+                    required
+                    autocomplete="name"
+                    class="mr-input @error('name') is-invalid @enderror"
+                >
+
+            </div>
+
+            @error('name')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
+        {{-- BUSINESS NAME --}}
+
+        <div class="mr-field">
+
+            <label for="business_name">
+                Business name
+            </label>
+
+            <div class="mr-input-wrap">
+
+                <svg class="mr-input-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <rect x="4" y="3" width="16" height="18" rx="2"/>
+                    <path d="M9 21v-4h6v4"/>
+                    <path d="M8 7h2m4 0h2M8 11h2m4 0h2"/>
+
+                </svg>
+
+                <input
+                    id="business_name"
+                    name="business_name"
+                    type="text"
+                    value="{{ old('business_name') }}"
+                    placeholder="Business name"
+                    required
+                    autocomplete="organization"
+                    class="mr-input @error('business_name') is-invalid @enderror"
+                >
+
+            </div>
+
+            @error('business_name')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
     </div>
-    <div><label class="label">Partner referral code (optional)</label><input name="referral_code" value="{{ old('referral_code', $ref) }}" class="input uppercase" maxlength="20"></div>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_terms" value="1" required class="mt-1 rounded"> <span>I accept the <a class="underline" target="_blank" href="{{ route('policy', 'terms-and-conditions') }}">Terms and Conditions</a> and <a class="underline" target="_blank" href="{{ route('policy', 'acceptable-use-policy') }}">Acceptable Use Policy</a>.</span></label>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_privacy" value="1" required class="mt-1 rounded"> <span>I have read the <a class="underline" target="_blank" href="{{ route('policy', 'privacy-policy') }}">Privacy Policy</a>.</span></label>
-    <button class="btn-primary w-full">Create account</button>
+
+    {{-- EMAIL ADDRESS --}}
+
+    <div class="mr-field">
+
+        <label for="email">
+            Email address
+        </label>
+
+        <div class="mr-input-wrap">
+
+            <svg class="mr-input-icon"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <rect x="3" y="5" width="18" height="14" rx="3"/>
+                <path d="m3 7 9 6 9-6"/>
+
+            </svg>
+
+            <input
+                id="email"
+                name="email"
+                type="email"
+                value="{{ old('email') }}"
+                placeholder="you@business.com"
+                required
+                autocomplete="email"
+                class="mr-input @error('email') is-invalid @enderror"
+            >
+
+        </div>
+
+        @error('email')
+            <p class="mr-field-error">{{ $message }}</p>
+        @enderror
+
+    </div>
+
+    {{-- MOBILE NUMBER --}}
+
+    <div class="mr-field">
+
+        <label for="mobile">
+            Mobile number
+        </label>
+
+        <div class="mr-input-wrap">
+
+            <svg class="mr-input-icon"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <rect x="7" y="2" width="10" height="20" rx="2"/>
+                <path d="M11 18h2"/>
+
+            </svg>
+
+            <input
+                id="mobile"
+                name="mobile"
+                type="tel"
+                inputmode="numeric"
+                maxlength="10"
+                value="{{ old('mobile') }}"
+                placeholder="Enter 10-digit mobile number"
+                required
+                autocomplete="tel"
+                class="mr-input @error('mobile') is-invalid @enderror"
+            >
+
+        </div>
+
+        @error('mobile')
+            <p class="mr-field-error">{{ $message }}</p>
+        @enderror
+
+    </div>
+
+    {{-- PASSWORD & CONFIRM PASSWORD --}}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+
+        {{-- PASSWORD --}}
+
+        <div class="mr-field">
+
+            <label for="password">
+                Password
+            </label>
+
+            <div class="mr-input-wrap">
+
+                <svg class="mr-input-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <rect x="4" y="11" width="16" height="10" rx="3"/>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                    <path d="M12 15v2"/>
+
+                </svg>
+
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    placeholder="Password"
+                    required
+                    autocomplete="new-password"
+                    aria-describedby="password-help"
+                    class="mr-input @error('password') is-invalid @enderror"
+                >
+
+            </div>
+
+            @error('password')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
+        {{-- CONFIRM PASSWORD --}}
+
+        <div class="mr-field">
+
+            <label for="password_confirmation">
+                Confirm password
+            </label>
+
+            <div class="mr-input-wrap">
+
+                <svg class="mr-input-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <rect x="4" y="11" width="16" height="10" rx="3"/>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                    <path d="m9 16 2 2 4-4"/>
+
+                </svg>
+
+                <input
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    type="password"
+                    placeholder="Confirm"
+                    required
+                    autocomplete="new-password"
+                    class="mr-input @error('password_confirmation') is-invalid @enderror"
+                >
+
+            </div>
+
+            @error('password_confirmation')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
+    </div>
+
+    <p id="password-help"
+       class="-mt-2 text-xs text-[#80666F]">
+
+        Minimum 10 characters with letters &amp; numbers.
+
+    </p>
+
+    {{-- PARTNER REFERRAL CODE --}}
+
+    <div class="mr-field">
+
+        <label for="referral_code">
+            Partner referral code
+            <span class="font-normal text-[#80666F]">
+                (optional)
+            </span>
+        </label>
+
+        <div class="mr-input-wrap">
+
+            <svg class="mr-input-icon"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <path d="M20 13 11 22 2 13V2h11l7 7a3 3 0 0 1 0 4z"/>
+                <circle cx="7" cy="7" r="1.5"/>
+
+            </svg>
+
+            <input
+                id="referral_code"
+                name="referral_code"
+                type="text"
+                value="{{ old('referral_code', $ref ?? '') }}"
+                maxlength="20"
+                placeholder="Enter referral code"
+                class="mr-input uppercase @error('referral_code') is-invalid @enderror"
+            >
+
+        </div>
+
+        @error('referral_code')
+            <p class="mr-field-error">{{ $message }}</p>
+        @enderror
+
+    </div>
+
+    {{-- TERMS AND PRIVACY POLICY --}}
+
+    <div class="space-y-3 rounded-xl border border-[#C58C91]/30 bg-white/30 p-3">
+
+        {{-- TERMS AND CONDITIONS --}}
+
+        <div>
+
+            <label class="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-[#4A1D2F]">
+
+                <input
+                    type="checkbox"
+                    name="accept_terms"
+                    value="1"
+                    required
+                    @checked(old('accept_terms'))
+                >
+
+                <span>
+
+                    I accept the
+
+                    <a href="{{ route('policy', 'terms-and-conditions') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="mr-text-link underline">
+                        Terms and Conditions
+                    </a>
+
+                    and
+
+                    <a href="{{ route('policy', 'acceptable-use-policy') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="mr-text-link underline">
+                        Acceptable Use Policy
+                    </a>.
+
+                </span>
+
+            </label>
+
+            @error('accept_terms')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
+        {{-- PRIVACY POLICY --}}
+
+        <div>
+
+            <label class="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-[#4A1D2F]">
+
+                <input
+                    type="checkbox"
+                    name="accept_privacy"
+                    value="1"
+                    required
+                    @checked(old('accept_privacy'))
+                >
+
+                <span>
+
+                    I have read the
+
+                    <a href="{{ route('policy', 'privacy-policy') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="mr-text-link underline">
+                        Privacy Policy
+                    </a>.
+
+                </span>
+
+            </label>
+
+            @error('accept_privacy')
+                <p class="mr-field-error">{{ $message }}</p>
+            @enderror
+
+        </div>
+
+    </div>
+
+    {{-- CREATE ACCOUNT BUTTON --}}
+
+    <button type="submit" class="mr-submit">
+
+        <span>Start my free trial</span>
+
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.8"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true">
+
+            <path d="M5 12h14"/>
+            <path d="m12 5 7 7-7 7"/>
+
+        </svg>
+
+    </button>
+
 </form>
-<p class="mt-4 text-center text-sm">Already have an account? <a href="{{ route('login') }}" class="font-semibold text-brand-700">Sign in</a></p>
+
+{{-- EXISTING ACCOUNT LOGIN --}}
+
+<p class="mr-register-text">
+
+    Already have an account?
+
+    <a href="{{ route('login') }}" class="mr-text-link">
+        Sign in
+    </a>
+
+</p>
+
 @endsection

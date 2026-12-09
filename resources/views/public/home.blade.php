@@ -1,13 +1,18 @@
 {{--
     Apollo Review — public homepage (new design).
 
-    Standalone page: it does not extend layouts.public because the design ships its own
-    header, footer, fonts and stylesheet, which would clash with the Tailwind layout.
-    All data still comes from SiteController@home:
+    Extends layouts.public, which provides the shared design header, footer, fonts and stylesheets.
+    All data comes from SiteController@home:
       $content (Page "home"), $plans, $industries, $stand, $faqs, $posts, $testimonials,
       $trial, $site, $footerPolicies.
-    Design assets live in public/assets/home/{css,js}.
+    Design assets live in public/assets/home/{css,js,images}.
 --}}
+
+
+@extends('layouts.public')
+
+@section('title', 'AI-powered review & reputation management')
+
 @php
     $home = fn (string $path) => asset('assets/home/'.$path);
 
@@ -85,99 +90,42 @@
 
     $features = $content['features'] ?? [];
 
-    /* Footer: split long policy lists across "Legal" and "More policies", like the design. */
-    $policies = collect($footerPolicies ?? []);
-    [$legalA, $legalB] = $policies->count() > 9
-        ? [$policies->take((int) ceil($policies->count() / 2)), $policies->slice((int) ceil($policies->count() / 2))]
-        : [$policies, collect()];
-    $footCols = 3 + ($legalA->isNotEmpty() ? 1 : 0) + ($legalB->isNotEmpty() ? 1 : 0);
-
-    $company = $site['company'] ?? 'Apollo Infotech';
-    $address = $site['address'] ?? 'Gujarat, India';
-
     $star = '<svg class="tag__star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c.6 6.2 4.8 10.4 11 11-6.2.6-10.4 4.8-11 11-.6-6.2-4.8-10.4-11-11 6.2-.6 10.4-4.8 11-11z"/></svg>';
 
     $marquee = $industries->isNotEmpty()
         ? $industries->pluck('name')->all()
         : ['Dental clinics', 'Restaurants', 'Salons', 'Hotels', 'Auto service', 'Real estate', 'Cafés', 'Hospitals', 'Retail', 'Institutes'];
 
-    $isCustomer = auth('web')->check();
 @endphp
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>AI-powered review &amp; reputation management · Apollo Review</title>
-    <meta name="description" content="Apollo Review helps businesses collect genuine customer feedback and assists customers in writing honest Google reviews with AI.">
-    <link rel="canonical" href="{{ url()->current() }}">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="AI-powered review &amp; reputation management">
-    <meta property="og:description" content="AI-assisted customer feedback and review drafting for businesses.">
-    <meta property="og:url" content="{{ url()->current() }}">
-    <meta name="theme-color" content="#682D43">
-    <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => 'Apollo Review', 'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'publisher' => ['@type' => 'Organization', 'name' => 'Apollo Infotech']], JSON_UNESCAPED_SLASHES) !!}</script>
+
+
+@push('meta')
     @if ($faqs->isNotEmpty())
     <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faqs->map(fn ($f) => ['@type' => 'Question', 'name' => $f->question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f->answer]])->values()], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endif
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+@endpush
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,50..100;1,9..144,300..800,50..100&family=Hanken+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-
-    <link rel="stylesheet" href="{{ $home('css/style.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/depth.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/sections.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/v8.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/header.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/marquee.css') }}">
-    <link rel="stylesheet" href="{{ $home('css/home.css') }}">
-    <noscript><style>.loader{display:none}.reveal{opacity:1;transform:none}.hero__title .line>span{transform:none}.split .w{opacity:1}</style></noscript>
-
+@push('head_scripts')
     <script type="importmap">
     { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
     </script>
-</head>
-<body>
-<a class="skip-link" href="#top">Skip to content</a>
+@endpush
 
+@section('before_content')
 {{-- Loader --}}
 <div class="loader" id="loader" aria-hidden="true">
-    <div class="loader__mark">
-        <svg viewBox="0 0 100 100"><path class="loader__star" d="M50 6 L61 38 L95 38 L67 58 L78 92 L50 71 L22 92 L33 58 L5 38 L39 38 Z"/></svg>
+    <div class="loader__mark brand-loader">
+        <img class="brand-logo brand-logo--loader" src="{{ asset('assets/home/images/my-reviews-logo.png') }}" alt="" width="842" height="350">
     </div>
-    <p class="loader__word"><span>Apollo</span><em>Review</em></p>
 </div>
 
 {{-- Custom cursor --}}
 <div class="cursor" id="cursor" aria-hidden="true"><span></span></div>
 
-{{-- Header --}}
-<header class="nav" id="nav">
-    <a class="nav__logo" href="{{ route('home') }}" aria-label="Apollo Review home">
-        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M20 8 L23 17 L32 17 L25 23 L28 32 L20 26 L12 32 L15 23 L8 17 L17 17 Z"/></svg>
-        <span>Apollo<em>Review</em></span>
-    </a>
-    <nav class="nav__links" id="navLinks" aria-label="Primary">
-        <a href="#top">Home</a>
-        <a href="#how">How it works</a>
-        <a href="#features">Features</a>
-        <a href="#pricing">Pricing</a>
-        <a href="{{ route('blog') }}">Blog</a>
-        <a href="#reseller">Become a Reseller</a>
-        @if ($isCustomer)
-            <a class="btn btn--small" href="{{ route('dashboard') }}">Go to dashboard</a>
-        @else
-            <a class="nav__login" href="{{ route('login') }}">Login</a>
-            <a class="btn btn--small" href="{{ route('register') }}">Start free trial</a>
-        @endif
-    </nav>
-    <button class="nav__burger" id="burger" type="button" aria-label="Open menu" aria-controls="navLinks"><span></span><span></span></button>
-</header>
+@endsection
 
-<main id="top">
+@section('content')
+
     {{-- ================= HERO ================= --}}
     <section class="hero">
         <div class="hero__grain"></div>
@@ -503,8 +451,11 @@
         </div>
     </section>
     @endif
-</main>
 
+@endsection
+
+
+@section('after_content')
 {{-- ================= CONTACT ================= --}}
 <section class="contact-strip ask" id="contact">
     <div class="ask__bubbles" aria-hidden="true">
@@ -521,73 +472,16 @@
     </div>
 </section>
 
-{{-- ================= FOOTER ================= --}}
-<footer class="footer foot">
-    <div class="foot__top">
-        <a class="foot__brand" href="{{ route('home') }}" aria-label="Apollo Review home">
-            <span class="foot__seal" aria-hidden="true">
-                <svg viewBox="0 0 120 120"><defs><path id="sealPath" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs><text><textPath href="#sealPath">HONEST REVIEWS · REAL CUSTOMERS · APOLLO ·</textPath></text></svg>
-                <b>✦</b>
-            </span>
-            <span class="foot__word">Apollo<em>Review</em></span>
-        </a>
-        <p class="foot__line">Helping real customers find the words.<br>A product of {{ $company }}, {{ $address }}.</p>
-    </div>
+@endsection
 
-    <div class="foot__cols" style="--cols:{{ $footCols }}">
-        <div>
-            <h4>Product</h4>
-            <a href="{{ route('features') }}">Features</a>
-            <a href="{{ route('how') }}">How it works</a>
-            <a href="{{ route('pricing') }}">Pricing</a>
-            <a href="{{ route('industries') }}">Industries</a>
-            <a href="{{ route('stand') }}">Acrylic Desk Stand</a>
-            <a href="{{ route('faq') }}">FAQ</a>
-        </div>
-        <div>
-            <h4>Company</h4>
-            <a href="{{ route('about') }}">About us</a>
-            <a href="{{ route('contact') }}">Contact us</a>
-            <a href="{{ route('blog') }}">Blog</a>
-            <a href="{{ route('reseller.program') }}">Reseller program</a>
-            <a href="{{ route('reseller.login') }}">Reseller login</a>
-        </div>
-        @if ($legalA->isNotEmpty())
-        <div>
-            <h4>Legal</h4>
-            @foreach ($legalA as $p)<a href="{{ route('policy', $p->slug) }}">{{ $p->title }}</a>@endforeach
-        </div>
-        @endif
-        @if ($legalB->isNotEmpty())
-        <div>
-            <h4>More policies</h4>
-            @foreach ($legalB as $p)<a href="{{ route('policy', $p->slug) }}">{{ $p->title }}</a>@endforeach
-        </div>
-        @endif
-        <div class="foot__support">
-            <h4>Support</h4>
-            @if (! empty($site['support_email']))<a class="foot__mail" href="mailto:{{ $site['support_email'] }}">{{ $site['support_email'] }}</a>@endif
-            @if (! empty($site['support_phone']))<a class="foot__phone" href="tel:{{ preg_replace('/[^\d+]/', '', $site['support_phone']) }}">{{ $site['support_phone'] }}</a>@endif
-            @if ($isCustomer)
-                <a class="foot__cta" href="{{ route('dashboard') }}">Go to dashboard →</a>
-            @else
-                <a class="foot__cta" href="{{ route('register') }}">Start free trial →</a>
-            @endif
-        </div>
-    </div>
+@push('scripts_before_header')
+<script type="module" src="{{ asset('assets/home/js/scene.js') }}"></script>
+<script src="{{ asset('assets/home/js/main.js') }}"></script>
+<script src="{{ asset('assets/home/js/creative.js') }}"></script>
+<script src="{{ asset('assets/home/js/sections.js') }}"></script>
+<script src="{{ asset('assets/home/js/v8.js') }}"></script>
+@endpush
 
-    <div class="foot__base">
-        <p>© {{ date('Y') }} {{ $company }} · {{ $address }}</p>
-        <p>Apollo Review does not publish reviews on behalf of customers and does not guarantee search rankings.</p>
-    </div>
-</footer>
-
-<script type="module" src="{{ $home('js/scene.js') }}"></script>
-<script src="{{ $home('js/main.js') }}"></script>
-<script src="{{ $home('js/creative.js') }}"></script>
-<script src="{{ $home('js/sections.js') }}"></script>
-<script src="{{ $home('js/v8.js') }}"></script>
-<script src="{{ $home('js/header.js') }}"></script>
-<script src="{{ $home('js/marquee.js') }}"></script>
-</body>
-</html>
+@push('scripts')
+<script src="{{ asset('assets/home/js/marquee.js') }}"></script>
+@endpush
