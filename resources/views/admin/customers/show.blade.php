@@ -24,7 +24,21 @@
 <div id="details"></div>
 
 <div class="mt-6 grid gap-6 lg:grid-cols-3">
-    <div class="card"><h2 class="h2">Users</h2><ul class="mt-2 text-sm">@foreach ($account->users as $u)<li>{{ $u->name }} · {{ $u->email }} · {{ $u->mobile }} <span class="text-slate-400">({{ $u->role }}{{ $u->email_verified_at ? ', verified' : '' }})</span></li>@endforeach</ul>
+    <div class="card"><h2 class="h2">Users</h2>
+        <ul class="mt-2 space-y-2 text-sm">
+            @foreach ($account->users as $u)
+                <li>{{ $u->name }} · {{ $u->email }} · {{ $u->mobile }} <span class="text-slate-400">({{ $u->role }}{{ $u->email_verified_at ? ', verified' : '' }})</span>
+                    <div class="text-xs {{ $u->terms_accepted_at ? 'text-emerald-700' : 'text-amber-700' }}">
+                        @if ($u->terms_accepted_at)
+                            ✓ T&amp;C accepted {{ $u->terms_accepted_at->timezone(config('app.timezone'))->format('d M Y, h:i:s A') }} · IP {{ $u->terms_accepted_ip ?: '—' }}
+                            @if ($u->terms_accepted_user_agent)<span class="block truncate text-slate-400" title="{{ $u->terms_accepted_user_agent }}">{{ \Illuminate\Support\Str::limit($u->terms_accepted_user_agent, 70) }}</span>@endif
+                        @else
+                            T&amp;C not accepted yet (asked at next login)
+                        @endif
+                    </div>
+                </li>
+            @endforeach
+        </ul>
         <h2 class="h2 mt-4">Billing profiles</h2><ul class="mt-2 text-sm">@forelse ($account->billingProfiles as $b)<li>{{ $b->legal_name }} · {{ $b->gstin ?: 'Unregistered' }} · {{ $b->state }}</li>@empty<li class="text-slate-400">None</li>@endforelse</ul>
         <h2 class="h2 mt-4">AI usage</h2><ul class="mt-2 text-sm">@foreach ($aiUsage as $u)<li>{{ label($u->request_type) }} · {{ $u->status }}: {{ $u->c }}</li>@endforeach</ul></div>
 

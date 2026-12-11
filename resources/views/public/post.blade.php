@@ -1,5 +1,16 @@
 @extends('layouts.public')
 @php
+    /* Works with SiteController@post data; falls back to loading it here if the controller doesn't pass it. */
+    if (! isset($post) || ! $post instanceof \App\Models\Blog) {
+        $post = \App\Models\Blog::live()->where('slug', $slug ?? request()->route('slug'))
+           ->with('category')->firstOrFail();
+    }
+    if (! isset($related)) {
+        $related = \App\Models\Blog::live()->where('id', '!=', $post->id)
+            ->when($post->blog_category_id, fn ($q) => $q->where('blog_category_id', $post->blog_category_id))
+            ->latest('published_at')->latest('id')->take(3)->get();
+    }
+    $related = collect($related);
     $author = $post->author ?: 'Apollo Review';
     $shareImage = $post->og_image ?: $post->featured_image;
 @endphp

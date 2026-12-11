@@ -42,7 +42,7 @@ class SiteController extends Controller
             'industries' => Industry::where('is_active', true)->orderBy('sort_order')->get(),
             'stand' => PhysicalProduct::where('is_available', true)->first(),
             'faqs' => Faq::where('is_active', true)->where('audience', 'general')->orderBy('sort_order')->take(6)->get(),
-            'posts' => Blog::where('status', 'published')->where('published_at', '<=', now())->latest('published_at')->take(3)->get(),
+            'posts' => Blog::live()->latest('published_at')->latest('id')->take(3)->get(),
             // Only verified, genuine testimonials are ever displayed — none are seeded.
             'testimonials' => Testimonial::where('is_active', true)->where('is_verified', true)->latest()->take(6)->get(),
         ]);
@@ -129,7 +129,7 @@ class SiteController extends Controller
 
     public function blog(Request $request)
     {
-        $q = Blog::where('status', 'published')->where('published_at', '<=', now())->with('category')->latest('published_at');
+        $q = Blog::live()->with('category')->latest('published_at')->latest('id');
         if ($cat = $request->query('category')) {
             $q->whereHas('category', fn ($c) => $c->where('slug', $cat));
         }
@@ -142,9 +142,14 @@ class SiteController extends Controller
 
     public function post(string $slug)
     {
-        $post = Blog::where('slug', $slug)->where('status', 'published')->where('published_at', '<=', now())->firstOrFail();
-        $related = Blog::where('status', 'published')->where('id', '!=', $post->id)
-            ->where(fn ($q) => $q->where('blog_category_id', $post->blog_category_id))->latest('published_at')->take(3)->get();
+        $post = Blog::live()->where('slug', $slug)->with('category')->firstOrFail();
+        // Same category first; if the post has no category (or no siblings), fall back to the latest posts.
+        $related = Blog::live()->where('id', '!=', $post->id)
+            ->when($post->blog_category_id, fn ($q) => $q->where('blog_category_id', $post->blog_category_id))
+            ->latest('published_at')->latest('id')->take(3)->get();
+        if ($related->isEmpty() && $post->blog_category_id) {
+            $related = Blog::live()->where('id', '!=', $post->id)->latest('published_at')->latest('id')->take(3)->get();
+        }
 
         return view('public.post', $this->common() + compact('post', 'related'));
     }
@@ -161,7 +166,7 @@ class SiteController extends Controller
     {
         $urls = collect([route('home'), route('features'), route('how'), route('pricing'), route('industries'), route('about'), route('contact'), route('faq'), route('reseller.program'), route('blog')])
             ->merge(Industry::where('is_active', true)->pluck('slug')->map(fn ($s) => route('industries.show', $s)))
-            ->merge(Blog::where('status', 'published')->where('published_at', '<=', now())->pluck('slug')->map(fn ($s) => route('blog.show', $s)))
+            ->merge(Blog::live()->pluck('slug')->map(fn ($s) => route('blog.show', $s)))
             ->merge(PolicyPage::where('is_published', true)->pluck('slug')->map(fn ($s) => route('policy', $s)));
 
         return response()->view('public.sitemap', ['urls' => $urls])->header('Content-Type', 'application/xml');

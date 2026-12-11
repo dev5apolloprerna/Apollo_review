@@ -8,6 +8,7 @@ use App\Models\PolicyPage;
 use App\Models\User;
 use App\Services\PolicyService;
 use App\Services\Reseller\ResellerService;
+use App\Support\Brand;
 use App\Support\Mobile;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -68,10 +70,11 @@ class CustomerAuthController extends Controller
         ]);
         $user->forceFill(['password' => $request->password, 'must_change_password' => false, 'remember_token' => Str::random(60),
             'email_verified_at' => $user->email_verified_at ?? now()])->save();
-        $policies->recordRequired('customer', $user->id, 'signup', $request->ip());
+        $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
+        $user->recordTermsAcceptance($request);
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard')->with('status', 'Your password is set. Welcome to Apollo Review!');
+        return redirect()->route('dashboard')->with('status', 'Your password is set. Welcome to '.Brand::NAME.'!');
     }
 
     public function showRegister(Request $request)
@@ -95,7 +98,12 @@ class CustomerAuthController extends Controller
             'accept_terms' => 'accepted',
             'accept_privacy' => 'accepted',
             'referral_code' => 'nullable|string|max:20',
-        ], ['mobile.regex' => 'Enter a valid 10-digit Indian mobile number.', 'mobile.unique' => 'This mobile number is already registered.']);
+        ], [
+            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'mobile.unique' => 'This mobile number is already registered.',
+            'accept_terms.accepted' => 'Please accept the Terms & Conditions to create your account.',
+            'accept_privacy.accepted' => 'Please confirm you have read the Privacy Policy.',
+        ]);
 
         // Trial-abuse check: one trial per verified email / mobile; disposable patterns blocked by email:dns.
         $user = DB::transaction(function () use ($data) {
@@ -107,16 +115,34 @@ class CustomerAuthController extends Controller
 
             return $user;
         });
-        $policies->recordRequired('customer', $user->id, 'signup', $request->ip());
+        // Terms & Conditions: IP address, date/time and browser are stored on the user and per policy version.
+        $user->recordTermsAcceptance($request);
+        $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
         $code = $data['referral_code'] ?: $request->cookie('apollo_ref');
         if ($code) {
             $resellers->attribute($user->businessAccount, $code, $data['referral_code'] ? 'referral_code' : 'referral_link', $request->ip());
         }
-        event(new Registered($user));
+
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('verification.notice')->withoutCookie('apollo_ref');
+        // The verification email is sent straight away. A mail-server problem must not break signup:
+        // the account is kept and the customer can press "Resend verification email".
+        $sent = true;
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            $sent = false;
+            Log::error('Verification email could not be sent at signup', ['user' => $user->id, 'email' => $user->email, 'error' => $e->getMessage()]);
+            report($e);
+        }
+
+        $redirect = redirect()->route('verification.notice')->withoutCookie('apollo_ref');
+
+        return $sent
+            ? $redirect->with('status', 'Account created. We have emailed a verification link to '.$user->email.'.')
+            : $redirect->withErrors(['email' => 'Your account was created, but we could not send the verification email just now. Please click "Resend verification email".'
+                .(config('app.debug') && isset($e) ? ' [Mail error: '.$e->getMessage().']' : '')]);
     }
 
     public function logout(Request $request)
@@ -142,9 +168,46 @@ class CustomerAuthController extends Controller
 
     public function resendVerification(Request $request)
     {
-        $request->user('web')->sendEmailVerificationNotification();
+        $user = $request->user('web');
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('dashboard');
+        }
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            Log::error('Verification email resend failed', ['user' => $user->id, 'email' => $user->email, 'error' => $e->getMessage()]);
+            report($e);
 
-        return back()->with('status', 'A new verification link has been sent.');
+            return back()->withErrors(['email' => 'We could not send the email right now. Please try again in a few minutes.'
+                .(config('app.debug') ? ' [Mail error: '.$e->getMessage().']' : '')]);
+        }
+
+        return back()->with('status', 'A new verification link has been sent to '.$user->email.'. It is valid for 24 hours.');
+    }
+
+    /** Accounts without a recorded Terms & Conditions acceptance are asked once (see EnsureTermsAccepted). */
+    public function showTerms(Request $request)
+    {
+        if ($request->user('web')->terms_accepted_at) {
+            return redirect()->intended(route('dashboard'));
+        }
+
+        return view('auth.customer.terms', ['policies' => PolicyPage::requiredFor('signup')]);
+    }
+
+    public function acceptTerms(Request $request, PolicyService $policies)
+    {
+        $request->validate(['accept_terms' => 'accepted', 'accept_privacy' => 'accepted'], [
+            'accept_terms.accepted' => 'Please accept the Terms & Conditions to continue.',
+            'accept_privacy.accepted' => 'Please confirm you have read the Privacy Policy.',
+        ]);
+        $user = $request->user('web');
+        if (! $user->terms_accepted_at) {
+            $user->recordTermsAcceptance($request);
+            $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
+        }
+
+        return redirect()->intended(route('dashboard'))->with('status', 'Thank you. Your acceptance of the Terms & Conditions has been recorded.');
     }
 
     public function showForgot()
@@ -193,7 +256,8 @@ class CustomerAuthController extends Controller
         $user = $this->invited($token);
         $request->validate(['password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()], 'accept_terms' => 'accepted', 'accept_privacy' => 'accepted']);
         $user->forceFill(['password' => $request->password, 'activation_token' => null, 'activation_expires_at' => null, 'email_verified_at' => now(), 'must_change_password' => false])->save();
-        $policies->recordRequired('customer', $user->id, 'signup', $request->ip());
+        $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
+        $user->recordTermsAcceptance($request);
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 

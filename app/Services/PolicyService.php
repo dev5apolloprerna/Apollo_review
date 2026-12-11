@@ -9,13 +9,18 @@ use Illuminate\Support\Facades\DB;
 
 class PolicyService
 {
-    /** Record acceptance of every policy currently required for a context (signup, reseller_signup, checkout). */
-    public function recordRequired(string $userType, int $userId, string $context, ?string $ip): void
+    /**
+     * Record acceptance of every policy currently required for a context (signup, reseller_signup, checkout):
+     * policy version, IP address, date/time and browser (user agent).
+     */
+    public function recordRequired(string $userType, int $userId, string $context, ?string $ip, ?string $userAgent = null): void
     {
+        $userAgent ??= request()?->userAgent();
         foreach (PolicyPage::requiredFor($context) as $page) {
             PolicyAcceptance::create([
                 'user_type' => $userType, 'user_id' => $userId, 'policy_page_id' => $page->id,
                 'policy_version_id' => $page->current_version_id, 'context' => $context, 'ip' => $ip, 'accepted_at' => now(),
+                'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 500) : null,
             ]);
         }
     }
