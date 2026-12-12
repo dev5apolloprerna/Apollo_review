@@ -19,7 +19,7 @@
         <meta name="robots" content="noindex, nofollow">
     @endif
 
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('assets/home/images/favicon.png') }}" type="image/svg+xml">
 
     @include('layouts.partials.assets')
 

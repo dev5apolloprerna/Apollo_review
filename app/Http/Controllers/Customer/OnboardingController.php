@@ -89,6 +89,9 @@ class OnboardingController extends Controller
             return redirect()->route('dashboard');
         }
         $profile = $this->profile();
+        if ($step > 1 && ! $profile) {
+            return redirect()->route('onboarding.show', 1);
+        }
 
         switch ($step) {
             case 1:
@@ -112,15 +115,24 @@ class OnboardingController extends Controller
 
             case 2:
                 $data = $request->validate(['items' => 'array|max:50', 'items.*.name' => 'required|string|max:120', 'items.*.type' => 'required|in:product,service', 'items.*.id' => 'nullable|integer']);
+                $rows = array_values($data['items'] ?? []);
+                // Validate before touching the database so an empty submit never wipes existing items.
+                if (! $rows) {
+                    throw ValidationException::withMessages(['items' => 'Add at least one product or service.']);
+                }
                 $keep = [];
-                foreach (array_values($data['items'] ?? []) as $i => $row) {
-                    $item = $profile->productsServices()->updateOrCreate(['id' => $row['id'] ?? null], ['name' => $row['name'], 'type' => $row['type'], 'sort_order' => $i]);
+                foreach ($rows as $i => $row) {
+                    $attributes = ['name' => $row['name'], 'type' => $row['type'], 'sort_order' => $i];
+                    // Only reuse an id that belongs to THIS profile; never mass-assign the primary key.
+                    $item = ! empty($row['id']) ? $profile->productsServices()->whereKey($row['id'])->first() : null;
+                    if ($item) {
+                        $item->update($attributes);
+                    } else {
+                        $item = $profile->productsServices()->create($attributes);
+                    }
                     $keep[] = $item->id;
                 }
                 $profile->productsServices()->whereNotIn('id', $keep)->delete();
-                if (! $keep) {
-                    throw ValidationException::withMessages(['items' => 'Add at least one product or service.']);
-                }
                 $this->questionnaires->refreshDefaultTemplates($profile);
                 break;
 

@@ -36,5 +36,12 @@
         <label class="flex items-center gap-2"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($q->is_active ?? true) class="rounded"> Active</label>
     </div>
     <p class="help">Keep options balanced (positive, neutral and negative) so every customer can answer honestly.</p>
-    <button class="btn-primary btn-sm">{{ $method === 'PUT' ? 'Save question' : 'Add question' }}</button>
+    <div class="flex flex-wrap items-center gap-2">
+        <button class="btn-primary btn-sm">{{ $method === 'PUT' ? 'Save question' : 'Add question' }}</button>
+        {{-- Cancel: throws away unsaved changes. Edit form: also closes the editor and shows the question again. --}}
+        <button type="button" class="btn-secondary btn-sm"
+                @click="$el.closest('form').reset(); type = @js($q->type); @if ($method === 'PUT') if (typeof edit !== 'undefined') { edit = false } @endif">
+            Cancel
+        </button>
+    </div>
 </form>

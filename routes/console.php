@@ -13,7 +13,9 @@ use App\Services\Reseller\WalletService;
 use App\Services\Subscription\SubscriptionService;
 use App\Services\Subscription\TrialService;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
@@ -76,6 +78,37 @@ Artisan::command('apollo:move-logos', function () {
     $this->info(\App\Support\BusinessFiles::migrateLegacyLogos().' logo(s) moved.');
 })->purpose('Move business logos to <web root>/<business-slug>/logo/');
 
+// "New review received" emails for customers who rated but left before writing a review (the others are sent instantly).
+Artisan::command('apollo:review-alerts', function () {
+    $this->info(app(\App\Services\ReviewAlertService::class)->sweep().' review alert email(s) sent.');
+})->purpose('Email business owners about new feedback');
+
+/*
+| Email diagnostics: php artisan apollo:mail-test you@example.com
+| Shows the mail settings in use, how long the SMTP server took to accept the message and how many emails are
+| waiting in the queue. If the server accepts the mail in a second or two but it arrives an hour later, the delay is
+| on the mail server (cPanel hourly limit / Exim queue) or the receiver (Gmail greylisting / spam), not in the app.
+*/
+Artisan::command('apollo:mail-test {email}', function (string $email) {
+    $smtp = config('mail.mailers.'.config('mail.default'), []);
+    $this->line('Mailer: '.config('mail.default').' | Host: '.($smtp['host'] ?? '-').':'.($smtp['port'] ?? '-').' | Encryption: '.($smtp['encryption'] ?? $smtp['scheme'] ?? '-'));
+    $this->line('From: '.config('mail.from.name').' <'.config('mail.from.address').'> | App URL: '.config('app.url').' | Queue: '.config('queue.default'));
+    $start = microtime(true);
+    try {
+        Mail::raw('This is a test email from '.\App\Support\Brand::NAME.' sent at '.now()->format('d M Y, h:i:s A').'.', function ($m) use ($email) {
+            $m->to($email)->subject('Mail test — '.\App\Support\Brand::NAME);
+        });
+        $this->info('✓ Accepted by the mail server in '.(int) round((microtime(true) - $start) * 1000).' ms at '.now()->format('h:i:s A').'.');
+    } catch (\Throwable $e) {
+        $this->error('✗ Mail server error after '.(int) round((microtime(true) - $start) * 1000).' ms: '.$e->getMessage());
+    }
+    try {
+        $this->line('Emails waiting in queue (jobs table): '.DB::table('jobs')->count().' | Failed jobs: '.DB::table('failed_jobs')->count());
+    } catch (\Throwable) {
+        // jobs / failed_jobs tables not present
+    }
+})->purpose('Send a test email and show mail / queue diagnostics');
+
 Schedule::command('apollo:trials')->hourly()->withoutOverlapping();
 Schedule::command('apollo:subscriptions')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('apollo:renewal-reminders')->dailyAt('10:00')->withoutOverlapping();
@@ -88,4 +121,11 @@ Schedule::command('apollo:ai-budget-alert')->hourly()->withoutOverlapping();
 Schedule::command('apollo:wallet-reconcile')->dailyAt('02:00')->withoutOverlapping();
 Schedule::command('apollo:settlements')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('apollo:cleanup')->dailyAt('03:00')->withoutOverlapping();
+Schedule::command('apollo:review-alerts')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('queue:prune-failed --hours=720')->daily();
+
+// Queued emails (notifications, invoices, reminders) were only sent when someone ran a queue worker by hand.
+// On shared hosting there is no permanent worker, so the scheduler starts one every minute; it sends everything
+// waiting and stops. Lock expires after 5 minutes so a killed worker can never block sending for long.
+Schedule::command('queue:work --stop-when-empty --tries=3 --backoff=60 --max-time=50')
+    ->everyMinute()->withoutOverlapping(5)->runInBackground();

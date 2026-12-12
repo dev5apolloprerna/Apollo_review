@@ -1,11 +1,24 @@
 @extends('layouts.public')
 @php
+    /* Works with SiteController@blog data; falls back to loading it here if the controller doesn't pass it. */
+    if (! isset($posts)) {
+        $postsQuery = \App\Models\Blog::live()->with('category')->latest('published_at')->latest('id');
+        if ($cat = request('category')) {
+            $postsQuery->whereHas('category', fn ($c) => $c->where('slug', $cat));
+        }
+        if ($tag = request('tag')) {
+            $postsQuery->whereJsonContains('tags', $tag);
+        }
+        $posts = $postsQuery->paginate(9)->withQueryString();
+    }
+    $categories = collect($categories ?? \App\Models\BlogCategory::orderBy('name')->get());
     $activeCategory = $categories->firstWhere('slug', request('category'));
     $activeTag = request('tag');
+    $paged = $posts instanceof \Illuminate\Contracts\Pagination\Paginator;
 @endphp
 @section('title', $activeCategory ? $activeCategory->name.' · Blog' : 'Blog')
 @section('description', 'Explore tips on genuine customer feedback, AI-assisted reviews and online reputation management.')
-@if ($posts->currentPage() > 1 || $activeTag)
+@if (($paged && $posts->currentPage() > 1) || $activeTag)
     @section('canonical', route('blog', array_filter(['category' => $activeCategory?->slug])))
 @endif
 
@@ -64,7 +77,7 @@
                     @include('public.partials.post-card', ['post' => $p])
                 @endforeach
             </div>
-            @if ($posts->hasPages())
+            @if ($paged && $posts->hasPages())
                 <div class="bl-pager">{{ $posts->links() }}</div>
             @endif
         @else

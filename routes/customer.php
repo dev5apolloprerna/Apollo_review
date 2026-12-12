@@ -2,13 +2,18 @@
 
 use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Customer;
+use App\Http\Middleware\EnsureTermsAccepted;
 use Illuminate\Support\Facades\Route;
 
 /*
 | Business customer panel. Every route: authenticated on the web guard, verified email, active account,
-| no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
+| Terms & Conditions accepted, no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
 */
-Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(function () {
+Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTermsAccepted::class])->group(function () {
+    // Accounts without a recorded Terms & Conditions acceptance (IP + date/time) accept them here once.
+    Route::get('/accept-terms', [CustomerAuthController::class, 'showTerms'])->name('terms.show');
+    Route::post('/accept-terms', [CustomerAuthController::class, 'acceptTerms'])->middleware('throttle:10,10')->name('terms.accept');
+
     // Reseller-created customers sign in with an auto-generated password and must set their own here first.
     Route::get('/set-password', [CustomerAuthController::class, 'showFirstPassword'])->name('password.first');
     Route::put('/set-password', [CustomerAuthController::class, 'firstPassword'])->middleware('throttle:10,10')->name('password.first.update');

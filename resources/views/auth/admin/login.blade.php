@@ -2,11 +2,28 @@
 @section('title', 'Admin Login')
 @section('tagline', 'Restricted administrative access. All activity is logged.')
 @section('content')
-<h1 class="h1">Administrator sign in</h1>
-<form method="POST" action="{{ route('admin.login') }}" class="mt-6 space-y-4" autocomplete="off">@csrf
-    <div><label class="label">Email</label><input name="email" type="email" value="{{ old('email') }}" required autofocus class="input"></div>
-    <div><label class="label">Password</label><input name="password" type="password" required class="input" autocomplete="current-password"></div>
-    <button class="btn w-full bg-slate-900 text-white hover:bg-black">Continue</button>
+<div class="mr-form-label"><span aria-hidden="true">&#10022;</span> Administration</div>
+<h1 class="mr-form-title">Admin <em>portal.</em></h1>
+<p class="mr-form-description">Sign in to manage the My Reviews platform.</p>
+<form method="POST" action="{{ route('admin.login') }}" class="mr-form" autocomplete="off">
+    @csrf
+    <div class="mr-field">
+        <label for="email">Email address</label>
+        <div class="mr-input-wrap">
+            <svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus class="mr-input @error('email') is-invalid @enderror" placeholder="Enter your email">
+        </div>
+        @error('email')<p class="mr-field-error">{{ $message }}</p>@enderror
+    </div>
+    <div class="mr-field">
+        <label for="password">Password</label>
+        <div class="mr-input-wrap">
+            <svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg>
+            <input id="password" name="password" type="password" required class="mr-input @error('password') is-invalid @enderror" autocomplete="current-password" placeholder="Enter your password">
+        </div>
+        @error('password')<p class="mr-field-error">{{ $message }}</p>@enderror
+    </div>
+    <button type="submit" class="mr-submit">Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
 </form>
-<p class="mt-4 text-center text-sm"><a href="{{ route('admin.password.request') }}" class="text-slate-500 underline">Forgot password?</a></p>
+<p class="mr-register-text"><a href="{{ route('admin.password.request') }}" class="mr-text-link">Forgot password?</a></p>
 @endsection

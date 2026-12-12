@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\Brand;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -23,9 +24,10 @@ class DocumentNotification extends Notification implements ShouldQueue
     public function toMail($notifiable): MailMessage
     {
         $disk = Storage::disk(config('apollo.documents_disk'));
-        $m = (new MailMessage)->subject("{$this->title} {$this->number} — Apollo Review")
+        $m = (new MailMessage)->from(config('mail.from.address'), Brand::NAME)->subject("{$this->title} {$this->number} — ".Brand::NAME)
             ->line("Please find attached your {$this->title} {$this->number}.")
-            ->line('You can also download it anytime from Billing & Invoices in your dashboard.');
+            ->line('You can also download it anytime from Billing & Invoices in your dashboard.')
+            ->salutation('Regards, Team '.Brand::NAME);
         if ($disk->exists($this->path)) {
             $m->attachData($disk->get($this->path), str_replace('/', '-', $this->number).'.pdf', ['mime' => 'application/pdf']);
         }
