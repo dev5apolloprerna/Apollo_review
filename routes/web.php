@@ -70,3 +70,14 @@ Route::middleware('auth:web')->controller(CustomerAuthController::class)->group(
     Route::get('/email/verify/{id}/{hash}', 'verify')->middleware('signed')->name('verification.verify');
     Route::post('/email/verification-notification', 'resendVerification')->middleware('throttle:3,10')->name('verification.send');
 });
+
+
+Route::get('/mail-test-8f3k2', function () {
+    \Artisan::call('config:clear');
+    try {
+        \Mail::raw('SMTP test', fn ($m) => $m->to('YOUR_EMAIL@gmail.com')->subject('Apollo SMTP test'));
+        return 'Sent OK using ' . config('mail.mailers.smtp.host') . ':' . config('mail.mailers.smtp.port');
+    } catch (\Throwable $e) {
+        return 'FAILED: ' . $e->getMessage();
+    }
+});

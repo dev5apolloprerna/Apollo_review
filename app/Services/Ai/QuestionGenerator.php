@@ -6,6 +6,7 @@ use App\Models\BusinessProfile;
 use App\Models\QuestionTemplate;
 use App\Models\Setting;
 use App\Services\Questionnaire\QuestionnaireService;
+use App\Services\Questionnaire\RecommendedQuestions;
 use App\Services\Questionnaire\TemplateSelector;
 
 /**
@@ -49,10 +50,12 @@ class QuestionGenerator
         $reference ??= $this->templates->defaultFor($profile);
 
         $data = [
+            'business_name' => $profile->name,
             'industry' => $profile->industry?->name ?? $profile->custom_industry,
             'industry_context' => $profile->industry?->ai_context,
             'business_category' => $profile->category,
             'business_description' => mb_substr((string) $profile->description, 0, 1000),
+            'city' => $profile->city,
             'products_and_services' => $profile->productsServices()->where('is_active', true)->pluck('name')->take(30)->all(),
             'preferred_language' => config('apollo.supported_languages')[$language] ?? 'English',
             'questions_per_rating_group' => $perRating,
@@ -60,6 +63,9 @@ class QuestionGenerator
         ];
         if ($ref = self::referenceQuestions($reference)) {
             $data['reference_questions'] = $ref;
+        } else {
+            // No approved template for this category: give typical topics for this kind of business as a starting point.
+            $data['typical_topics_for_this_kind_of_business'] = RecommendedQuestions::topics($profile);
         }
 
         $schema = [
@@ -92,7 +98,16 @@ class QuestionGenerator
             ."\n- good: what the customer liked (e.g. staff, quality, speed, value, specific services) — these answers are used to write their review."
             ."\n- average: what would have made the experience better."
             ."\n- poor: what went wrong, so the owner can fix it."
-            ."\nPrefer multi_select or single_select with 4–6 short, specific, industry-relevant answer options (2–5 words each). Do not include \"Other\" as an option; set allow_other instead."
+            ."\nPrefer multi_select or single_select with 4–6 short, specific answer options (2–5 words each). Do not include \"Other\" as an option; set allow_other instead."
+            ."\nBUSINESS-SPECIFIC: every question and option must fit THIS business — its industry, business_category, description and"
+            .' products_and_services. Use the words customers of this kind of business really use (e.g. a dental clinic: "painless treatment",'
+            .' "doctor explained clearly"; a restaurant: "tasty food", "quick service"; a car service centre: "vehicle delivered on time").'
+            .' Where it helps, name the actual products / services in the options. Avoid vague, one-size-fits-all options such as'
+            .' "Overall experience" or "Good service" when a specific option is possible.'
+            ."\nThe good, average and poor questions must each cover different, relevant aspects; do not repeat the same question with other words."
+            .(isset($data['typical_topics_for_this_kind_of_business'])
+                ? "\ntypical_topics_for_this_kind_of_business lists common topics per rating group; adapt them to this business rather than copying them blindly."
+                : '')
             .(isset($data['reference_questions'])
                 ? "\nreference_questions is the approved review template for this business category / service. Cover the same topics and keep its rating groups, but tailor the wording and answer options to this business's products and services. Do not copy questions that do not fit."
                 : '')

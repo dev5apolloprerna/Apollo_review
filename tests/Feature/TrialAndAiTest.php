@@ -17,7 +17,7 @@ class TrialAndAiTest extends TestCase
     private function fakeOpenAi(string $review = 'I had a dental cleaning here and the staff were helpful.', int $status = 200): void
     {
         Http::fake(['api.openai.com/*' => Http::response($status === 200 ? [
-            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['review' => $review])]]]],
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['option_1' => $review, 'option_2' => $review.' The team made the whole visit easy.'])]]]],
             'usage' => ['input_tokens' => 300, 'output_tokens' => 60],
         ] : ['error' => ['message' => 'fail']], $status)]);
     }

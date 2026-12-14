@@ -1,5 +1,12 @@
-<form method="POST" action="{{ $action }}" class="mt-3 space-y-3" x-data="{ type: @js(old('type', $q->type)) }">@csrf @if ($method === 'PUT') @method('PUT') @endif
-    <div><label class="label">Question</label><input name="title" required maxlength="300" class="input" value="{{ old('title', $q->title) }}"></div>
+@php
+    // Several question forms can be on one page: only the form that was submitted gets its old input back.
+    $formKey = $q->exists ? (string) $q->id : 'new';
+    $useOld = (string) (old('_question') ?? 'new') === $formKey;
+    $o = fn (string $field, $default = null) => $useOld ? old($field, $default) : $default;
+@endphp
+<form method="POST" action="{{ $action }}" class="mt-3 space-y-3" x-data="{ type: @js($o('type', $q->type)) }">@csrf @if ($method === 'PUT') @method('PUT') @endif
+    <input type="hidden" name="_question" value="{{ $formKey }}">
+    <div><label class="label">Question</label><input name="title" required maxlength="300" class="input" value="{{ $o('title', $q->title) }}"></div>
     <div class="grid gap-3 sm:grid-cols-2">
         <div><label class="label">Type</label>
             <select name="type" x-model="type" class="input">@foreach (config('apollo.question_types') as $t)<option value="{{ $t }}">{{ label($t) }}</option>@endforeach</select></div>
@@ -7,7 +14,7 @@
     </div>
     <div x-show="['single_select','multi_select','dropdown'].includes(type)">
         <label class="label">Answer options (one per line)</label>
-        <textarea name="options_text" rows="4" class="input">{{ implode("\n", (array) $q->options) }}</textarea>
+        <textarea name="options_text" rows="4" class="input" placeholder="One answer option per line">{{ $o('options_text', implode("\n", (array) $q->options)) }}</textarea>
         <label class="mt-2 flex items-center gap-2 text-sm"><input type="hidden" name="allow_other" value="0"><input type="checkbox" name="allow_other" value="1" @checked($q->allow_other) class="rounded"> Allow “Other” with a text box</label>
     </div>
     <div x-show="type === 'multi_select'" class="grid grid-cols-2 gap-3">
@@ -19,7 +26,7 @@
         <div><label class="label">Placeholder</label><input name="placeholder" value="{{ $q->placeholder }}" class="input"></div>
         <div><label class="label">Character limit</label><input type="number" name="max_chars" value="{{ $q->max_chars }}" class="input"></div>
     </div>
-    @php $showFor = (array) old('show_for', $q->show_for ?? []); @endphp
+    @php $showFor = (array) $o('show_for', $q->show_for ?? []); @endphp
     <fieldset class="rounded-lg border border-slate-200 p-3">
         <legend class="px-1 text-sm font-medium text-slate-700">Ask this question when the overall rating is</legend>
         <div class="mt-1 flex flex-wrap gap-2 text-sm">
@@ -36,12 +43,5 @@
         <label class="flex items-center gap-2"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($q->is_active ?? true) class="rounded"> Active</label>
     </div>
     <p class="help">Keep options balanced (positive, neutral and negative) so every customer can answer honestly.</p>
-    <div class="flex flex-wrap items-center gap-2">
-        <button class="btn-primary btn-sm">{{ $method === 'PUT' ? 'Save question' : 'Add question' }}</button>
-        {{-- Cancel: throws away unsaved changes. Edit form: also closes the editor and shows the question again. --}}
-        <button type="button" class="btn-secondary btn-sm"
-                @click="$el.closest('form').reset(); type = @js($q->type); @if ($method === 'PUT') if (typeof edit !== 'undefined') { edit = false } @endif">
-            Cancel
-        </button>
-    </div>
+    <button class="btn-primary btn-sm">{{ $method === 'PUT' ? 'Save question' : 'Add question' }}</button>
 </form>

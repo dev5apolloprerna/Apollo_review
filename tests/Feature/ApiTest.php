@@ -17,7 +17,7 @@ class ApiTest extends TestCase
     public function test_public_review_flow_end_to_end(): void
     {
         Http::fake(['api.openai.com/*' => Http::response([
-            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['review' => 'Quick cleaning, but I waited a while.'])]]]],
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['option_1' => 'Quick cleaning, but I waited a while.', 'option_2' => 'The cleaning itself was quick and done well, though I had to wait a while before my turn.'])]]]],
             'usage' => ['input_tokens' => 300, 'output_tokens' => 60],
         ])]);
         $c = $this->customer(['ai_allowance' => 10]);

@@ -1,5 +1,5 @@
-@extends('layouts.base', ['noindex' => true])
-@section('title', 'Set up your business')
+@extends('layouts.app')
+@section('title', ($mode ?? 'onboarding') === 'business' ? 'Add a business' : 'Set up your business')
 
 @push('head')
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,9 +12,8 @@
         --plum-soft: #7E3A55;
         --champ: #F3E8DC;
         --rose: #C58C91;
-        min-height: 100vh;
-        min-height: 100dvh;
         color: var(--plum-deep);
+        border-radius: 22px;
         font-family: 'Hanken Grotesk', sans-serif;
         background: radial-gradient(ellipse at 100% 0%, rgba(197,140,145,.22), transparent 40%), var(--champ);
     }
@@ -24,13 +23,13 @@
     .mr-ob-logo { display: block; width: 158px; height: auto; }
     .mr-ob-logout { display: inline-flex; align-items: center; gap: 8px; color: var(--plum) !important; font: inherit; font-size: 13px; font-weight: 700; background: transparent; border: 1px solid rgba(104,45,67,.2); border-radius: 9px; padding: 9px 14px; cursor: pointer; }
     .mr-ob-logout:hover { background: rgba(104,45,67,.07); }
-    .mr-ob-shell { width: 100%; max-width: 940px; margin: auto; padding: 28px 24px 32px; }
+    .mr-ob-shell { width: 100%; max-width: 980px; margin: auto; padding: 28px 24px 32px; }
     .mr-ob-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
     .mr-ob-kicker { color: var(--plum-soft); font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; }
     .mr-ob-heading { font: 500 clamp(27px,3vw,36px)/1.2 'Fraunces', Georgia, serif; letter-spacing: -.8px; margin: 6px 0 0; color: var(--plum-deep); }
     .mr-ob-heading em { color: var(--plum-soft); font-weight: 400; }
     .mr-ob-count { white-space: nowrap; color: var(--plum); font-size: 12px; font-weight: 700; background: #FFFDFC; border: 1px solid rgba(104,45,67,.12); border-radius: 30px; padding: 7px 13px; }
-    .mr-ob-steps { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 0 0 24px; padding: 18px 12px; list-style: none; background: rgba(255,253,252,.65); border: 1px solid rgba(104,45,67,.12); border-radius: 15px; }
+    .mr-ob-steps { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); margin: 0 0 24px; padding: 18px 12px; list-style: none; background: rgba(255,253,252,.65); border: 1px solid rgba(104,45,67,.12); border-radius: 15px; }
     .mr-ob-step { position: relative; text-align: center; min-width: 0; }
     .mr-ob-step:not(:last-child)::after { content: ''; position: absolute; top: 18px; left: calc(50% + 23px); width: calc(100% - 46px); height: 2px; background: #E5D2CF; }
     .mr-ob-step.is-complete::after { background: var(--rose); }
@@ -86,35 +85,72 @@
         .mr-onboard .mr-ob-template { flex-wrap: wrap; width: 100%; }
     }
     @media(prefers-reduced-motion: reduce) { .mr-onboard * { transition: none !important; } }
+    /* ---- question steps & sign-up prefill ---- */
+    .mr-ob-prefilled { display: flex; gap: 10px; align-items: flex-start; background: #F3F7F1; border: 1px solid #D6E4CF; color: #2F4A25; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+    .mr-ob-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 18px; }
+    .mr-ob-choice { display: flex; flex-direction: column; gap: 10px; border: 1px solid #EADDD7; background: #FAF5F0; border-radius: 14px; padding: 16px; }
+    .mr-ob-choice h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--plum-deep); }
+    .mr-ob-choice p { margin: 0; font-size: 12.5px; line-height: 1.55; color: #78636B; }
+    .mr-ob-choice form { margin-top: auto; display: grid; gap: 8px; }
+    .mr-ob-template-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #FFF7E8; border: 1px solid #F1DDB4; color: #7A5212; font-size: 12.5px; line-height: 1.5; }
+    .mr-ob-qlist { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+    .mr-ob-qhead { display: flex; gap: 12px; align-items: flex-start; }
+    .mr-ob-qnum { flex: 0 0 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #EAD4D5; color: var(--plum); font-size: 12px; font-weight: 800; }
+    .mr-ob-qbody { min-width: 0; flex: 1; }
+    .mr-ob-qtitle { font-weight: 700; color: var(--plum-deep); font-size: 14px; line-height: 1.45; }
+    .mr-ob-qmeta { margin-top: 3px; font-size: 12px; color: #78636B; }
+    .mr-ob-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .mr-ob-chip { font-size: 11.5px; padding: 3px 9px; border-radius: 30px; background: #fff; border: 1px solid #E5D2CF; color: var(--plum-deep); }
+    .mr-ob-tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 30px; margin-left: 4px; }
+    .mr-ob-tag.good { background: #E3F4E6; color: #1E6B33; } .mr-ob-tag.average { background: #FFF1D6; color: #8A5A00; } .mr-ob-tag.poor { background: #FBE3E6; color: #9E2444; } .mr-ob-tag.all { background: #ECE6F3; color: #4A2D6B; }
+    .mr-ob-qactions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .mr-ob-icon-btn { min-width: 36px; height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid #DCCAC5; background: #FFFDFC; color: var(--plum); font: 700 12px/1 'Hanken Grotesk', sans-serif; cursor: pointer; }
+    .mr-ob-icon-btn:hover { background: var(--champ); }
+    .mr-ob-icon-btn.danger { color: #9E2444; } .mr-ob-icon-btn.danger:hover { background: #F8E4E6; }
+    .mr-ob-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+    .mr-ob-edit { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #E5D2CF; }
+    .mr-ob-coverage { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid #EADDD7; background: #FFFDFC; font-size: 12.5px; }
+    .mr-ob-coverage.warn { background: #FFF7E8; border-color: #F1DDB4; color: #7A5212; }
+    .mr-ob-add-card { margin-top: 18px; border: 1px dashed #D8BFC0; border-radius: 14px; padding: 16px; background: #FFFDFC; }
+    .mr-ob-add-card h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--plum-deep); }
+    .mr-ob-card fieldset { border: 1px solid #EADDD7; border-radius: 10px; padding: 10px 12px; }
+    .mr-ob-card .help { font-size: 12px; color: #78636B; line-height: 1.5; }
+    @media(max-width: 600px) {
+        .mr-ob-qhead { flex-wrap: wrap; }
+        .mr-ob-qactions { width: 100%; justify-content: flex-start; padding-left: 40px; }
+    }
 </style>
 @endpush
 
-@section('body')
-@php $steps = [1 => 'Business information', 2 => 'Products & services', 3 => 'Google review link', 4 => 'Questions', 5 => 'Preview & activate']; @endphp
+@section('content')
+@php
+    $isNew = $mode === 'business';
+    $val = fn ($field, $default = null) => old($field, $profile?->{$field} ?? ($prefill[$field] ?? $default));
+    $bucketTag = function ($q) {
+        $for = (array) ($q->show_for ?? []);
+        if (\App\Support\RatingFlow::isRatingType($q->type)) return '<span class="mr-ob-tag all">Overall rating</span>';
+        if (! $for) return '<span class="mr-ob-tag all">Asked to everyone</span>';
+        return collect($for)->map(fn ($b) => '<span class="mr-ob-tag '.e($b).'">'.e(\App\Support\RatingFlow::describe($b)).'</span>')->implode('');
+    };
+@endphp
+{{-- Shown inside the normal business panel (same side menu as every other page), with the step-by-step progress on top. --}}
 <div class="mr-onboard">
-    <header class="mr-ob-header">
-        <div class="mr-ob-header-inner">
-            <img class="mr-ob-logo" src="{{ asset('assets/home/images/my-reviews-logo.png') }}" alt="My Reviews">
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="mr-ob-logout">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
-                    Log out
-                </button>
-            </form>
-        </div>
-    </header>
-    <main class="mr-ob-shell">
+    <div class="mr-ob-shell">
         <div class="mr-ob-intro">
             <div>
-                <div class="mr-ob-kicker">&#10022; Your business journey</div>
-                <h2 class="mr-ob-heading">Let's get you <em>started.</em></h2>
+                <div class="mr-ob-kicker">&#10022; {{ $isNew ? 'Add a business' : 'Your business journey' }}</div>
+                @if ($isNew)
+                    <h2 class="mr-ob-heading">{{ $profile ? $profile->name : 'Set up a' }} <em>{{ $profile ? '' : 'new business.' }}</em></h2>
+                @else
+                    <h2 class="mr-ob-heading">Let's get you <em>started.</em></h2>
+                @endif
             </div>
             <span class="mr-ob-count">Step {{ $step }} of {{ count($steps) }}</span>
         </div>
         <ol class="mr-ob-steps" aria-label="Business setup progress">
-            @foreach ($steps as $n => $label)
+            @foreach ($steps as $n => [$label])
                 <li class="mr-ob-step {{ $n < $step ? 'is-complete' : ($n === $step ? 'is-current' : '') }}" @if ($n === $step) aria-current="step" @endif>
+                    @if ($n <= $maxStep && $n !== $step && ($profile || $n === 1))<a href="{{ $stepUrl($n) }}" style="text-decoration:none;color:inherit">@endif
                     <span class="mr-ob-step-number">
                         @if ($n < $step)
                             <span aria-label="Completed">&#10003;</span>
@@ -123,44 +159,57 @@
                         @endif
                     </span>
                     <span class="mr-ob-step-label">{{ $label }}</span>
+                    @if ($n <= $maxStep && $n !== $step && ($profile || $n === 1))</a>@endif
                 </li>
             @endforeach
         </ol>
-        @include('layouts.partials.flash')
         <div class="mr-ob-card">
     @if ($step === 1)
         <h1 class="h1">Tell us about your business</h1>
-        <form method="POST" action="{{ route('onboarding.store', 1) }}" enctype="multipart/form-data" class="mt-6 space-y-4" x-data="{ custom: {{ old('industry_id', $profile?->industry_id) ? 'false' : ($profile?->custom_industry ? 'true' : 'false') }} }">@csrf
-            <div><label class="label">Business name</label><input name="name" required class="input" value="{{ old('name', $profile->name ?? $account->name) }}"></div>
+        @if (! $profile && ($prefill['name'] || $prefill['contact_number']))
+            <div class="mr-ob-prefilled mt-3"><span aria-hidden="true">&#10003;</span><span>We have filled in the details you already gave us{{ $prefill['email'] ? ' ('.$prefill['email'].')' : '' }}. Check them and complete the rest.</span></div>
+        @endif
+        <form method="POST" action="{{ $storeUrl(1) }}" enctype="multipart/form-data" class="mt-6 space-y-4" x-data="{ custom: {{ $val('industry_id') ? 'false' : (old('custom_industry', $profile?->custom_industry) ? 'true' : 'false') }} }">@csrf
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div><label class="label">Business name</label><input name="name" required class="input" value="{{ $val('name') }}" placeholder="e.g. Smile Dental Clinic"></div>
+                <div><label class="label">Owner / main person name</label><input name="owner_name" class="input" value="{{ $val('owner_name') }}" placeholder="e.g. Dr. Prerna Parekh"><p class="help mt-1">Customers' reviews can thank this person by name.</p></div>
+            </div>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div><label class="label">Industry</label>
                     <select name="industry_id" class="input" @change="custom = $event.target.value === ''">
-                        @foreach ($industries as $i)<option value="{{ $i->id }}" @selected(old('industry_id', $profile?->industry_id) == $i->id)>{{ $i->icon }} {{ $i->name }}</option>@endforeach
-                        <option value="" @selected(! old('industry_id', $profile?->industry_id) && $profile?->custom_industry)>Other (type your own)</option>
+                        @foreach ($industries as $i)<option value="{{ $i->id }}" @selected($val('industry_id') == $i->id)>{{ $i->icon }} {{ $i->name }}</option>@endforeach
+                        <option value="" @selected(! $val('industry_id') && old('custom_industry', $profile?->custom_industry))>Other (type your own)</option>
                     </select></div>
                 <div x-show="custom" x-cloak><label class="label">Your industry</label><input name="custom_industry" class="input" value="{{ old('custom_industry', $profile?->custom_industry) }}"></div>
-                <div><label class="label">Business category</label><input name="category" class="input" value="{{ old('category', $profile?->category) }}" placeholder="e.g. Multi-speciality dental clinic"></div>
+                <div><label class="label">Business category</label><input name="category" class="input" value="{{ old('category', $profile?->category) }}" placeholder="e.g. Multi-speciality dental clinic"><p class="help mt-1">Used to suggest questions that fit your business.</p></div>
             </div>
-            <div><label class="label">Description</label><textarea name="description" rows="3" class="input">{{ old('description', $profile?->description) }}</textarea></div>
-            <div><label class="label">Logo</label><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="text-sm"></div>
-            <div><label class="label">Address</label><input name="address" class="input" value="{{ old('address', $profile?->address) }}"></div>
+            <div><label class="label">Description</label><textarea name="description" rows="3" class="input" placeholder="What you do, in a sentence or two">{{ old('description', $profile?->description) }}</textarea></div>
+            <div><label class="label">Logo</label>
+                <div style="display:flex;align-items:center;gap:12px">
+                    @if ($profile && ($logo = $profile->logoUrl()))<img src="{{ $logo }}" alt="Logo" style="width:52px;height:52px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid #E5D2CF">@endif
+                    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="text-sm">
+                </div></div>
+            <div><label class="label">Address</label><input name="address" class="input" value="{{ $val('address') }}"></div>
             <div class="grid gap-4 sm:grid-cols-3">
-                <div><label class="label">City</label><input name="city" required class="input" value="{{ old('city', $profile?->city) }}"></div>
-                <div><label class="label">State</label><select name="state" class="input">@foreach ($states as $s)<option @selected(old('state', $profile->state ?? 'Gujarat') === $s)>{{ $s }}</option>@endforeach</select></div>
-                <div><label class="label">Country</label><input name="country" required class="input" value="{{ old('country', $profile->country ?? 'India') }}"></div>
+                <div><label class="label">City</label><input name="city" required class="input" value="{{ $val('city') }}"></div>
+                <div><label class="label">State</label><select name="state" class="input">@foreach ($states as $s)<option @selected($val('state', 'Gujarat') === $s)>{{ $s }}</option>@endforeach</select></div>
+                <div><label class="label">Country</label><input name="country" required class="input" value="{{ $val('country', 'India') }}"></div>
             </div>
             <div class="grid gap-4 sm:grid-cols-3">
-                <div><label class="label">Website</label><input name="website" type="url" class="input" value="{{ old('website', $profile?->website) }}"></div>
-                <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile?->contact_number) }}"></div>
-                <div><label class="label">Preferred language</label><select name="preferred_language" class="input">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected(old('preferred_language', $profile->preferred_language ?? 'en') === $c)>{{ $n }}</option>@endforeach</select></div>
+                <div><label class="label">Website</label><input name="website" type="url" class="input" value="{{ $val('website') }}" placeholder="https://"></div>
+                <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ $val('contact_number') }}"></div>
+                <div><label class="label">Preferred language</label><select name="preferred_language" class="input">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected($val('preferred_language', 'en') === $c)>{{ $n }}</option>@endforeach</select></div>
             </div>
-            <div class="mr-ob-actions"><button class="btn-primary">Save &amp; continue &#8594;</button></div>
+            <div class="mr-ob-actions">
+                @if ($isNew)<a href="{{ route('profiles.index') }}" class="btn-secondary">Cancel</a>@endif
+                <button class="btn-primary">Save &amp; continue &#8594;</button>
+            </div>
         </form>
 
     @elseif ($step === 2)
         <h1 class="h1">Products & services</h1>
         <p class="muted mt-1">Customers pick the one they experienced, so their review mentions what actually happened.</p>
-        <form method="POST" action="{{ route('onboarding.store', 2) }}" class="mt-6" x-data="{ items: @js($profile->productsServices()->orderBy('sort_order')->get(['id', 'name', 'type'])) }">@csrf
+        <form method="POST" action="{{ $storeUrl(2) }}" class="mt-6" x-data="{ items: @js($profile->productsServices()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'type'])) }">@csrf
             <template x-for="(it, i) in items" :key="i">
                 <div class="mr-ob-item">
                     <input type="hidden" :name="`items[${i}][id]`" :value="it.id">
@@ -171,7 +220,7 @@
                 </div>
             </template>
             <button type="button" @click="items.push({ id: null, name: '', type: 'service' })" class="btn-secondary btn-sm mr-ob-add mt-2">+ Add product or service</button>
-            <div class="mr-ob-actions"><a href="{{ route('onboarding.show', 1) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
+            <div class="mr-ob-actions"><a href="{{ $stepUrl(1) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 3)
@@ -179,59 +228,148 @@
         <p class="muted mt-1">Customers will be sent here to post their review. You can change it later — your printed QR never changes.</p>
         <details class="mt-4 mr-ob-note"><summary class="cursor-pointer font-medium">How do I find my Google review link?</summary>
             <ol class="mt-2 list-decimal space-y-1 pl-5"><li>Sign in to Google and open your Business Profile (search your business name on Google or open Google Maps).</li><li>Click “Ask for reviews” / “Get more reviews”.</li><li>Copy the link shown (it looks like https://g.page/r/…/review).</li></ol></details>
-        <form method="POST" action="{{ route('onboarding.store', 3) }}" class="mt-6 space-y-4" x-data="{ url: @js(old('google_review_url', $profile->google_review_url)) }">@csrf
+        <form method="POST" action="{{ $storeUrl(3) }}" class="mt-6 space-y-4" x-data="{ url: @js(old('google_review_url', $profile->google_review_url)) }">@csrf
             <div><label class="label">Google review URL</label><input name="google_review_url" x-model="url" required class="input" placeholder="https://g.page/r/XXXX/review"></div>
             <a :href="url" target="_blank" rel="noopener" class="text-sm text-brand-700 underline" x-show="url && url.startsWith('https://')">Test Google Review Link &#8599;</a>
-            <div class="mr-ob-actions"><a href="{{ route('onboarding.show', 2) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
+            <div class="mr-ob-actions"><a href="{{ $stepUrl(2) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 4)
-        <h1 class="h1">Customer questions</h1>
-        <p class="muted mt-1">We start you with the default questions for your business category when there are any. You can also use AI, pick another template, or write your own. 3–5 short questions work best.</p>
-        <div class="mt-4">@include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])</div>
-        <div class="mt-2 flex flex-wrap gap-2">
-            @if ($aiReady)
-                <form method="POST" action="{{ route('onboarding.store', 4) }}" @if ($draft && $draft->questions->isNotEmpty()) data-confirm="Replace the current questions with AI-generated ones?" @endif>@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">&#10022; Generate Questions with AI</button></form>
-            @endif
+        <h1 class="h1">How do you want to create your questions?</h1>
+        <p class="muted mt-1">Customers first give a star rating, then answer a few short questions for that rating. 3–5 short questions work best. Whatever you choose, you can edit, delete or add questions in the next step.</p>
+        <div class="mr-ob-choices">
             @if ($templates->isNotEmpty())
-                <form method="POST" action="{{ route('onboarding.store', 4) }}" class="flex gap-2 mr-ob-template">@csrf<input type="hidden" name="action" value="template">
-                    <select name="template_id" class="input">
-                        @foreach ($templates as $t)
-                            <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft?->question_template_id ?? $suggested?->id))>{{ $t->name }}{{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
-                        @endforeach
-                    </select><button class="btn-secondary">Use template</button></form>
+                <div class="mr-ob-choice">
+                    <h3>&#128203; Use a ready template</h3>
+                    <p>Questions prepared for your category{{ $profile->category ? ' ('.$profile->category.')' : '' }}.</p>
+                    <form method="POST" action="{{ $storeUrl(4) }}" @if ($questions->isNotEmpty()) data-confirm="Replace the current questions with this template?" @endif>@csrf<input type="hidden" name="action" value="template">
+                        <select name="template_id" class="input">
+                            @foreach ($templates as $t)
+                                <option value="{{ $t->id }}" @selected((int) $t->id === (int) ($draft?->question_template_id ?? $suggested?->id))>{{ $t->name }}{{ $suggested && $suggested->id === $t->id ? ' — recommended' : '' }}</option>
+                            @endforeach
+                        </select>
+                        <button class="btn-primary">Use this template &#8594;</button>
+                    </form>
+                    <div class="mr-ob-template-note"><span aria-hidden="true">&#9432;</span><span>These are template generated questions. You can manage the questions in the next section.</span></div>
+                </div>
             @endif
-            @if ($campaign)<a href="{{ route('questionnaire.edit', $campaign) }}" class="btn-secondary">Open full question editor</a>@endif
+            @if ($aiReady)
+                <div class="mr-ob-choice">
+                    <h3>&#10022; Generate with AI</h3>
+                    <p>AI writes questions for {{ $profile->name }} based on your industry, category and products &amp; services.</p>
+                    <form method="POST" action="{{ $storeUrl(4) }}" @if ($questions->isNotEmpty()) data-confirm="Replace the current questions with AI-generated ones?" @endif>@csrf<input type="hidden" name="action" value="ai"><button class="btn-primary">Generate questions &#8594;</button></form>
+                </div>
+            @endif
+            <div class="mr-ob-choice">
+                <h3>&#9998; Add questions manually</h3>
+                <p>Write your own questions and answer options in the next step.</p>
+                <form method="POST" action="{{ $storeUrl(4) }}">@csrf<input type="hidden" name="action" value="manual"><button class="btn-secondary">Add my own questions &#8594;</button></form>
+            </div>
         </div>
-        <ol class="mt-6 space-y-2">
-            @forelse ($draft?->questions ?? [] as $q)
-                <li class="mr-ob-question"><div class="font-medium">{{ $q->title }}</div><div class="text-xs text-slate-500">{{ label($q->type) }} {{ $q->is_required ? '· required' : '' }} {{ $q->options ? '· '.implode(', ', $q->options) : '' }}</div></li>
+
+        @if ($questions->isNotEmpty())
+            <h2 class="label" style="margin-top:24px">Current questions @if ($draft->template)<span class="muted" style="font-weight:500">— from template “{{ $draft->template->name }}”</span>@endif</h2>
+            <ol class="mr-ob-qlist">
+                @foreach ($questions as $i => $q)
+                    <li class="mr-ob-question"><div class="mr-ob-qhead"><span class="mr-ob-qnum">{{ $i + 1 }}</span><div class="mr-ob-qbody">
+                        <div class="mr-ob-qtitle">{{ $q->title }}</div>
+                        <div class="mr-ob-qmeta">{{ label($q->type) }}{{ $q->is_required ? ' · required' : '' }} {!! $bucketTag($q) !!}</div>
+                    </div></div></li>
+                @endforeach
+            </ol>
+            @if ($draft->template || $questions->contains(fn ($q) => $q->source === 'template'))
+                <div class="mr-ob-template-note"><span aria-hidden="true">&#9432;</span><span>These are template generated questions. You can manage the questions in the next section.</span></div>
+            @endif
+        @endif
+        <form method="POST" action="{{ $storeUrl(4) }}" class="mr-ob-actions">@csrf<input type="hidden" name="action" value="continue">
+            <a href="{{ $stepUrl(3) }}" class="btn-secondary">Back</a><button class="btn-primary">Next: manage questions &#8594;</button></form>
+
+    @elseif ($step === 5)
+        <h1 class="h1">Manage your questions</h1>
+        <p class="muted mt-1">Edit or delete any question, change the order, or add new questions and answer options. The first star rating decides which follow-up questions each customer sees.</p>
+
+        @php $ok = $coverage['has_rating'] && ! $coverage['missing']; @endphp
+        <div class="mr-ob-coverage {{ $ok ? '' : 'warn' }}">
+            <span>
+                @if ($ok)
+                    &#10003; Every rating has questions — Good: {{ $coverage['good'] }}, Average: {{ $coverage['average'] }}, Poor: {{ $coverage['poor'] }}.
+                @elseif (! $coverage['has_rating'])
+                    Add the overall star rating question first.
+                @else
+                    No questions yet for: {{ implode(', ', array_map(fn ($b) => \App\Support\RatingFlow::describe($b), $coverage['missing'])) }}.
+                @endif
+            </span>
+            <form method="POST" action="{{ route('questionnaire.rating-flow', $campaign) }}">@csrf<button class="btn-secondary btn-sm">+ Add recommended questions for my business</button></form>
+        </div>
+
+        @php $ids = $questions->pluck('id')->all(); @endphp
+        <ol class="mr-ob-qlist">
+            @forelse ($questions as $i => $q)
+                <li class="mr-ob-question" x-data="{ edit: {{ $errors->any() && (int) old('_question') === $q->id ? 'true' : 'false' }} }">
+                    <div class="mr-ob-qhead">
+                        <span class="mr-ob-qnum">{{ $i + 1 }}</span>
+                        <div class="mr-ob-qbody">
+                            <div class="mr-ob-qtitle">{{ $q->title }}</div>
+                            <div class="mr-ob-qmeta">{{ label($q->type) }}{{ $q->is_required ? ' · required' : '' }}{{ $q->is_active ? '' : ' · hidden' }} {!! $bucketTag($q) !!}</div>
+                            @if ($q->options && ! \App\Support\RatingFlow::isRatingType($q->type))
+                                <div class="mr-ob-chips">@foreach ((array) $q->options as $o)<span class="mr-ob-chip">{{ $o }}</span>@endforeach @if ($q->allow_other)<span class="mr-ob-chip">Other…</span>@endif</div>
+                            @endif
+                        </div>
+                        <div class="mr-ob-qactions">
+                            @foreach (['up' => [$i - 1, '&#8593;'], 'down' => [$i + 1, '&#8595;']] as $dir => [$j, $icon])
+                                <form method="POST" action="{{ route('questions.reorder', $campaign) }}">@csrf
+                                    @php $order = $ids; if (isset($order[$j])) { [$order[$i], $order[$j]] = [$order[$j], $order[$i]]; } @endphp
+                                    @foreach ($order as $id)<input type="hidden" name="ids[]" value="{{ $id }}">@endforeach
+                                    <button class="mr-ob-icon-btn" aria-label="Move {{ $dir }}" @disabled(! isset($ids[$j]))>{!! $icon !!}</button>
+                                </form>
+                            @endforeach
+                            <button type="button" class="mr-ob-icon-btn" @click="edit = !edit" x-text="edit ? 'Close' : 'Edit'">Edit</button>
+                            <form method="POST" action="{{ route('questions.destroy', [$campaign, $q]) }}" data-confirm="Delete this question?">@csrf @method('DELETE')<button class="mr-ob-icon-btn danger">Delete</button></form>
+                        </div>
+                    </div>
+                    <div class="mr-ob-edit" x-show="edit" x-cloak>
+                        @include('customer.partials.question-form', ['q' => $q, 'action' => route('questions.update', [$campaign, $q]), 'method' => 'PUT'])
+                    </div>
+                </li>
             @empty
-                <li class="text-sm text-slate-400">No questions yet.</li>
+                <li class="muted">No questions yet. Add your first question below, or click “Add recommended questions for my business”.</li>
             @endforelse
         </ol>
-        <form method="POST" action="{{ route('onboarding.store', 4) }}" class="mr-ob-actions">@csrf<input type="hidden" name="action" value="publish">
-            <a href="{{ route('onboarding.show', 3) }}" class="btn-secondary">Back</a><button class="btn-primary" @disabled(! $draft || $draft->questions->isEmpty())>Use these questions & continue</button></form>
+
+        <div class="mr-ob-add-card" x-data="{ open: {{ $questions->count() <= 1 || ($errors->any() && in_array(old('_question'), [null, 'new'], true)) ? 'true' : 'false' }} }">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <h3>+ Add a new question</h3>
+                <button type="button" class="btn-secondary btn-sm" @click="open = !open" x-text="open ? 'Hide' : 'Add question'">Add question</button>
+            </div>
+            <div x-show="open" x-cloak>
+                @include('customer.partials.question-form', ['q' => $newQuestion, 'action' => route('questions.store', $campaign), 'method' => 'POST'])
+            </div>
+        </div>
+
+        <form method="POST" action="{{ $storeUrl(5) }}" class="mr-ob-actions">@csrf
+            <a href="{{ $stepUrl(4) }}" class="btn-secondary">Back</a>
+            <button class="btn-primary" @disabled($questions->isEmpty())>Save questions &amp; continue &#8594;</button></form>
 
     @else
         <h1 class="h1">Preview & activate</h1>
-        <p class="muted mt-1">This is what your customers will see after scanning your QR code.</p>
+        <p class="muted mt-1">This is what your customers will see after scanning the QR code of {{ $profile->name }}.</p>
         @if ($campaign)
-            <iframe src="{{ route('questionnaire.preview', $campaign) }}" class="mt-6 h-[560px] w-full rounded-xl ring-1 ring-slate-200" title="Preview"></iframe>
+            <iframe src="{{ route('questionnaire.preview', $campaign) }}" class="mt-6 w-full rounded-xl" style="height:560px;border:1px solid #E4D3CC" title="Preview"></iframe>
         @endif
-        @unless ($account->trial_used)
+        @if (! $account->trial_used)
             <div class="mt-6 mr-ob-note">
                 &#10022; <strong>Free for {{ setting('trial.days', 7) }} days</strong> (or {{ setting('trial.ai_generations', 5) }} AI review drafts, whichever comes first). No card needed.
                 After the trial, choose a paid plan to keep AI review drafting on. You can add more businesses later — each one gets its own QR and its own plan.
             </div>
-        @endunless
-        <form method="POST" action="{{ route('onboarding.store', 5) }}" class="mr-ob-actions">@csrf
-            <a href="{{ route('onboarding.show', 4) }}" class="btn-secondary">Back</a>
-            <button class="btn-primary">Activate my QR {{ ! $account->trial_used ? '& start free trial' : '' }}</button>
+        @elseif ($isNew)
+            <div class="mt-6 mr-ob-note">Each business has its own QR code and its own plan. After you finish, choose a plan for this business under <strong>Business profiles</strong> to turn on AI review drafting.</div>
+        @endif
+        <form method="POST" action="{{ $storeUrl(6) }}" class="mr-ob-actions">@csrf
+            <a href="{{ $stepUrl(5) }}" class="btn-secondary">Back</a>
+            <button class="btn-primary">{{ $isNew ? 'Finish & activate QR' : 'Activate my QR' }}{{ ! $account->trial_used ? ' & start free trial' : '' }}</button>
         </form>
     @endif
         </div>
-        <footer class="mr-ob-footer">&copy; {{ date('Y') }} My Reviews &middot; Powered by Apollo Infotech.</footer>
-    </main>
+    </div>
 </div>
 @endsection

@@ -25,10 +25,19 @@ class PublicQrController extends Controller
         return ReviewCampaign::where('public_id', $publicId)->with(['profile.industry', 'businessAccount'])->firstOrFail();
     }
 
+    /** Printed QR code of a business profile that was deleted (with all its data): a friendly "no longer active" page. */
+    private function removed()
+    {
+        return response()->view('qr.removed', [], 404)->withHeaders(['Cache-Control' => 'no-store, max-age=0', 'X-LiteSpeed-Cache-Control' => 'no-cache']);
+    }
+
     /** /<profile-slug>/reviews/<GUID> — the link printed on QR codes. A changed slug redirects to the current one. */
     public function pretty(string $profileSlug, string $qrUuid)
     {
-        $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->firstOrFail();
+        $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->first();
+        if (! $campaign) {
+            return $this->removed();
+        }
         // A deleted profile keeps showing its "closed" page on old printed QR codes (no redirect to a renamed slug).
         if ($campaign->profile && ! $campaign->profile->trashed() && $campaign->profile->ensureSlug() !== $profileSlug) {
             return redirect()->to($campaign->publicUrl(), 301);
@@ -48,7 +57,10 @@ class PublicQrController extends Controller
     /** Old /r/<public_id> links (already printed QR codes) keep working and move to the new link. */
     public function show(Request $request, string $publicId)
     {
-        $campaign = $this->campaign($publicId);
+        $campaign = ReviewCampaign::where('public_id', $publicId)->with(['profile.industry', 'businessAccount'])->first();
+        if (! $campaign) {
+            return $this->removed();
+        }
         if ($campaign->profile && ! $campaign->profile->trashed() && ! $request->query()) {
             return redirect()->to($campaign->publicUrl());
         }
@@ -116,9 +128,9 @@ class PublicQrController extends Controller
     {
         $campaign = $this->campaign($publicId);
         abort_unless($session->review_campaign_id === $campaign->id, 404);
-        $data = $request->validate(['answers' => 'nullable|array', 'comments' => 'nullable|string|max:2000', 'item_id' => 'nullable|integer']);
+        $data = $request->validate(['answers' => 'nullable|array', 'comments' => 'nullable|string|max:2000', 'item_id' => 'nullable|integer', 'customer_name' => 'nullable|string|max:80']);
         // item_id = the service / product chosen on step 2 (the customer may have gone back and changed it).
-        $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null, $data['item_id'] ?? null);
+        $this->service->submit($session, $data['answers'] ?? [], $data['comments'] ?? null, $data['item_id'] ?? null, $data['customer_name'] ?? null);
 
         return response()->json(['ok' => true, 'ai_available' => $this->entitlements->canGenerateAi($campaign), 'rating' => $session->fresh()->rating_bucket]);
     }

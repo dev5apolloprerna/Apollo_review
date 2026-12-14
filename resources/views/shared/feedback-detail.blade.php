@@ -12,7 +12,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="h2">Answers</h2>
-                <div class="muted">{{ $session->campaign->name }} · {{ $session->completed_at?->format('d M Y, h:i A') }}@if ($session->productService) · {{ $session->productService->name }}@endif · {{ strtoupper($session->language) }}</div>
+                <div class="muted">@if ($session->customer_name)<span class="font-medium text-slate-700">{{ $session->customer_name }}</span> · @endif{{ $session->campaign->name }} · {{ $session->completed_at?->format('d M Y, h:i A') }}@if ($session->productService) · {{ $session->productService->name }}@endif · {{ strtoupper($session->language) }}</div>
             </div>
             <div class="text-right text-sm">
                 <div>@include('shared.rating', ['session' => $session])</div>

@@ -59,6 +59,10 @@
         'defaultLang' => $profile->preferred_language ?: 'en',
         'thankYou' => $campaign->thank_you_message,
         'businessName' => $profile->name,
+        'ownerName' => \App\Services\Ai\ReviewGenerator::ownerName($profile),
+        'category' => $profile->category ?: ($profile->industry?->name ?? $profile->custom_industry),
+        'city' => $profile->city,
+        'previewReviewUrl' => $previewReviewUrl ?? null,
     ];
     $logo = $profile->logoUrl();
     $initial = mb_strtoupper(mb_substr(trim($profile->name), 0, 1)) ?: 'A';
@@ -264,7 +268,7 @@
                             <span x-text="optionLabel(i)"></span>
                             <span x-show="aiOptions" class="ml-auto rounded-full px-2 py-0.5 text-[10px] text-white" style="background: var(--brand)">✨ AI</span>
                         </div>
-                        <p class="text-sm leading-relaxed text-slate-700" x-text="text"></p>
+                        <p class="whitespace-pre-line text-sm leading-relaxed text-slate-700" x-text="text"></p>
                     </button>
                 </template>
                 {{-- Option 3: write my own --}}
@@ -545,31 +549,58 @@ function qrFlow(cfg) {
             });
             return { picks, notes };
         },
+        // Mirrors PublicReviewService::fallbackOptions(): complete sentences (not question order), a few random variants,
+        // the business name, its category and the owner / main person. Meaningless answers ("nothing", "no") are skipped.
+        meaningful(t) {
+            const v = String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+            return v.length >= 3 && !['nothing', 'no', 'none', 'na', 'n a', 'nil', 'not', 'ok', 'okay', 'nope', 'no comment', 'no comments', 'nothing much',
+                'nothing else', 'all good', 'good', 'fine', 'nothing to say', 'no issues', 'no issue', 'not applicable', 'yes', 'test'].includes(v);
+        },
         buildReviews() {
             const item = (this.items.find(i => i.id === this.itemId) || {}).name || '';
             const { picks, notes } = this.picksAndNotes();
             const phrase = p => p.trim().split(/\s+/).every(w => /^\p{Lu}?[\p{Ll}\p{M}\/&-]*$/u.test(w)) ? p.toLowerCase() : p;
+            const optionPhrase = v => {
+                const p = phrase(String(v)), l = p.toLowerCase();
+                if (!l.includes(' ')) {
+                    if (['helpful', 'friendly', 'polite', 'rude', 'caring', 'kind', 'knowledgeable', 'professional', 'supportive', 'courteous', 'attentive', 'experienced', 'skilled', 'unhelpful', 'patient'].includes(l)) return `the ${l} staff`;
+                    if (/(ful|ive|ous|able|ible|ent|ant|ic|y)$/.test(l) && !/(ity|ty|ency|ancy|ery|ory|ary)$/.test(l)) return `the ${l} service`;
+                }
+                return /^(the|a|an|my|our|their|no|not|very|more|less|better|faster|shorter|cleaner|quicker)\b/i.test(p) ? p : 'the ' + p;
+            };
             const join = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-            const list = join(picks.filter(p => p !== item).map(phrase));
-            const notesText = notes.length ? ' ' + notes.map(n => { n = n.charAt(0).toUpperCase() + n.slice(1); return /[.!?]$/.test(n) ? n : n + '.'; }).join(' ') : '';
-            const b = this.businessName, it = item ? phrase(item) : '';
-            const visit = `I recently visited ${b}` + (it ? ` for ${it}` : '');
+            const pick = a => a[Math.floor(Math.random() * a.length)];
+            const list = join(picks.filter(p => p !== item).map(optionPhrase));
+            const good = notes.filter(n => this.meaningful(n));
+            const notesText = good.length ? ' ' + good.map(n => { n = n.charAt(0).toUpperCase() + n.slice(1); return /[.!?]$/.test(n) ? n : n + '.'; }).join(' ') : '';
+            const b = this.businessName, f = item ? ` for ${phrase(item)}` : '';
+            const owner = (this.ownerName || '').trim(), team = owner ? `${owner} and the team` : 'the team';
+            const cat = (this.category || '').trim() ? phrase(this.category.trim()) : '', city = (this.city || '').trim();
             const bucket = this.bucket() || 'good';
-            if (bucket === 'poor') return [
-                `${visit}, and unfortunately the experience did not meet my expectations.` + (list ? ` My main concerns were ${list}.` : '') + notesText,
-                `My recent experience with ${b}` + (it ? ` (${it})` : '') + ` was disappointing.` + (list ? ` The issues I faced were ${list}.` : '') + notesText
-                    + ' I hope these points are addressed so that future visits are better.',
-            ];
-            if (bucket === 'average') return [
-                `${visit}. The experience was satisfactory overall, though there is room for improvement.` + (list ? ` It would have been better with ${list}.` : '') + notesText,
-                `My recent experience with ${b}` + (it ? ` (${it})` : '') + ` was average.` + (list ? ` A few things could be improved, particularly ${list}.` : '') + notesText
-                    + ' With these improvements, the overall experience would be much better.',
-            ];
-            return [
-                `${visit} and had a good experience.` + (list ? ` I particularly appreciated the ${list}.` : '') + notesText,
-                `My recent experience with ${b} was a pleasant one.` + (it ? ` I visited for ${it}.` : '') + (list ? ` What stood out most was the ${list}.` : '') + notesText
-                    + ' Overall, I was satisfied with how everything was handled.',
-            ];
+            let short, long;
+            if (bucket === 'poor') {
+                short = pick([`Went to ${b}${f} and sadly it didn't go well.`, `Not a good experience at ${b}${f} this time.`, `I expected more from ${b}${f}.`])
+                    + (list ? ' ' + pick([`The main problems were ${list}.`, `I was unhappy with ${list}.`, `My concerns were ${list}.`]) : '') + notesText;
+                long = pick([`I was disappointed with my visit to ${b}${f}.`, `My visit to ${b}${f} did not meet my expectations.`])
+                    + (list ? ' ' + pick([`The issues I ran into were ${list}.`, `In particular, there were problems with ${list}.`]) : '') + notesText
+                    + '\n\n' + pick([`I hope ${team} look into this so the next visit is better.`, `Sharing this so ${team} can fix it for future customers.`]);
+            } else if (bucket === 'average') {
+                short = pick([`${b}${f} was okay, but there is room to improve.`, `Decent experience at ${b}${f}, though not perfect.`, `My visit to ${b}${f} was fine overall.`])
+                    + (list ? ' ' + pick([`It would have been better with ${list}.`, `I would like to see ${list}.`]) : '') + notesText;
+                long = pick([`I had an average experience at ${b}${f}.`, `Mixed feelings about my visit to ${b}${f}.`]) + ' '
+                    + pick(['Some things were fine, but a few could be better.', 'It was alright, though a few things could be improved.'])
+                    + (list ? ` Mainly, I would like to see ${list}.` : '') + notesText
+                    + '\n\n' + pick([`I hope ${team} take this on board — I would be happy to come back and see the improvements.`, `With these changes, ${b} could easily be much better.`]);
+            } else {
+                short = pick([`Had a really good experience at ${b}${f}.`, `Really happy with my visit to ${b}${f}.`, `${b} did a great job${f}.`])
+                    + (list ? ' ' + pick([`I especially liked ${list}.`, `What stood out for me was ${list}.`, `I really appreciated ${list}.`]) : '') + notesText
+                    + (owner ? ' ' + pick([`Thank you, ${owner}!`, `Thanks to ${owner} and the team.`]) : '');
+                long = pick([`I went to ${b}${f} and came away really happy.`, `Glad I chose ${b}${f}.`, `My visit to ${b}${f} went really well.`])
+                    + (list ? ' ' + pick([`I especially appreciated ${list}.`, `What made the difference was ${list}.`]) : '') + notesText
+                    + '\n\n' + pick([`Thanks to ${team} for taking such good care of me.`, `Many thanks to ${team} — I would happily go back.`])
+                    + (cat ? ' ' + pick([`If you are looking for a good ${cat}` + (city ? ` in ${city}` : '') + ', I can recommend it.', `A ${cat} I would happily visit again.`]) : '');
+            }
+            return [short, long];
         },
 
         /* ---- choose your review: Option 1 + 2 (AI) or Option 3 (write my own) ---- */
@@ -590,7 +621,16 @@ function qrFlow(cfg) {
         },
         // The server replies { ok, reviews: [option1, option2], fallback_reviews: [...], remaining_regenerations, ... }.
         async loadOptions() {
-            if (this.preview) { this.options = this.buildReviews(); this.aiOptions = true; this.optionsVersion++; return; }
+            if (this.preview) {
+                // Owner's preview: the server writes the drafts with AI when it is set up (otherwise suggestions from the answers).
+                if (this.previewReviewUrl) {
+                    try {
+                        const d = await this.post(this.previewReviewUrl, { ...this.payload(), language: this.lang });
+                        if (d.reviews && d.reviews.length) { this.options = d.reviews; this.aiOptions = !!d.ai; this.optionsVersion++; this.notice = d.ai ? '' : this.t('no_ai'); return; }
+                    } catch (e) { /* fall back below */ }
+                }
+                this.options = this.buildReviews(); this.aiOptions = false; this.optionsVersion++; return;
+            }
             if (!this.aiAvailable) { this.setFallbackOptions(this.t('no_ai')); return; }
             try {
                 const d = await this.post(this.url(this.generateUrl), { request_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random() });

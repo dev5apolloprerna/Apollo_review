@@ -58,7 +58,7 @@ class PublicReviewService
     }
 
     /** @param array<int|string,mixed> $answers keyed by question id */
-    public function submit(FeedbackSession $session, array $answers, ?string $comments, ?int $productServiceId = null): void
+    public function submit(FeedbackSession $session, array $answers, ?string $comments, ?int $productServiceId = null, ?string $customerName = null): void
     {
         if ($session->completed_at) {
             // Double tap / retry after a slow network: the answers are already saved, so this is not an error.
@@ -99,11 +99,20 @@ class PublicReviewService
         }
         [$score, $label] = $this->sentiment($questions, $clean);
         $session->update([
+            'customer_name' => self::cleanName($customerName),
             'additional_comments' => $comments ? mb_substr(strip_tags($comments), 0, Setting::int('ai.max_comment_chars', 600)) : null,
             'sentiment_score' => $score, 'sentiment' => $label, 'completed_at' => now(),
             'overall_rating' => $overall, 'overall_rating_max' => $overall ? RatingFlow::max($driver) : null, 'rating_bucket' => $bucket,
         ]);
         $this->event($session->campaign, 'completed', $session);
+    }
+
+    /** The end customer's name as typed on the QR page (optional): plain text, at most 80 characters. */
+    public static function cleanName(?string $name): ?string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $name)) ?? '');
+
+        return $name === '' ? null : mb_substr($name, 0, 80);
     }
 
     /**
@@ -303,10 +312,12 @@ class PublicReviewService
         $profile = $session->campaign->profile;
         $review = $reviews[0] ?? null;
         // Suggestions follow the question order, include the chosen service / product and match the rating.
-        $fallback = self::fallbackOptions($profile->name, $session->productService?->name, $selections, $session->rating_bucket ?: 'good');
+        $fallback = self::fallbackOptions($profile->name, $session->productService?->name, $selections, $session->rating_bucket ?: 'good',
+            self::businessExtras($profile));
 
         return [
             'business' => $profile->name,
+            'customer_name' => $session->customer_name,
             'product_or_service' => $session->productService?->name,
             'rating' => $session->overall_rating,
             'rating_max' => $session->overall_rating_max,
@@ -318,19 +329,32 @@ class PublicReviewService
         ];
     }
 
-    /** Back-compat: the first (concise) professional suggestion built from the answers. */
-    public static function fallbackReview(string $business, ?string $item, array $selections, string $bucket = 'good'): string
+    /** Back-compat: the first (short) suggestion built from the answers. */
+    public static function fallbackReview(string $business, ?string $item, array $selections, string $bucket = 'good', array $extra = []): string
     {
-        return self::fallbackOptions($business, $item, $selections, $bucket)[0];
+        return self::fallbackOptions($business, $item, $selections, $bucket, $extra)[0];
+    }
+
+    /** Owner name, category and city of a business, used to make suggestions personal. */
+    public static function businessExtras(?\App\Models\BusinessProfile $profile): array
+    {
+        return [
+            'owner' => ReviewGenerator::ownerName($profile),
+            'category' => $profile?->category ?: ($profile?->industry?->name ?? $profile?->custom_industry),
+            'city' => $profile?->city,
+        ];
     }
 
     /**
-     * Two professional review suggestions built only from the customer's answers, for when AI is off or fails.
-     * The wording follows the rating group (good / average / poor) and the question order; nothing is invented.
+     * Two review suggestions built only from the customer's answers, for when AI is off or fails.
+     * Written like a person would write a Google review (not in question order, complete sentences), naming the
+     * business, its category and the owner / main person, with a few random variants so customers do not all post
+     * the same text. Meaningless answers ("nothing", "no", "na") are left out. Nothing is invented.
      *
-     * @return array{0:string,1:string} [concise, detailed]
+     * @param  array{owner?:?string,category?:?string,city?:?string}  $extra
+     * @return array{0:string,1:string} [short, detailed]
      */
-    public static function fallbackOptions(string $business, ?string $item, array $selections, string $bucket = 'good'): array
+    public static function fallbackOptions(string $business, ?string $item, array $selections, string $bucket = 'good', array $extra = []): array
     {
         $picks = [];
         $notes = [];
@@ -340,7 +364,7 @@ class PublicReviewService
             }
             if (in_array($s['type'], ['short_text', 'long_text'], true)) {
                 $n = trim($s['answer']);
-                if ($n !== '') {
+                if (ReviewGenerator::meaningful($n)) {
                     $n = mb_strtoupper(mb_substr($n, 0, 1)).mb_substr($n, 1);
                     $notes[] = preg_match('/[.!?]$/u', $n) ? $n : $n.'.';
                 }
@@ -354,31 +378,79 @@ class PublicReviewService
                 }
             }
         }
-        $list = self::naturalList(array_map(fn ($p) => self::phrase($p), $picks));
+        $list = self::naturalList(array_map(fn ($p) => self::optionPhrase($p), $picks));
         $notesText = $notes ? ' '.implode(' ', $notes) : '';
         $it = $item ? self::phrase($item) : null;
-        $visit = "I recently visited {$business}".($it ? " for {$it}" : '');
+        $for = $it ? " for {$it}" : '';
+        $owner = trim((string) ($extra['owner'] ?? '')) ?: null;
+        $category = trim((string) ($extra['category'] ?? '')) !== '' ? self::phrase(trim((string) $extra['category'])) : null;
+        $city = trim((string) ($extra['city'] ?? '')) ?: null;
+        $pick = fn (array $choices) => $choices[array_rand($choices)];
+        $team = $owner ? "{$owner} and the team" : 'the team';
 
         if ($bucket === 'poor') {
-            return [
-                "{$visit}, and unfortunately the experience did not meet my expectations.".($list ? " My main concerns were {$list}." : '').$notesText,
-                "My recent experience with {$business}".($it ? " ({$it})" : '').' was disappointing.'.($list ? " The issues I faced were {$list}." : '').$notesText
-                    .' I hope these points are addressed so that future visits are better.',
-            ];
-        }
-        if ($bucket === 'average') {
-            return [
-                "{$visit}. The experience was satisfactory overall, though there is room for improvement.".($list ? " It would have been better with {$list}." : '').$notesText,
-                "My recent experience with {$business}".($it ? " ({$it})" : '').' was average.'.($list ? " A few things could be improved, particularly {$list}." : '').$notesText
-                    .' With these improvements, the overall experience would be much better.',
-            ];
+            $short = $pick([
+                "Went to {$business}{$for} and sadly it didn't go well.",
+                "Not a good experience at {$business}{$for} this time.",
+                "I expected more from {$business}{$for}.",
+            ]).($list ? ' '.$pick(["The main problems were {$list}.", "I was unhappy with {$list}.", "My concerns were {$list}."]) : '').$notesText;
+            $long = $pick([
+                "I was disappointed with my visit to {$business}{$for}.",
+                "My visit to {$business}{$for} did not meet my expectations.",
+            ]).($list ? ' '.$pick(["The issues I ran into were {$list}.", "In particular, there were problems with {$list}."]) : '').$notesText
+                ."\n\n".$pick(["I hope {$team} look into this so the next visit is better.", "Sharing this so {$team} can fix it for future customers."]);
+        } elseif ($bucket === 'average') {
+            $short = $pick([
+                "{$business}{$for} was okay, but there is room to improve.",
+                "Decent experience at {$business}{$for}, though not perfect.",
+                "My visit to {$business}{$for} was fine overall.",
+            ]).($list ? ' '.$pick(["It would have been better with {$list}.", "I would like to see {$list}."]) : '').$notesText;
+            $long = $pick([
+                "I had an average experience at {$business}{$for}.",
+                "Mixed feelings about my visit to {$business}{$for}.",
+            ]).' '.$pick(['Some things were fine, but a few could be better.', 'It was alright, though a few things could be improved.'])
+                .($list ? " Mainly, I would like to see {$list}." : '').$notesText
+                ."\n\n".$pick(["I hope {$team} take this on board — I would be happy to come back and see the improvements.", "With these changes, {$business} could easily be much better."]);
+        } else {
+            $short = $pick([
+                "Had a really good experience at {$business}{$for}.",
+                "Really happy with my visit to {$business}{$for}.",
+                "{$business} did a great job{$for}.",
+            ]).($list ? ' '.$pick(["I especially liked {$list}.", "What stood out for me was {$list}.", "I really appreciated {$list}."]) : '').$notesText
+                .($owner ? ' '.$pick(["Thank you, {$owner}!", "Thanks to {$owner} and the team."]) : '');
+            $long = $pick([
+                "I went to {$business}{$for} and came away really happy.",
+                "Glad I chose {$business}{$for}.",
+                "My visit to {$business}{$for} went really well.",
+            ]).($list ? ' '.$pick(["I especially appreciated {$list}.", "What made the difference was {$list}."]) : '').$notesText
+                ."\n\n".$pick([
+                    "Thanks to {$team} for taking such good care of me.",
+                    "Many thanks to {$team} — I would happily go back.",
+                ]).($category ? ' '.$pick([
+                    "If you are looking for a good {$category}".($city ? " in {$city}" : '').', I can recommend it.',
+                    "A {$category} I would happily visit again.",
+                ]) : '');
         }
 
-        return [
-            "{$visit} and had a good experience.".($list ? " I particularly appreciated the {$list}." : '').$notesText,
-            "My recent experience with {$business} was a pleasant one.".($it ? " I visited for {$it}." : '').($list ? " What stood out most was the {$list}." : '').$notesText
-                .' Overall, I was satisfied with how everything was handled.',
-        ];
+        return [$short, $long];
+    }
+
+    /** One selected option as a natural phrase: "Root canal treatment" → "the root canal treatment", "Helpful" → "the helpful staff". */
+    public static function optionPhrase(string $v): string
+    {
+        $p = self::phrase(trim($v));
+        $lower = mb_strtolower($p);
+        if (! str_contains($lower, ' ')) {
+            $people = ['helpful', 'friendly', 'polite', 'rude', 'caring', 'kind', 'knowledgeable', 'professional', 'supportive', 'courteous', 'attentive', 'experienced', 'skilled', 'unhelpful', 'patient'];
+            if (in_array($lower, $people, true)) {
+                return "the {$lower} staff";
+            }
+            if (preg_match('/(ful|ive|ous|able|ible|ent|ant|ic|y)$/u', $lower) && ! preg_match('/(ity|ty|ency|ancy|ery|ory|ary)$/u', $lower)) {
+                return "the {$lower} service";
+            }
+        }
+
+        return preg_match('/^(the|a|an|my|our|their|no|not|very|more|less|better|faster|shorter|cleaner|quicker)\b/iu', $p) ? $p : 'the '.$p;
     }
 
     /** "Friendly staff" / "General Service" → "friendly staff" / "general service"; acronyms and names ("AC room") stay as typed. */

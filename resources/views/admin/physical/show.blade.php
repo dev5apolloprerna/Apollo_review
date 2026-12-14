@@ -6,7 +6,7 @@
     <div class="card text-sm">
         <h2 class="h2">Details</h2>
         <p class="mt-2">{{ $po->product->name }} × {{ $po->quantity }}</p>
-        <p>QR campaign: {{ $po->campaign->name }} ({{ $po->campaign->publicUrl() }})</p>
+        <p>QR campaign: @if ($po->campaign){{ $po->campaign->name }} ({{ $po->campaign->publicUrl() }})@else (deleted with its business profile)@endif</p>
         <h3 class="mt-3 font-semibold">Approved artwork snapshot</h3>
         <p>{{ $po->design->snapshot['business_name'] ?? '' }} · “{{ $po->design->snapshot['headline'] ?? '' }}” · approved {{ $po->design->approved_at->format('d M Y H:i') }}</p>
         <a href="{{ route('admin.physical.artwork', $po) }}" class="btn-secondary btn-sm mt-2">Download print-ready artwork</a>

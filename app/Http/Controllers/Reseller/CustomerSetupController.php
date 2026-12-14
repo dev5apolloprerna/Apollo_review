@@ -142,7 +142,7 @@ class CustomerSetupController extends Controller
         $acc = $this->account($account);
         $data = $request->validate([
             'profile_id' => 'nullable|integer',
-            'name' => 'required|string|max:160', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
+            'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
             'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'address' => 'nullable|string|max:255', 'city' => 'required|string|max:100', 'state' => 'required|string|max:100',
             'contact_number' => 'nullable|string|max:20', 'website' => 'nullable|url|max:190',
@@ -151,6 +151,7 @@ class CustomerSetupController extends Controller
         ]);
         $profileId = $data['profile_id'] ?? null;
         unset($data['logo'], $data['profile_id']);
+        $ownerName = \App\Support\OwnerName::pull($data);
         $data['country'] = 'India';
 
         if ($profileId) {
@@ -173,6 +174,7 @@ class CustomerSetupController extends Controller
             }
             $msg = 'Business profile created. Next: check the services.';
         }
+        \App\Support\OwnerName::save($profile, $ownerName);
         // Logo goes to the web root: <public_html>/<business-slug>/logo/
         BusinessFiles::storeLogoFromRequest($profile, $request);
         // Creating the campaign also applies the default template for this industry / category / services.
