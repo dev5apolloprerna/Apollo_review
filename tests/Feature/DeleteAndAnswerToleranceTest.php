@@ -61,18 +61,51 @@ class DeleteAndAnswerToleranceTest extends TestCase
     {
         $c = $this->customer();
         $this->actingAs($c['user'])->delete(route('profiles.destroy', $c['profile']), ['confirm_name' => 'wrong'])->assertSessionHasErrors('confirm_name');
-        $this->assertNull(BusinessProfile::find($c['profile']->id)?->deleted_at);
+        $this->assertNotNull(BusinessProfile::find($c['profile']->id));
 
         $url = $c['campaign']->fresh()->publicUrl();
         $this->actingAs($c['user'])->delete(route('profiles.destroy', $c['profile']), ['confirm_name' => 'smile dental'])->assertRedirect(route('profiles.index'));
 
-        $this->assertSoftDeleted('business_profiles', ['id' => $c['profile']->id]);
-        $this->assertSame('archived', $c['campaign']->fresh()->status);
+        $this->assertDatabaseMissing('business_profiles', ['id' => $c['profile']->id]);
+        $this->assertDatabaseMissing('review_campaigns', ['id' => $c['campaign']->id]);
         $this->actingAs($c['user'])->get(route('profiles.index'))->assertOk()->assertSee('No business profile yet.');
-        // Old printed QR still opens, but no longer collects feedback.
-        $this->get($url)->assertOk()->assertSee('Smile Dental');
+        // Old printed QR shows a friendly "no longer active" page.
+        $this->get($url)->assertNotFound()->assertSee('This QR code is no longer active');
         // The name can be reused for a new profile.
         $this->assertSame('smile-dental', BusinessProfile::create(['business_account_id' => $c['account']->id, 'name' => 'Smile Dental'])->slug);
+    }
+
+    public function test_deleting_a_profile_removes_all_its_review_data_but_keeps_invoices(): void
+    {
+        $c = $this->customer();
+        $other = $this->customer();
+        $svc = app(PublicReviewService::class);
+        foreach ([$c, $other] as $x) {
+            $q = $x['campaign']->activeVersion->questions;
+            $s = $svc->start($x['campaign'], 'en', null, '10.1.1.'.random_int(1, 200));
+            $svc->submit($s, [$q[0]->id => 5, $q[1]->id => 'Helpful'], 'Nice', null, 'Rahul Shah');
+            \App\Models\ReviewDraft::create(['feedback_session_id' => $s->id, 'content' => 'Great.', 'language' => 'en', 'attempt' => 1]);
+        }
+        $sub = \App\Models\Subscription::where('review_campaign_id', $c['campaign']->id)->first();
+        $versionIds = $c['campaign']->versions()->pluck('id');
+
+        app(\App\Services\BusinessDeletionService::class)->deleteProfile($c['profile'], 'test');
+
+        $this->assertDatabaseMissing('business_profiles', ['id' => $c['profile']->id]);
+        $this->assertDatabaseMissing('review_campaigns', ['id' => $c['campaign']->id]);
+        $this->assertSame(0, \App\Models\FeedbackSession::where('review_campaign_id', $c['campaign']->id)->count());
+        $this->assertSame(0, \App\Models\ReviewEvent::where('review_campaign_id', $c['campaign']->id)->count());
+        $this->assertSame(0, Question::whereIn('questionnaire_version_id', $versionIds)->count());
+        $this->assertSame(0, \App\Models\ProductService::where('business_profile_id', $c['profile']->id)->count());
+        // The other customer's data is untouched.
+        $this->assertSame(1, \App\Models\FeedbackSession::where('review_campaign_id', $other['campaign']->id)->count());
+        $this->assertTrue(\App\Models\FeedbackAnswer::count() > 0);
+        $this->assertSame(1, \App\Models\ReviewDraft::count());
+        // Financial records stay; their subscription is cancelled and no longer points at the deleted QR.
+        if ($sub) {
+            $this->assertSame('cancelled', $sub->fresh()->status);
+            $this->assertNull($sub->fresh()->review_campaign_id);
+        }
     }
 
     public function test_customer_cannot_delete_someone_elses_profile(): void
@@ -80,7 +113,7 @@ class DeleteAndAnswerToleranceTest extends TestCase
         $a = $this->customer();
         $b = $this->customer();
         $this->actingAs($a['user'])->delete(route('profiles.destroy', $b['profile']), ['confirm_name' => 'Smile Dental'])->assertNotFound();
-        $this->assertNotSoftDeleted('business_profiles', ['id' => $b['profile']->id]);
+        $this->assertNotNull(BusinessProfile::find($b['profile']->id));
     }
 
     /* ---------------- Delete customer (admin) ---------------- */
@@ -98,7 +131,7 @@ class DeleteAndAnswerToleranceTest extends TestCase
 
         $account = BusinessAccount::find($c['account']->id);
         $this->assertSame('deleted', $account->status);
-        $this->assertSoftDeleted('business_profiles', ['id' => $c['profile']->id]);
+        $this->assertDatabaseMissing('business_profiles', ['id' => $c['profile']->id]);
         $this->assertNotSame($email, $c['user']->fresh()->email);
         $this->get(route('admin.customers.index'))->assertOk()->assertDontSee($email);
         $this->get(route('admin.customers.index', ['status' => 'deleted']))->assertOk()->assertSee($name);
@@ -109,7 +142,7 @@ class DeleteAndAnswerToleranceTest extends TestCase
         $c = $this->customer();
         $this->actingAsAdmin();
         $this->delete(route('admin.profiles.destroy', $c['profile']), ['reason' => 'Duplicate'])->assertRedirect(route('admin.customers.show', $c['account']->id));
-        $this->assertSoftDeleted('business_profiles', ['id' => $c['profile']->id]);
+        $this->assertDatabaseMissing('business_profiles', ['id' => $c['profile']->id]);
         $this->assertSame('active', $c['account']->fresh()->status);
     }
 }

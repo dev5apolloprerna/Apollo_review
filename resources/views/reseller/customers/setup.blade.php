@@ -57,6 +57,7 @@
     <h2 class="h2">1. Business profile</h2>
     <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label">Business name</label><input name="name" required class="input" value="{{ old('name', $profile->name ?? $account->name) }}"></div>
+        <div><label class="label">Owner / main person name</label><input name="owner_name" class="input" value="{{ old('owner_name', $profile->exists ? $profile->owner_name : $account->owner?->name) }}" placeholder="e.g. Dr. Prerna Parekh"></div>
         <div><label class="label">Industry</label>
             <select name="industry_id" class="input">
                 <option value="">Other (type below)</option>
@@ -76,7 +77,7 @@
         <div><label class="label">City</label><input name="city" required class="input" value="{{ old('city', $profile->city) }}"></div>
         <div><label class="label">State</label><input name="state" required class="input" value="{{ old('state', $profile->state) }}"></div>
         <div class="sm:col-span-2"><label class="label">Address</label><input name="address" class="input" value="{{ old('address', $profile->address) }}"></div>
-        <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile->contact_number) }}"></div>
+        <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile->exists ? $profile->contact_number : $account->owner?->mobile) }}"></div>
         <div><label class="label">Website</label><input name="website" class="input" value="{{ old('website', $profile->website) }}" placeholder="https://"></div>
         <div class="sm:col-span-2"><label class="label">Google review link</label><input name="google_review_url" required class="input" value="{{ old('google_review_url', $profile->google_review_url) }}" placeholder="https://g.page/r/XXXX/review">
             <p class="help">Google Business Profile → “Ask for reviews” → copy the link. 4–5★ customers are sent here.</p></div>

@@ -63,7 +63,7 @@ class QuestionnaireController extends Controller
         $added = $this->service->addRatingFlow($campaign->draftVersion());
 
         return back()->with('status', $added
-            ? "Added {$added} rating-based question(s). Edit the wording or options if you like, then click Publish."
+            ? "Added {$added} recommended question(s) for your business. Edit the wording or options if you like, then save / publish your questions."
             : 'Your questionnaire already has the rating-based follow-up questions.');
     }
 
@@ -156,6 +156,41 @@ class QuestionnaireController extends Controller
         return redirect()->route('campaigns.show', $campaign)->with('status', 'Questionnaire published. Your QR now shows the new questions.');
     }
 
+    /**
+     * Owner's preview (setup step 6 / question editor): the review options for the answers typed in the preview.
+     * Uses AI when it is set up (no AI drafts are taken from the plan), otherwise the suggestions built from the answers.
+     */
+    public function previewReview(Request $request, ReviewCampaign $campaign, \App\Services\Ai\ReviewGenerator $generator)
+    {
+        $this->own($campaign);
+        $data = $request->validate(['answers' => 'nullable|array', 'item_id' => 'nullable|integer', 'language' => 'nullable|string|max:5']);
+        $questions = $campaign->draftVersion()->questions()->where('is_active', true)->orderBy('sort_order')->get();
+        $driver = \App\Support\RatingFlow::driver($questions);
+        $answers = $data['answers'] ?? [];
+        [$overall, $bucket] = \App\Support\RatingFlow::evaluate($driver, $driver ? ($answers[$driver->id] ?? null) : null);
+        $bucket ??= 'good';
+        $asked = $questions->filter(fn ($q) => \App\Support\RatingFlow::visible($q, $bucket, $driver));
+        $selections = $generator->selectionsFromAnswers($asked, $answers);
+        $profile = $campaign->profile;
+        $item = ! empty($data['item_id']) ? $campaign->productsServices()->whereKey($data['item_id'])->value('name') : null;
+        $fallback = \App\Services\PublicReviewService::fallbackOptions($profile->name, $item, $selections, $bucket, \App\Services\PublicReviewService::businessExtras($profile));
+        if (app(\App\Services\Ai\OpenAiClient::class)->isConfigured()) {
+            try {
+                $reviews = $generator->generateFor($profile, $campaign, $selections, [
+                    'bucket' => $bucket, 'rating' => $overall && $driver ? "{$overall} out of ".\App\Support\RatingFlow::max($driver) : null,
+                    'sentiment' => ['good' => 'positive', 'average' => 'neutral', 'poor' => 'negative'][$bucket] ?? 'positive',
+                    'item' => $item, 'language' => $data['language'] ?? $profile->preferred_language,
+                ]);
+
+                return response()->json(['ok' => true, 'ai' => true, 'reviews' => $reviews, 'fallback_reviews' => $fallback]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return response()->json(['ok' => true, 'ai' => false, 'reviews' => $fallback, 'fallback_reviews' => $fallback]);
+    }
+
     public function preview(ReviewCampaign $campaign)
     {
         $this->own($campaign);
@@ -166,6 +201,7 @@ class QuestionnaireController extends Controller
             'googleUrl' => null, 'items' => $campaign->productsServices()->where('is_active', true)->get(['business_products_services.id', 'name', 'type']),
             'questions' => $draft->questions()->where('is_active', true)->orderBy('sort_order')->get()->map->toPublicArray()->values(),
             'languages' => config('apollo.supported_languages'),
+            'previewReviewUrl' => route('questionnaire.preview-review', $campaign),
         ]);
     }
 }

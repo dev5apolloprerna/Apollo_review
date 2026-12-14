@@ -24,21 +24,7 @@
 <div id="details"></div>
 
 <div class="mt-6 grid gap-6 lg:grid-cols-3">
-    <div class="card"><h2 class="h2">Users</h2>
-        <ul class="mt-2 space-y-2 text-sm">
-            @foreach ($account->users as $u)
-                <li>{{ $u->name }} · {{ $u->email }} · {{ $u->mobile }} <span class="text-slate-400">({{ $u->role }}{{ $u->email_verified_at ? ', verified' : '' }})</span>
-                    <div class="text-xs {{ $u->terms_accepted_at ? 'text-emerald-700' : 'text-amber-700' }}">
-                        @if ($u->terms_accepted_at)
-                            ✓ T&amp;C accepted {{ $u->terms_accepted_at->timezone(config('app.timezone'))->format('d M Y, h:i:s A') }} · IP {{ $u->terms_accepted_ip ?: '—' }}
-                            @if ($u->terms_accepted_user_agent)<span class="block truncate text-slate-400" title="{{ $u->terms_accepted_user_agent }}">{{ \Illuminate\Support\Str::limit($u->terms_accepted_user_agent, 70) }}</span>@endif
-                        @else
-                            T&amp;C not accepted yet (asked at next login)
-                        @endif
-                    </div>
-                </li>
-            @endforeach
-        </ul>
+    <div class="card"><h2 class="h2">Users</h2><ul class="mt-2 text-sm">@foreach ($account->users as $u)<li>{{ $u->name }} · {{ $u->email }} · {{ $u->mobile }} <span class="text-slate-400">({{ $u->role }}{{ $u->email_verified_at ? ', verified' : '' }})</span></li>@endforeach</ul>
         <h2 class="h2 mt-4">Billing profiles</h2><ul class="mt-2 text-sm">@forelse ($account->billingProfiles as $b)<li>{{ $b->legal_name }} · {{ $b->gstin ?: 'Unregistered' }} · {{ $b->state }}</li>@empty<li class="text-slate-400">None</li>@endforelse</ul>
         <h2 class="h2 mt-4">AI usage</h2><ul class="mt-2 text-sm">@foreach ($aiUsage as $u)<li>{{ label($u->request_type) }} · {{ $u->status }}: {{ $u->c }}</li>@endforeach</ul></div>
 
@@ -75,7 +61,7 @@
     'Google review link' => fn ($p) => $p->google_review_url ? new \Illuminate\Support\HtmlString('<a href="'.e($p->google_review_url).'" target="_blank" rel="noopener" class="text-brand-700 hover:underline">Open ↗</a>') : 'Not set',
     'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
     'Delete' => fn ($p) => $canManage ? new \Illuminate\Support\HtmlString(
-        '<form method="POST" class="flex gap-1" action="'.route('admin.profiles.destroy', $p).'" onsubmit="return confirm(\'Delete business profile '.e(addslashes($p->name)).'? Its QR codes stop collecting feedback. Feedback and invoices are kept.\')">'
+        '<form method="POST" class="flex gap-1" action="'.route('admin.profiles.destroy', $p).'" onsubmit="return confirm(\'Delete business profile '.e(addslashes($p->name)).'? This permanently deletes its QR codes, questions, ratings, reviews and feedback. Invoices are kept.\')">'
         .csrf_field().method_field('DELETE')
         .'<input name="reason" required placeholder="reason" class="input w-28 py-1"><button class="btn-secondary btn-sm text-rose-600">Delete</button></form>'
     ) : '',
@@ -114,7 +100,7 @@
 <div id="danger" class="card mt-10 ring-1 ring-rose-200" x-data="{ typed: '' }">
     <h2 class="h2 text-rose-700">Delete this customer</h2>
     <ul class="mt-2 list-disc pl-5 text-sm text-slate-600">
-        <li>All {{ $account->profiles->count() }} business profile(s) are deleted and every QR code stops collecting feedback.</li>
+        <li>All {{ $account->profiles->count() }} business profile(s) are deleted permanently with their QR codes, questions, ratings, reviews and feedback.</li>
         <li>Users can no longer log in; their email addresses are released so they can register again.</li>
         <li>Orders, invoices, payments and reseller commissions are kept (required for GST records). The customer moves to the “Deleted” filter of the customer list.</li>
     </ul>

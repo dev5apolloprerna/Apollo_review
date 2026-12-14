@@ -3,7 +3,7 @@
 @section('content')
 <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
     <h1 class="h1">Business profiles</h1>
-    @if ($profiles->count() < $max)<a href="{{ route('profiles.create') }}" class="btn-primary">+ Add another business</a>@endif
+    @if ($profiles->count() < $max)<a href="{{ route('business.setup.create') }}" class="btn-primary">+ Add another business</a>@endif
 </div>
 <p class="muted mb-6">Each business profile has its own QR code and its own plan. Your first QR gets a free {{ setting('trial.days', 7) }}-day trial; every other profile needs a paid plan to use AI review drafting. Customers can always reach your Google review page.</p>
 @error('profile')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</div>@enderror
@@ -26,6 +26,10 @@
                 </div>
             </div>
             <div class="flex gap-2">
+                @php $setupStep = \App\Http\Controllers\Customer\OnboardingController::profileNextStep($p); @endphp
+                @if ($setupStep < 6)
+                    <a href="{{ route('business.setup.show', [$p, $setupStep]) }}" class="btn-primary btn-sm">Continue setup (step {{ $setupStep }} of 6)</a>
+                @endif
                 <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
                 <button type="button" @click="confirmDelete = !confirmDelete" class="btn-secondary btn-sm text-rose-600">Delete</button>
             </div>
@@ -35,8 +39,9 @@
             @csrf @method('DELETE')
             <p class="font-semibold">Delete “{{ $p->name }}”?</p>
             <ul class="list-disc pl-5">
-                <li>Its QR code(s) stop collecting feedback. Printed QR codes will show a “not collecting feedback” page.</li>
-                <li>Past feedback, invoices and payments are kept.</li>
+                <li><strong>Everything of this business is deleted permanently</strong>: its QR code(s), questions &amp; answers, products &amp; services, all ratings, reviews and feedback ({{ $p->campaigns->sum(fn ($c) => $c->feedback_sessions_count ?? 0) }} feedback response(s)) and its logo. This cannot be undone.</li>
+                <li>Printed QR codes will show a “QR code no longer active” page.</li>
+                <li>Invoices and payments are kept for your tax records.</li>
                 @if ($paidRunning)<li><strong>This profile has {{ $paidRunning }} paid plan(s) still running. They are not refunded automatically.</strong></li>@endif
             </ul>
             <label class="label text-rose-800">Type <strong>{{ $p->name }}</strong> to confirm</label>

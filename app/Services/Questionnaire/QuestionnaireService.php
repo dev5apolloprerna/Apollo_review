@@ -187,13 +187,15 @@ class QuestionnaireService
 
     /**
      * Adds a ready-made rating flow: an overall star rating (if missing) followed by follow-up questions for
-     * good, average and poor ratings. Questions with the same title are not added twice. Returns how many were added.
+     * good, average and poor ratings. The answer options fit the business's industry / category (see
+     * RecommendedQuestions). Questions with the same title are not added twice. Returns how many were added.
      */
-    public function addRatingFlow(QuestionnaireVersion $draft): int
+    public function addRatingFlow(QuestionnaireVersion $draft, ?BusinessProfile $profile = null): int
     {
         $this->assertDraft($draft);
+        $profile ??= $draft->campaign?->profile;
 
-        return DB::transaction(function () use ($draft) {
+        return DB::transaction(function () use ($draft, $profile) {
             $existing = $draft->questions()->get();
             $titles = $existing->map(fn ($q) => mb_strtolower(trim($q->title)))->all();
             $added = 0;
@@ -207,7 +209,7 @@ class QuestionnaireService
                 $added++;
             }
 
-            $followUps = array_values(array_filter(self::ratingFollowUps(), fn ($q) => ! in_array(mb_strtolower($q['title']), $titles, true)));
+            $followUps = array_values(array_filter(self::ratingFollowUps($profile), fn ($q) => ! in_array(mb_strtolower($q['title']), $titles, true)));
             // "Fix: add missing questions": when some rating groups have no questions, only add questions for those groups.
             $missing = self::coverage($draft->questions()->get())['missing'];
             if ($missing) {
@@ -229,8 +231,17 @@ class QuestionnaireService
         });
     }
 
-    /** Default follow-up questions per rating group. Balanced options; nothing pushes the customer toward a rating. */
-    public static function ratingFollowUps(): array
+    /**
+     * Recommended follow-up questions per rating group, with answer options for the business's industry / category.
+     * Balanced options; nothing pushes the customer toward a rating.
+     */
+    public static function ratingFollowUps(?BusinessProfile $profile = null): array
+    {
+        return RecommendedQuestions::for($profile);
+    }
+
+    /** The general (industry-independent) follow-up questions. */
+    public static function genericFollowUps(): array
     {
         return [
             ['title' => 'Glad you liked it! What did you like the most?', 'type' => 'multi_select', 'show_for' => ['good'], 'allow_other' => true,

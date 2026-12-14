@@ -22,7 +22,7 @@ class BusinessProfileController extends Controller
         return [
             'slug' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', \Illuminate\Validation\Rule::unique('business_profiles', 'slug')->ignore($profile?->id),
                 fn ($a, $v, $f) => $v && BusinessProfile::isReserved($v) ? $f('This name is used by the app. Please choose another.') : null],
-            'name' => 'required|string|max:160', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|string|max:100',
+            'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|string|max:100',
             'category' => 'nullable|string|max:100', 'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'address' => 'nullable|string|max:255', 'city' => 'nullable|string|max:100', 'state' => 'nullable|string|max:100', 'country' => 'nullable|string|max:80',
             'website' => 'nullable|url|max:190', 'contact_number' => 'nullable|string|max:20',
@@ -35,20 +35,16 @@ class BusinessProfileController extends Controller
     /** Each profile is listed with its own QR campaign(s) and the subscription of each — profiles are paid for separately. */
     public function index(EntitlementService $e)
     {
-        $profiles = current_business()->profiles()->withCount('productsServices')->with('campaigns')->oldest()->get();
+        $profiles = current_business()->profiles()->withCount('productsServices')->with(['campaigns' => fn ($q) => $q->withCount('feedbackSessions')])->oldest()->get();
         $profiles->each(fn ($p) => $p->campaigns->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))));
 
         return view('customer.profiles.index', ['profiles' => $profiles, 'max' => $e->profileAllowance(current_business())]);
     }
 
-    public function create(EntitlementService $e)
+    /** New businesses are set up with the same step-by-step wizard as the first business. */
+    public function create()
     {
-        $account = current_business();
-        if ($account->profiles()->count() >= $e->profileAllowance($account)) {
-            return redirect()->route('profiles.index')->withErrors(['profile' => 'You can have up to '.$e->profileAllowance($account).' business profiles. Contact support if you need more.']);
-        }
-
-        return view('customer.profiles.form', ['profile' => new BusinessProfile(['preferred_language' => 'en', 'country' => 'India']), 'industries' => Industry::where('is_active', true)->get()]);
+        return redirect()->route('business.setup.create');
     }
 
     public function store(Request $request, EntitlementService $e, CampaignService $campaigns)
@@ -59,7 +55,9 @@ class BusinessProfileController extends Controller
         }
         $data = $request->validate($this->rules());
         unset($data['logo']);
+        $ownerName = \App\Support\OwnerName::pull($data);
         $profile = $account->profiles()->create($data);
+        \App\Support\OwnerName::save($profile, $ownerName);
         // Logo goes to the web root: <public_html>/<business-slug>/logo/
         BusinessFiles::storeLogoFromRequest($profile, $request);
         // Every profile gets its own QR campaign, which carries its own subscription (and its category's default template).
@@ -85,6 +83,8 @@ class BusinessProfileController extends Controller
         $data = $request->validate($this->rules($profile));
         $data['slug'] = ($data['slug'] ?? null) ?: $profile->ensureSlug();
         unset($data['logo']);
+        $ownerName = \App\Support\OwnerName::pull($data);
+        \App\Support\OwnerName::save($profile, $ownerName);
         $profile->update($data); // a changed slug also moves the business folder (see BusinessProfile::booted)
         BusinessFiles::storeLogoFromRequest($profile, $request);
         if ($profile->wasChanged(['industry_id', 'category', 'custom_industry', 'preferred_language'])) {
@@ -95,8 +95,9 @@ class BusinessProfileController extends Controller
     }
 
     /**
-     * Delete a business profile. The owner must type the business name to confirm. Its QR codes stop collecting
-     * feedback (old printed codes show a "closed" page); past feedback and invoices are kept.
+     * Delete a business profile PERMANENTLY with all of its data (QR campaigns, questions, products & services,
+     * ratings, reviews, feedback answers, logo). The owner must type the business name to confirm.
+     * Invoices and payments are kept (tax records).
      */
     public function destroy(Request $request, BusinessProfile $profile, BusinessDeletionService $service)
     {
@@ -109,7 +110,7 @@ class BusinessProfileController extends Controller
         $name = $profile->name;
         $service->deleteProfile($profile, 'Deleted by customer');
 
-        return redirect()->route('profiles.index')->with('status', "“{$name}” was deleted. Its QR codes no longer collect feedback.");
+        return redirect()->route('profiles.index')->with('status', "“{$name}” and all of its QR codes, questions, ratings and reviews were deleted permanently.");
     }
 
     public function storeItem(Request $request, BusinessProfile $profile, QuestionnaireService $questionnaires)

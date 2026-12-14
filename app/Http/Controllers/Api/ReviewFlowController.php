@@ -107,8 +107,8 @@ class ReviewFlowController extends Controller
     {
         $campaign = $this->campaign($publicId);
         $s = $this->session($campaign, $session);
-        $data = $request->validate(['answers' => 'array', 'comments' => 'nullable|string|max:2000']);
-        $this->service->submit($s, $data['answers'] ?? [], $data['comments'] ?? null);
+        $data = $request->validate(['answers' => 'array', 'comments' => 'nullable|string|max:2000', 'customer_name' => 'nullable|string|max:80']);
+        $this->service->submit($s, $data['answers'] ?? [], $data['comments'] ?? null, null, $data['customer_name'] ?? null);
         $s->refresh();
 
         return response()->json(['ok' => true, 'data' => [
