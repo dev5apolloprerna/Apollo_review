@@ -57,7 +57,6 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTe
 
     Route::middleware('onboarded')->group(function () {
         Route::get('/dashboard', [Customer\DashboardController::class, 'index'])->name('dashboard');
-
         Route::get('/business-setup/new', [Customer\OnboardingController::class, 'create'])->name('business.setup.create');
         Route::post('/business-setup/new', [Customer\OnboardingController::class, 'storeNew'])->name('business.setup.store-new');
         Route::get('/business-setup/{profile}/{step}', [Customer\OnboardingController::class, 'showBusiness'])->whereNumber('step')->name('business.setup.show');
@@ -86,6 +85,8 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTe
         Route::post('/campaigns/{campaign}/questions/reorder', [Customer\QuestionnaireController::class, 'reorder'])->name('questions.reorder');
         Route::post('/campaigns/{campaign}/questionnaire/publish', [Customer\QuestionnaireController::class, 'publish'])->name('questionnaire.publish');
         Route::get('/campaigns/{campaign}/preview', [Customer\QuestionnaireController::class, 'preview'])->name('questionnaire.preview');
+        Route::post('/campaigns/{campaign}/preview/review', [Customer\QuestionnaireController::class, 'previewReview'])->middleware('throttle:20,10')->name('questionnaire.preview-review');
+
 
         Route::get('/feedback', [Customer\FeedbackController::class, 'index'])->name('feedback.index');
         Route::get('/feedback/{session}', [Customer\FeedbackController::class, 'show'])->name('feedback.show');
