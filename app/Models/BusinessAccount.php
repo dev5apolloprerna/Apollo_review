@@ -32,6 +32,21 @@ class BusinessAccount extends Model
         return $this->hasMany(BusinessProfile::class);
     }
 
+    public function googleAccounts()
+    {
+        return $this->hasMany(GoogleAccount::class);
+    }
+
+    public function googleLocations()
+    {
+        return $this->hasMany(GoogleLocation::class);
+    }
+
+    public function googleReviews()
+    {
+        return $this->hasMany(GoogleReview::class);
+    }
+
     public function campaigns()
     {
         return $this->hasMany(ReviewCampaign::class);

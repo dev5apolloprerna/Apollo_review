@@ -30,8 +30,9 @@ class AccountController extends Controller
     public function update(Request $request)
     {
         $user = $request->user('web');
-        $data = $request->validate(['name' => 'required|string|max:120', 'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile,'.$user->id], 'business_name' => 'required|string|max:160']);
-        $user->update(['name' => $data['name'], 'mobile' => $data['mobile']]);
+        // Accounts created with Google have no mobile number yet; it is optional until they add one.
+        $data = $request->validate(['name' => 'required|string|max:120', 'mobile' => [$user->mobile ? 'required' : 'nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile,'.$user->id], 'business_name' => 'required|string|max:160']);
+        $user->update(['name' => $data['name'], 'mobile' => $data['mobile'] ?? $user->mobile]);
         current_business()->update(['name' => $data['business_name']]);
 
         return back()->with('status', 'Profile updated.');
@@ -39,7 +40,9 @@ class AccountController extends Controller
 
     public function password(Request $request)
     {
-        $request->validate(['current_password' => 'required|current_password:web', 'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()]]);
+        // Google sign-in accounts have no password: they can set one (then email + password login also works).
+        $current = $request->user('web')->hasPassword() ? 'required|current_password:web' : 'nullable';
+        $request->validate(['current_password' => $current, 'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()]]);
         $request->user('web')->update(['password' => Hash::make($request->password)]);
         $request->session()->regenerate();
 
@@ -60,7 +63,7 @@ class AccountController extends Controller
     /** Deletion request: personal/business data is removed after review; statutory financial records are retained. */
     public function requestDeletion(Request $request, AuditLogger $audit)
     {
-        $request->validate(['confirm' => 'accepted', 'current_password' => 'required|current_password:web']);
+        $request->validate(['confirm' => 'accepted', 'current_password' => $request->user('web')->hasPassword() ? 'required|current_password:web' : 'nullable']);
         $account = current_business();
         $account->update(['status' => 'deletion_requested', 'deletion_requested_at' => now()]);
         $audit->log('customer.deletion_requested', $account);

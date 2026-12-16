@@ -7,16 +7,26 @@
         <div><label class="label">Name</label><input name="name" value="{{ $user->name }}" class="input" required></div>
         <div><label class="label">Business name</label><input name="business_name" value="{{ $account->name }}" class="input" required></div>
         <div><label class="label">Email</label><input value="{{ $user->email }}" disabled class="input bg-slate-50"></div>
-        <div><label class="label">Mobile</label><input name="mobile" value="{{ $user->mobile }}" class="input" required></div>
+        <div><label class="label">Mobile</label><input name="mobile" value="{{ $user->mobile }}" class="input" @required($user->mobile)></div>
         <button class="btn-primary">Save</button>
     </form>
     <form method="POST" action="{{ route('settings.password') }}" class="card space-y-4">@csrf @method('PUT')
-        <h2 class="h2">Change password</h2>
+        <h2 class="h2">{{ $user->hasPassword() ? 'Change password' : 'Set a password (optional)' }}</h2>
+        @if ($user->hasPassword())
         <div><label class="label">Current password</label><input type="password" name="current_password" class="input" required autocomplete="current-password"></div>
+        @else
+        <p class="muted">You sign in with Google. Set a password only if you also want to sign in with your email and password.</p>
+        @endif
         <div><label class="label">New password</label><input type="password" name="password" class="input" required autocomplete="new-password"></div>
         <div><label class="label">Confirm new password</label><input type="password" name="password_confirmation" class="input" required autocomplete="new-password"></div>
-        <button class="btn-primary">Update password</button>
+        <button class="btn-primary">{{ $user->hasPassword() ? 'Update password' : 'Set password' }}</button>
     </form>
+    <div class="card space-y-3">
+        <h2 class="h2">Google sign-in &amp; Business Profiles</h2>
+        <p class="muted">{{ $user->google_id ? 'You can sign in with Google.' : 'Google sign-in is not linked to your login yet.' }}
+            {{ $account->googleAccounts()->count() }} Google account(s) connected, {{ $account->googleLocations()->where('is_enabled', true)->count() }} Business Profile(s) shown in your reviews.</p>
+        <a href="{{ route('google.locations.index') }}" class="btn-secondary">Manage Google accounts &amp; profiles</a>
+    </div>
     @if ($account->currentReseller())
     <form method="POST" action="{{ route('settings.reseller-access') }}" class="card space-y-3">@csrf @method('PUT')
         <h2 class="h2">Partner access</h2>
@@ -28,7 +38,7 @@
     <form method="POST" action="{{ route('settings.delete') }}" class="card space-y-3 ring-rose-200" data-confirm="Request account deletion? This cannot be undone once processed.">@csrf
         <h2 class="h2 text-rose-700">Delete account</h2>
         <p class="muted">We will delete your business data after review. Tax invoices and financial records are retained as required by law. See our <a class="underline" href="{{ route('policy', 'account-deletion-policy') }}">Account Deletion Policy</a>.</p>
-        <input type="password" name="current_password" placeholder="Current password" class="input" required>
+        @if ($user->hasPassword())<input type="password" name="current_password" placeholder="Current password" class="input" required>@endif
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" value="1" required> I understand</label>
         <button class="btn-danger">Request deletion</button>
     </form>

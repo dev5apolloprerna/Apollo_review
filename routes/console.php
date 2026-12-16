@@ -83,6 +83,24 @@ Artisan::command('apollo:review-alerts', function () {
     $this->info(app(\App\Services\ReviewAlertService::class)->sweep().' review alert email(s) sent.');
 })->purpose('Email business owners about new feedback');
 
+// Google Business Profile reviews: refresh every shown profile of every active Google connection.
+Artisan::command('apollo:google-sync', function () {
+    $sync = app(\App\Services\Google\GoogleReviewSync::class);
+    $ok = $failed = 0;
+    \App\Models\GoogleLocation::where('is_enabled', true)
+        ->whereHas('googleAccount', fn ($q) => $q->where('status', 'active'))
+        ->with('googleAccount')->orderBy('last_synced_at')
+        ->each(function ($location) use ($sync, &$ok, &$failed) {
+            try {
+                $sync->syncReviews($location);
+                $ok++;
+            } catch (\Throwable $e) {
+                $failed++;
+            }
+        });
+    $this->info("{$ok} profile(s) synced, {$failed} failed.");
+})->purpose('Sync Google Business Profile reviews');
+
 /*
 | Email diagnostics: php artisan apollo:mail-test you@example.com
 | Shows the mail settings in use, how long the SMTP server took to accept the message and how many emails are
@@ -122,6 +140,7 @@ Schedule::command('apollo:wallet-reconcile')->dailyAt('02:00')->withoutOverlappi
 Schedule::command('apollo:settlements')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('apollo:cleanup')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('apollo:review-alerts')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('apollo:google-sync')->hourly()->withoutOverlapping(30);
 Schedule::command('queue:prune-failed --hours=720')->daily();
 
 // Queued emails (notifications, invoices, reminders) were only sent when someone ran a queue worker by hand.

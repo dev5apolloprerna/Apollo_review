@@ -1,14 +1,20 @@
 <?php
 
 use App\Http\Controllers\Auth\CustomerAuthController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Customer;
+use App\Http\Middleware\EnsureTermsAccepted;
 use Illuminate\Support\Facades\Route;
 
 /*
 | Business customer panel. Every route: authenticated on the web guard, verified email, active account,
-| no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
+| Terms & Conditions accepted, no indexing. Tenant ownership is enforced in controllers via Gate 'own' / scoped queries.
 */
-Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(function () {
+Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTermsAccepted::class])->group(function () {
+    // Accounts without a recorded Terms & Conditions acceptance (IP + date/time) accept them here once.
+    Route::get('/accept-terms', [CustomerAuthController::class, 'showTerms'])->name('terms.show');
+    Route::post('/accept-terms', [CustomerAuthController::class, 'acceptTerms'])->middleware('throttle:10,10')->name('terms.accept');
+
     // Reseller-created customers sign in with an auto-generated password and must set their own here first.
     Route::get('/set-password', [CustomerAuthController::class, 'showFirstPassword'])->name('password.first');
     Route::put('/set-password', [CustomerAuthController::class, 'firstPassword'])->middleware('throttle:10,10')->name('password.first.update');
@@ -16,16 +22,48 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(
     Route::get('/onboarding/{step}', [Customer\OnboardingController::class, 'show'])->whereNumber('step')->name('onboarding.show');
     Route::post('/onboarding/{step}', [Customer\OnboardingController::class, 'store'])->whereNumber('step')->name('onboarding.store');
 
+    // Google Business Profile reviews.
+    Route::prefix('google')->name('google.')->group(function () {
+        Route::get('/reviews', [Customer\GoogleReviewController::class, 'index'])->name('reviews.index');
+        Route::post('/reviews/{review}/ai-reply', [Customer\GoogleReviewController::class, 'generateReply'])->middleware('throttle:20,1')->name('reviews.ai');
+        Route::put('/reviews/{review}/reply', [Customer\GoogleReviewController::class, 'postReply'])->middleware('throttle:30,1')->name('reviews.reply');
+        Route::delete('/reviews/{review}/reply', [Customer\GoogleReviewController::class, 'deleteReply'])->middleware('throttle:30,1')->name('reviews.reply.destroy');
+
+        Route::get('/profiles', [Customer\GoogleReviewController::class, 'locations'])->name('locations.index');
+        Route::put('/profiles/{location}/toggle', [Customer\GoogleReviewController::class, 'toggleLocation'])->name('locations.toggle');
+        Route::post('/profiles/{location}/sync', [Customer\GoogleReviewController::class, 'syncLocation'])->middleware('throttle:10,1')->name('locations.sync');
+
+        Route::get('/connect', [GoogleAuthController::class, 'connect'])->middleware('throttle:10,1')->name('connect');
+        Route::post('/connect/popup', [GoogleAuthController::class, 'popupConnect'])->middleware('throttle:10,1')->name('connect.popup');
+        Route::post('/accounts/{googleAccount}/sync', [Customer\GoogleReviewController::class, 'syncAccount'])->middleware('throttle:6,1')->name('accounts.sync');
+        Route::delete('/accounts/{googleAccount}', [GoogleAuthController::class, 'disconnect'])->name('accounts.destroy');
+    });
+    
+    // Google Business Profile reviews. Available right after "Continue with Google", before the QR setup is finished.
+    /*Route::prefix('google')->name('google.')->group(function () {
+        Route::get('/reviews', [Customer\GoogleReviewController::class, 'index'])->name('reviews.index');
+        Route::post('/reviews/{review}/ai-reply', [Customer\GoogleReviewController::class, 'generateReply'])->middleware('throttle:20,1')->name('reviews.ai');
+        Route::put('/reviews/{review}/reply', [Customer\GoogleReviewController::class, 'postReply'])->middleware('throttle:30,1')->name('reviews.reply');
+        Route::delete('/reviews/{review}/reply', [Customer\GoogleReviewController::class, 'deleteReply'])->middleware('throttle:30,1')->name('reviews.reply.destroy');
+
+        Route::get('/profiles', [Customer\GoogleReviewController::class, 'locations'])->name('locations.index');
+        Route::put('/profiles/{location}/toggle', [Customer\GoogleReviewController::class, 'toggleLocation'])->name('locations.toggle');
+        Route::post('/profiles/{location}/sync', [Customer\GoogleReviewController::class, 'syncLocation'])->middleware('throttle:10,1')->name('locations.sync');
+
+        Route::get('/connect', [GoogleAuthController::class, 'connect'])->middleware('throttle:10,1')->name('connect');
+        Route::post('/accounts/{googleAccount}/sync', [Customer\GoogleReviewController::class, 'syncAccount'])->middleware('throttle:6,1')->name('accounts.sync');
+        Route::delete('/accounts/{googleAccount}', [GoogleAuthController::class, 'disconnect'])->name('accounts.destroy');
+    });*/
+
     Route::middleware('onboarded')->group(function () {
         Route::get('/dashboard', [Customer\DashboardController::class, 'index'])->name('dashboard');
 
-        // Adding another business uses the same step-by-step wizard (side menu) as the first-time setup.
         Route::get('/business-setup/new', [Customer\OnboardingController::class, 'create'])->name('business.setup.create');
         Route::post('/business-setup/new', [Customer\OnboardingController::class, 'storeNew'])->name('business.setup.store-new');
         Route::get('/business-setup/{profile}/{step}', [Customer\OnboardingController::class, 'showBusiness'])->whereNumber('step')->name('business.setup.show');
         Route::post('/business-setup/{profile}/{step}', [Customer\OnboardingController::class, 'storeBusiness'])->whereNumber('step')->name('business.setup.store');
-
-        // destroy = delete a business profile permanently with all its data (confirmed by typing the name)
+        
+        // destroy = delete a business profile (soft delete, confirmed by typing the name)
         Route::resource('profiles', Customer\BusinessProfileController::class)->except(['show']);
         Route::post('/profiles/{profile}/items', [Customer\BusinessProfileController::class, 'storeItem'])->name('profiles.items.store');
         Route::put('/profiles/{profile}/items/{item}', [Customer\BusinessProfileController::class, 'updateItem'])->name('profiles.items.update');
@@ -48,7 +86,6 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex'])->group(
         Route::post('/campaigns/{campaign}/questions/reorder', [Customer\QuestionnaireController::class, 'reorder'])->name('questions.reorder');
         Route::post('/campaigns/{campaign}/questionnaire/publish', [Customer\QuestionnaireController::class, 'publish'])->name('questionnaire.publish');
         Route::get('/campaigns/{campaign}/preview', [Customer\QuestionnaireController::class, 'preview'])->name('questionnaire.preview');
-        Route::post('/campaigns/{campaign}/preview/review', [Customer\QuestionnaireController::class, 'previewReview'])->middleware('throttle:20,10')->name('questionnaire.preview-review');
 
         Route::get('/feedback', [Customer\FeedbackController::class, 'index'])->name('feedback.index');
         Route::get('/feedback/{session}', [Customer\FeedbackController::class, 'show'])->name('feedback.show');
