@@ -93,7 +93,7 @@
 
 {{-- ======================= Prompts ======================= --}}
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
-    @foreach (['question_generation' => '3. Question generation prompt', 'review_generation' => '3. Review generation prompt'] as $purpose => $title)
+    @foreach (['question_generation' => '3. Question generation prompt', 'review_generation' => '3. Review generation prompt', 'review_reply' => '3. Google review reply prompt'] as $purpose => $title)
         @php
             // No saved versions yet for this purpose → the grouped collection has no key; fall back to the default prompt.
             $active = ($prompts[$purpose] ?? collect())->firstWhere('is_active', true);

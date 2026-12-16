@@ -57,7 +57,7 @@ class AiController extends Controller
             'models' => self::MODEL_SUGGESTIONS,
             'rates' => AiModelRate::latest('effective_from')->get(),
             'prompts' => AiPromptVersion::orderBy('purpose')->orderByDesc('version')->get()->groupBy('purpose'),
-            'defaults' => ['question_generation' => Prompts::QUESTION_GENERATION, 'review_generation' => Prompts::REVIEW_GENERATION],
+            'defaults' => ['question_generation' => Prompts::QUESTION_GENERATION, 'review_generation' => Prompts::REVIEW_GENERATION, 'review_reply' => Prompts::REVIEW_REPLY],
             'usage' => AiUsageLog::where('created_at', '>=', now()->subDays(30))->selectRaw("DATE(created_at) d, request_type, SUM(status='success') ok, SUM(status='failed') failed, SUM(input_tokens) i, SUM(output_tokens) o, SUM(estimated_cost_inr) cost, AVG(duration_ms) ms")
                 ->groupBy('d', 'request_type')->orderByDesc('d')->get(),
             'month' => (float) AiUsageLog::where('created_at', '>=', now()->startOfMonth())->sum('estimated_cost_inr'),
@@ -197,7 +197,7 @@ class AiController extends Controller
 
     public function prompt(Request $request)
     {
-        $data = $request->validate(['purpose' => 'required|in:question_generation,review_generation', 'system_prompt' => 'required|string|max:8000']);
+        $data = $request->validate(['purpose' => 'required|in:question_generation,review_generation,review_reply', 'system_prompt' => 'required|string|max:8000']);
         DB::transaction(function () use ($data) {
             AiPromptVersion::where('purpose', $data['purpose'])->update(['is_active' => false]);
             AiPromptVersion::create($data + ['version' => (int) AiPromptVersion::where('purpose', $data['purpose'])->max('version') + 1, 'is_active' => true]);

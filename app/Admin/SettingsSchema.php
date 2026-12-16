@@ -21,6 +21,13 @@ class SettingsSchema
                 'trial.notify_days_before' => ['Notify owner N days before trial expiry', 'int', 2],
                 'trial.notify_ai_remaining' => ['Notify when N AI generations remain', 'int', 1],
             ],
+            'Google reviews' => [
+                'google.free_ai_replies_per_month' => ['Free AI review replies per business account per month (after that, AI credits of an active plan are used)', 'int', 30],
+                'google.reply_uses_plan_credits' => ['When free replies are used up, use the AI credits of an active plan', 'bool', true],
+                'google.reply_default_language' => ['Reply language for rating-only reviews (code, e.g. en, hi, gu)', 'string', 'en'],
+                'google.first_sync_pages' => ['Pages of 50 reviews read on the first sync of a profile', 'int', 10],
+                'google.sync_pages' => ['Pages of 50 reviews read on each scheduled sync', 'int', 2],
+            ],
             'Subscriptions' => [
                 'subscription.grace_days' => ['Grace period after failed auto-renewal (days)', 'int', 3],
                 'subscription.reminder_days' => ['Renewal reminder days before expiry (comma list)', 'intlist', [7, 3, 1]],

@@ -16,7 +16,7 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, Notifiable;
 
     protected $guarded = ['id', 'role', 'business_account_id', 'email_verified_at', 'activation_token', 'must_change_password', 'credentials_sent_at',
-        'terms_accepted_at', 'terms_accepted_ip', 'terms_accepted_user_agent'];
+        'terms_accepted_at', 'terms_accepted_ip', 'terms_accepted_user_agent', 'google_id'];
 
     protected $hidden = ['password', 'remember_token', 'activation_token'];
 
@@ -34,6 +34,18 @@ class User extends Authenticatable implements MustVerifyEmail
     public function businessAccount()
     {
         return $this->belongsTo(BusinessAccount::class);
+    }
+
+    /** Google accounts this user connected (the business may have more, connected by other users). */
+    public function googleAccounts()
+    {
+        return $this->hasMany(GoogleAccount::class);
+    }
+
+    /** Signed up with Google and never chose a password. */
+    public function hasPassword(): bool
+    {
+        return $this->password !== null && $this->password !== '';
     }
 
     public function isOwner(): bool

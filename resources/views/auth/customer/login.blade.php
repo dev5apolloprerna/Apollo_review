@@ -30,6 +30,26 @@
 </p>
 
 
+{{-- CONTINUE WITH GOOGLE: signs in, or creates the account on the first visit, and connects the Business Profile --}}
+
+@include('auth.partials.google-button', [
+    'postUrl' => route('google.popup'),
+    'fallbackUrl' => route('google.login'),
+    'label' => 'Continue with Google',
+])
+
+
+<p class="mr-google-note">
+
+    New here? Continue with Google — your account is created instantly and your
+    Google Business Profile reviews are connected. No signup form.
+
+</p>
+
+
+<div class="mr-or"><span>or sign in with email</span></div>
+
+
 <form method="POST"
       action="{{ route('login') }}"
       class="mr-form">
@@ -284,22 +304,6 @@
 </form>
 
 
-{{-- CUSTOMER REGISTRATION --}}
-
-<p class="mr-register-text">
-
-    New to My Reviews?
-
-    <a href="{{ route('register') }}"
-       class="mr-text-link">
-
-        Start your free trial
-
-    </a>
-
-</p>
-
-
 <div class="mr-divider"></div>
 
 
@@ -324,6 +328,17 @@
 </div>
 
 @endsection
+
+
+@push('styles')
+
+<style>
+    .mr-google-note { margin:.6rem 0 0; font-size:.82rem; color:#64748b; text-align:center; }
+    .mr-or { display:flex; align-items:center; gap:.75rem; margin:1.25rem 0; color:#94a3b8; font-size:.8rem; }
+    .mr-or::before, .mr-or::after { content:""; flex:1; height:1px; background:#e2e8f0; }
+</style>
+
+@endpush
 
 
 @push('scripts')

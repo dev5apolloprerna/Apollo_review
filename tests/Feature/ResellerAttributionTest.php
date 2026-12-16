@@ -9,16 +9,7 @@ use Tests\TestCase;
 
 class ResellerAttributionTest extends TestCase
 {
-    public function test_signup_with_referral_code_attributes_customer(): void
-    {
-        [$r] = $this->reseller();
-        $this->post('/signup', [
-            'name' => 'Asha', 'business_name' => 'Asha Salon', 'email' => 'asha@gmail.com', 'mobile' => '9898989898',
-            'password' => 'Password1234', 'password_confirmation' => 'Password1234', 'accept_terms' => 1, 'accept_privacy' => 1, 'referral_code' => $r->code,
-        ])->assertRedirect();
-        $u = User::where('email', 'asha@gmail.com')->first();
-        $this->assertSame($r->id, $u->businessAccount->currentReseller()->id);
-    }
+    // Signup with a referral is now covered by GoogleLoginAndReviewsTest::test_referral_cookie_is_attributed_on_google_signup.
 
     public function test_existing_customer_is_not_silently_reassigned(): void
     {

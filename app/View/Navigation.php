@@ -24,6 +24,11 @@ class Navigation
             'Home' => [
                 ['Dashboard', 'dashboard', [], null, '🏠'],
             ],
+            'Google reviews' => [
+                ['Google Reviews', 'google.reviews.index', [], null, '⭐'],
+                ['Unreplied Reviews', 'google.reviews.index', ['status' => 'unreplied'], null, '💭'],
+                ['Google Profiles', 'google.locations.index', [], null, '📍'],
+            ],
             'Set up' => [
                 ['Business Profiles', 'profiles.index', [], null, '🏢'],
                 ['QR Campaigns', 'campaigns.index', [], null, '📱'],

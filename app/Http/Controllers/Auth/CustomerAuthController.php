@@ -3,19 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\BusinessAccount;
 use App\Models\PolicyPage;
 use App\Models\User;
 use App\Services\PolicyService;
-use App\Services\Reseller\ResellerService;
 use App\Support\Brand;
-use App\Support\Mobile;
 use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -77,72 +72,10 @@ class CustomerAuthController extends Controller
         return redirect()->route('dashboard')->with('status', 'Your password is set. Welcome to '.Brand::NAME.'!');
     }
 
+    /** The signup form is replaced by "Continue with Google" on the login page (account is created on first Google sign-in). */
     public function showRegister(Request $request)
     {
-        return view('auth.customer.register', [
-            'ref' => $request->query('ref', $request->cookie('apollo_ref')),
-            'policies' => PolicyPage::requiredFor('signup'),
-        ]);
-    }
-
-    public function register(Request $request, PolicyService $policies, ResellerService $resellers)
-    {
-        // Same canonical format as reseller-added customers, so "+91 98…" and "98…" count as the same number.
-        $request->merge(['mobile' => Mobile::normalize($request->input('mobile'))]);
-        $data = $request->validate([
-            'name' => 'required|string|max:120',
-            'business_name' => 'required|string|max:160',
-            'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190|unique:users,email',
-            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
-            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
-            'accept_terms' => 'accepted',
-            'accept_privacy' => 'accepted',
-            'referral_code' => 'nullable|string|max:20',
-        ], [
-            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
-            'mobile.unique' => 'This mobile number is already registered.',
-            'accept_terms.accepted' => 'Please accept the Terms & Conditions to create your account.',
-            'accept_privacy.accepted' => 'Please confirm you have read the Privacy Policy.',
-        ]);
-
-        // Trial-abuse check: one trial per verified email / mobile; disposable patterns blocked by email:dns.
-        $user = DB::transaction(function () use ($data) {
-            $account = BusinessAccount::create(['name' => $data['business_name']]);
-            $user = new User(['name' => $data['name'], 'email' => strtolower($data['email']), 'mobile' => $data['mobile'], 'password' => $data['password']]);
-            $user->business_account_id = $account->id;
-            $user->role = 'owner';
-            $user->save();
-
-            return $user;
-        });
-        // Terms & Conditions: IP address, date/time and browser are stored on the user and per policy version.
-        $user->recordTermsAcceptance($request);
-        $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
-        $code = $data['referral_code'] ?: $request->cookie('apollo_ref');
-        if ($code) {
-            $resellers->attribute($user->businessAccount, $code, $data['referral_code'] ? 'referral_code' : 'referral_link', $request->ip());
-        }
-
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
-
-        // The verification email is sent straight away. A mail-server problem must not break signup:
-        // the account is kept and the customer can press "Resend verification email".
-        $sent = true;
-        try {
-            event(new Registered($user));
-        } catch (\Throwable $e) {
-            $sent = false;
-            Log::error('Verification email could not be sent at signup', ['user' => $user->id, 'email' => $user->email, 'error' => $e->getMessage()]);
-            report($e);
-        }
-
-        $redirect = redirect()->route('verification.notice')->withoutCookie('apollo_ref');
-
-        return $sent
-            ? $redirect->with('status', 'Account created. We have emailed a verification link to '.$user->email.'.')
-            : $redirect->withErrors(['email' => 'Your account was created, but we could not send the verification email just now. Please click "Resend verification email".'
-                .(config('app.debug') && isset($e) ? ' [Mail error: '.$e->getMessage().']' : '')]);
+        return redirect()->route('login', array_filter(['ref' => $request->query('ref')]))->with('status', 'Create your account in one step with "Continue with Google".');
     }
 
     public function logout(Request $request)

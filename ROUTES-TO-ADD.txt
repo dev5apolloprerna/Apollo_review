@@ -1,0 +1,8 @@
+1) routes/web.php — add this line right below the existing /auth/google/callback route:
+
+Route::post('/auth/google/popup', [GoogleAuthController::class, 'popupLogin'])->middleware(['guest:web', 'throttle:20,1'])->name('google.popup');
+
+
+2) routes/customer.php — inside the Route::prefix('google')->name('google.') group, right below the /connect route:
+
+        Route::post('/connect/popup', [GoogleAuthController::class, 'popupConnect'])->middleware('throttle:10,1')->name('connect.popup');
