@@ -81,6 +81,10 @@ class SettingsSchema
                 'questionnaire.max_text_chars' => ['Maximum characters for text answers', 'int', 500],
                 'questionnaire.auto_apply_default_template' => ['Automatically apply the default question template of a business\'s industry / category / services to new questionnaires', 'bool', true],
             ],
+            'WhatsApp' => [
+                'whatsapp.monthly_limit' => ['WhatsApp review messages per business account per month (Meta charges you for each)', 'int', 100],
+                'whatsapp.show_error_details' => ['Show businesses the real reason when a WhatsApp message fails (turn OFF after setup is finished)', 'bool', true],
+            ],
             'Security & retention' => [
                 'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],
                 'abuse.register_per_ip_per_hour' => ['Signup attempts allowed per IP per hour', 'int', 30],

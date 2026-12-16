@@ -25,6 +25,7 @@
             <a class="btn-secondary btn-sm" href="{{ route('campaigns.qr', [$campaign, 'pdf']) }}">PDF poster</a>
             <a class="btn-secondary btn-sm" href="{{ route('campaigns.artwork', $campaign) }}">Print artwork</a>
         </div>
+        @if ($campaign->status === 'active' && $current)<a href="{{ route('whatsapp.index', ['campaign' => $campaign->id]) }}" class="btn mt-3 w-full bg-emerald-700 text-white">Send on WhatsApp</a>@endif
         <div class="mt-3 flex justify-center gap-3 text-sm"><a href="{{ $campaign->publicUrl() }}" target="_blank" class="text-brand-700">Test QR ↗</a><a href="{{ route('stand.preview', $campaign) }}" class="text-brand-700">Order Acrylic Stand</a></div>
     </div>
 

@@ -35,6 +35,7 @@ class Navigation
                 ['Questions & Rating Flow', 'questionnaire.index', [], null, '❓'],
             ],
             'Reviews & feedback' => [
+                ['WhatsApp Clients', 'whatsapp.clients', [], null, '📲'],
                 ['Feedback & Reviews', 'feedback.index', [], null, '💬'],
                 ['Poor Ratings to Fix', 'feedback.index', ['rating' => 'poor'], null, '⚠️'],
                 ['AI Review Drafts', 'feedback.drafts', [], null, '✍️'],
@@ -89,7 +90,7 @@ class Navigation
 
         return [
             'Overview' => [['Dashboard', 'admin.dashboard'], ['My Profile & Password', 'admin.profile']],
-            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Feedback & Reviews', 'admin.feedback.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
+            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Feedback & Reviews', 'admin.feedback.index', [], 'customers.view'], ['WhatsApp Clients', 'admin.whatsapp.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
                 ['Customer Subscriptions', 'admin.subscriptions.index', [], 'customers.view'], ['Subscription Extensions', 'admin.extensions.index', [], 'customers.view'], ['Complimentary', 'admin.complimentary.index', [], 'customers.view']],
             'Catalogue' => [$m('industries', 'Industries') + [3 => 'cms.manage'], $m('question_templates', 'Question Templates') + [3 => 'cms.manage'], ['AI Management', 'admin.ai.index', [], 'ai.manage'],
                 $m('plans', 'Subscription Plans') + [3 => 'plans.manage'], $m('ai_packages', 'AI Packages') + [3 => 'plans.manage'], $m('coupons', 'Coupons') + [3 => 'plans.manage'],

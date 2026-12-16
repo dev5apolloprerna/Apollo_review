@@ -39,6 +39,7 @@ Route::middleware(['auth:admin', 'noindex'])->group(function () {
             Route::get('/customers/{account}', [Admin\CustomerController::class, 'show'])->name('customers.show');
             Route::get('/campaigns', [Admin\CustomerController::class, 'campaigns'])->name('campaigns.index');
             Route::get('/business-profiles', [Admin\CustomerController::class, 'profiles'])->name('profiles.index');
+            Route::get('/whatsapp-clients', [Admin\WhatsappController::class, 'index'])->name('whatsapp.index');
             Route::get('/feedback', [Admin\FeedbackController::class, 'index'])->name('feedback.index');
             Route::get('/feedback/{session}', [Admin\FeedbackController::class, 'show'])->name('feedback.show');
             Route::get('/subscriptions', [Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');

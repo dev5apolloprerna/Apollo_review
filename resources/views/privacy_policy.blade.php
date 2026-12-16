@@ -41,6 +41,9 @@ footer{text-align:center;color:#6b7280;font-size:14px;padding:0 0 32px}
     <h3>d) Information you enter</h3>
     <p>Reply settings for each business profile (SEO keywords, tone, signature), AI-drafted replies, replies you edit and post, and an activity log of drafts generated and replies posted or deleted.</p>
 
+    <h3>WhatsApp review requests</h3>
+    <p>When a business shares its review link, it gives us its client's name and mobile number. We store them with the date, the link type, the delivery status and whether the link was opened, and send them to Meta (WhatsApp) to deliver the message. The business can delete a client at any time. A client can reply STOP to receive no more messages; we keep the number only to respect that request.</p>
+
     <h3>e) Technical information</h3>
     <p>Session data needed to keep you signed in, including your IP address and browser user agent, and standard server and error logs.</p>
 
