@@ -19,6 +19,12 @@ class PagesController extends Controller
     
      public function termscondition()
     {
+        // One set of terms: once the real Terms and Conditions are published (Admin -> Policies), this old address shows them.
+        $terms = \App\Models\PolicyPage::where('slug', 'terms-and-conditions')->where('is_published', true)->with('currentVersion')->first();
+        if ($terms?->currentVersion && ! str_contains($terms->currentVersion->content, 'Draft template')) {
+            return redirect()->route('policy', 'terms-and-conditions');
+        }
+
         return view('terms-of-services');
     } 
 }

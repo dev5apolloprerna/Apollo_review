@@ -25,15 +25,18 @@
                     <p class="muted">{{ collect([$p->city, $p->state])->filter()->implode(', ') ?: 'No address' }} · {{ $p->products_services_count }} products/services · Google link {{ $p->google_review_url ? 'added' : 'missing' }}</p>
                 </div>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 @php $setupStep = \App\Http\Controllers\Customer\OnboardingController::profileNextStep($p); @endphp
                 @if ($setupStep < 6)
                     <a href="{{ route('business.setup.show', [$p, $setupStep]) }}" class="btn-primary btn-sm">Continue setup (step {{ $setupStep }} of 6)</a>
                 @endif
+                <button type="button" @click="$refs.share.showModal()" class="btn btn-sm bg-emerald-700 text-white">Share review link</button>
                 <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
                 <button type="button" @click="confirmDelete = !confirmDelete" class="btn-secondary btn-sm text-rose-600">Delete</button>
             </div>
         </div>
+
+        @include('customer.profiles._share', ['p' => $p, 'share' => $share[$p->id]])
 
         <form x-show="confirmDelete" x-cloak method="POST" action="{{ route('profiles.destroy', $p) }}" class="mt-4 space-y-2 rounded-lg bg-rose-50 p-4 text-sm text-rose-800">
             @csrf @method('DELETE')

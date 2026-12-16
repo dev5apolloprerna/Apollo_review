@@ -80,6 +80,9 @@ class BusinessDeletionService
             $profile->productsServices()->delete();
             BusinessFiles::deleteLogo($profile);
             $this->removeEmptyFolder($profile);
+            // WhatsApp messages of this profile, then clients who only belonged to it (STOP requests are kept).
+            \App\Models\WhatsappMessage::where('business_profile_id', $profile->id)->delete();
+            \App\Models\WhatsappClient::where('business_account_id', $profile->business_account_id)->whereNull('opted_out_at')->doesntHave('messages')->delete();
             $profile->forceDelete();
             $this->audit->log('business_profile.deleted', $profile, $before + ['deleted' => $counts], null, $reason);
 
@@ -106,6 +109,8 @@ class BusinessDeletionService
                     'remember_token' => null,
                 ])->saveQuietly();
             }
+            \App\Models\WhatsappClient::where('business_account_id', $account->id)->whereNull('opted_out_at')->delete();
+            \App\Models\WhatsappClient::where('business_account_id', $account->id)->update(['name' => 'Removed']); // STOP requests stay valid
             \App\Models\BusinessApiKey::where('business_account_id', $account->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             // Status "deleted" (not a database delete): orders, invoices, subscriptions and commissions all point at
             // this account and must keep showing the customer's name in finance reports. The customer list hides it.

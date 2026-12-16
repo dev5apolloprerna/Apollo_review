@@ -47,6 +47,9 @@ Route::controller(SiteController::class)->group(function () {
 /*
 | Public QR review experience — no login. Rate-limited; AI endpoint has its own stricter limiter.
 */
+// Button in the WhatsApp review message
+Route::get('/w/{token}', \App\Http\Controllers\Public\WhatsappLinkController::class)->where('token', '[a-z0-9]{14}')->middleware(['throttle:public-qr', 'noindex'])->name('whatsapp.link');
+
 Route::prefix('r/{publicId}')->middleware(['throttle:public-qr', 'noindex'])->controller(PublicQrController::class)->name('qr.')->group(function () {
     Route::get('/', 'show')->name('show');
     Route::post('/session', 'start')->name('start');

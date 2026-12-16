@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Models\PolicyPage;
 use App\Services\AuditLogger;
 use App\Services\PolicyService;
+use App\Support\PolicyDrafts;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -19,9 +20,12 @@ class PolicyController extends Controller
         return view('admin.policies.index', ['policies' => PolicyPage::with('currentVersion')->orderBy('sort_order')->get(), 'pages' => self::PAGES]);
     }
 
-    public function edit(PolicyPage $policy)
+    public function edit(Request $request, PolicyPage $policy)
     {
-        return view('admin.policies.edit', ['policy' => $policy->load('versions', 'currentVersion')]);
+        $hasDraft = PolicyDrafts::exists($policy->slug);
+        $draft = $hasDraft && $request->boolean('draft') ? PolicyDrafts::render($policy->slug) : null;
+
+        return view('admin.policies.edit', ['policy' => $policy->load('versions', 'currentVersion'), 'hasDraft' => $hasDraft, 'draft' => $draft]);
     }
 
     public function update(Request $request, PolicyPage $policy)
@@ -38,6 +42,9 @@ class PolicyController extends Controller
     public function publish(Request $request, PolicyPage $policy, PolicyService $service)
     {
         $data = $request->validate(['content' => 'required|string|max:200000', 'effective_date' => 'required|date', 'requires_reacceptance' => 'boolean']);
+        if (str_contains($data['content'], PolicyDrafts::MARKER)) {
+            throw ValidationException::withMessages(['content' => 'Fill in every [ADD …] detail before publishing. You can save them once in Website pages → Site identity & footer.']);
+        }
         $v = $service->publishVersion($policy, $data['content'], $data['effective_date'], $request->boolean('requires_reacceptance'));
 
         return back()->with('status', "Version {$v->version} published.");
