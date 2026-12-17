@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\ResellerAuthController;
 use App\Http\Controllers\Reseller;
+use App\Http\Middleware\EnsureTermsAccepted;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,11 +24,15 @@ Route::middleware('guest:reseller')->controller(ResellerAuthController::class)->
 Route::middleware(['auth:reseller', 'noindex'])->group(function () {
     Route::post('/logout', [ResellerAuthController::class, 'logout'])->name('logout');
     Route::get('/pending', [ResellerAuthController::class, 'pending'])->name('pending');
-    // First login with the emailed temporary password → must set own password + accept reseller terms.
+    // First login with the emailed temporary password → must set own password.
     Route::get('/welcome', [ResellerAuthController::class, 'showFirstLogin'])->name('first-login');
     Route::put('/welcome', [ResellerAuthController::class, 'firstLogin'])->middleware('throttle:5,10')->name('first-login.update');
 
-    Route::middleware('reseller.active')->group(function () {
+    // Terms & Conditions: asked after the password step, before any other page of the portal.
+    Route::get('/accept-terms', [ResellerAuthController::class, 'showTerms'])->name('terms.show');
+    Route::post('/accept-terms', [ResellerAuthController::class, 'acceptTerms'])->middleware('throttle:10,10')->name('terms.accept');
+
+    Route::middleware(['reseller.active', EnsureTermsAccepted::class.':reseller'])->group(function () {
         Route::get('/dashboard', [Reseller\DashboardController::class, 'index'])->name('dashboard');
 
         Route::get('/customers', [Reseller\CustomerController::class, 'index'])->name('customers.index');
@@ -59,12 +64,17 @@ Route::middleware(['auth:reseller', 'noindex'])->group(function () {
         Route::get('/customer-payments/{order}/pay', [Reseller\CustomerPaymentController::class, 'pay'])->name('customer-payments.pay');
         Route::post('/customer-payments/{order}/callback', [Reseller\CustomerPaymentController::class, 'callback'])->name('customer-payments.callback');
 
+        // WhatsApp message packages the reseller buys for a customer (paid on the same payment pages).
+        Route::get('/whatsapp-packages', [Reseller\WhatsappPackageController::class, 'index'])->name('whatsapp.index');
+        Route::get('/customers/{account}/whatsapp', [Reseller\WhatsappPackageController::class, 'show'])->whereNumber('account')->name('customers.whatsapp');
+        Route::post('/customers/{account}/whatsapp', [Reseller\WhatsappPackageController::class, 'store'])->whereNumber('account')->middleware('throttle:20,10')->name('customers.whatsapp.store');
+
         Route::get('/referral', [Reseller\DashboardController::class, 'referral'])->name('referral');
         Route::get('/referral/qr.png', [Reseller\DashboardController::class, 'referralQr'])->name('referral.qr');
         Route::get('/subscriptions', [Reseller\SalesController::class, 'subscriptions'])->name('subscriptions');
         Route::get('/subscriptions/expiring', [Reseller\SalesController::class, 'expiring'])->name('expiring');
         Route::get('/renewals', [Reseller\SalesController::class, 'renewals'])->name('renewals');
-        Route::get('/sales/{type}', [Reseller\SalesController::class, 'sales'])->whereIn('type', ['additional_qr', 'ai_package', 'acrylic_stand'])->name('sales');
+        Route::get('/sales/{type}', [Reseller\SalesController::class, 'sales'])->whereIn('type', ['additional_qr', 'ai_package', 'whatsapp_package', 'acrylic_stand'])->name('sales');
         Route::get('/orders', [Reseller\SalesController::class, 'orders'])->name('orders');
         Route::get('/pricing', [Reseller\SalesController::class, 'pricing'])->name('pricing');
 

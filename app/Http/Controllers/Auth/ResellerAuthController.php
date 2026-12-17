@@ -8,6 +8,7 @@ use App\Models\ResellerUser;
 use App\Services\PolicyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -41,31 +42,61 @@ class ResellerAuthController extends Controller
         return redirect()->intended(route('reseller.dashboard'));
     }
 
-    /** First sign-in with the emailed temporary password: choose own password + accept reseller agreement. */
+    /** First sign-in with the emailed temporary password: choose own password. The terms page comes right after. */
     public function showFirstLogin(Request $request)
     {
         if (! $request->user('reseller')->must_change_password) {
             return redirect()->route('reseller.dashboard');
         }
 
-        return view('auth.reseller.first-login', ['policies' => PolicyPage::requiredFor('reseller_signup')]);
+        return view('auth.reseller.first-login');
     }
 
-    public function firstLogin(Request $request, PolicyService $policies)
+    public function firstLogin(Request $request)
     {
         $user = $request->user('reseller');
         abort_unless($user->must_change_password, 403);
         $request->validate([
             'current_password' => 'required|current_password:reseller',
             'password' => ['required', 'confirmed', 'different:current_password', PasswordRule::min(10)->letters()->numbers()],
-            'accept_agreement' => 'accepted', 'accept_privacy' => 'accepted',
         ], ['password.different' => 'Choose a new password — not the temporary one from the email.']);
 
         $user->forceFill(['password' => Hash::make($request->password), 'must_change_password' => false, 'remember_token' => Str::random(60)])->save();
-        $policies->recordRequired('reseller', $user->id, 'reseller_signup', $request->ip());
         $request->session()->regenerate();
 
         return redirect()->route('reseller.dashboard')->with('status', 'Welcome! Your password has been set.');
+    }
+
+    /** Terms & Conditions on the first login, and again after an update that requires it (see EnsureTermsAccepted). */
+    public function showTerms(Request $request, PolicyService $policies)
+    {
+        $user = $request->user('reseller');
+        if ($user->must_change_password) {
+            return redirect()->route('reseller.first-login');
+        }
+        $updated = $user->terms_accepted_at ? $policies->pendingReacceptance('reseller', $user->id, 'reseller_signup') : null;
+        if ($updated?->isEmpty()) {
+            return redirect()->intended(route('reseller.dashboard'));
+        }
+
+        return view('auth.reseller.terms', ['policies' => PolicyPage::requiredFor('reseller_signup')->load('currentVersion'), 'updated' => $updated?->pluck('id')->all() ?? []]);
+    }
+
+    public function acceptTerms(Request $request, PolicyService $policies)
+    {
+        $user = $request->user('reseller');
+        if ($user->must_change_password) {
+            return redirect()->route('reseller.first-login');
+        }
+        $request->validate(['accept_terms' => 'accepted'], ['accept_terms.accepted' => 'Please accept the Terms & Conditions to continue.']);
+        if (! $user->terms_accepted_at || $policies->pendingReacceptance('reseller', $user->id, 'reseller_signup')->isNotEmpty()) {
+            DB::transaction(function () use ($user, $request, $policies) {
+                $user->recordTermsAcceptance($request);
+                $policies->recordRequired('reseller', $user->id, 'reseller_signup', $request->ip(), $request->userAgent());
+            });
+        }
+
+        return redirect()->intended(route('reseller.dashboard'))->with('status', 'Thank you. Your acceptance of the Terms & Conditions has been recorded.');
     }
 
     public function pending(Request $request)

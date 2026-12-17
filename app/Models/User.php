@@ -2,18 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsTermsAcceptance;
 use App\Notifications\VerifyEmailAddress;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
 
 /** Business customer owner or customer staff. Authenticates only on the "web" guard. */
 class User extends Authenticatable implements MustVerifyEmail
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, RecordsTermsAcceptance;
 
     protected $guarded = ['id', 'role', 'business_account_id', 'email_verified_at', 'activation_token', 'must_change_password', 'credentials_sent_at',
         'terms_accepted_at', 'terms_accepted_ip', 'terms_accepted_user_agent', 'google_id'];
@@ -66,20 +66,5 @@ class User extends Authenticatable implements MustVerifyEmail
         Log::info('Verification email handed to mail server', [
             'user' => $this->id, 'email' => $this->email, 'ms' => (int) round((microtime(true) - $start) * 1000),
         ]);
-    }
-
-    /** Proof of Terms & Conditions acceptance: date/time, IP address and browser. */
-    public function recordTermsAcceptance(Request $request): void
-    {
-        $this->forceFill([
-            'terms_accepted_at' => now(),
-            'terms_accepted_ip' => $request->ip(),
-            'terms_accepted_user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-        ])->save();
-    }
-
-    public function hasAcceptedTerms(): bool
-    {
-        return $this->terms_accepted_at !== null;
     }
 }

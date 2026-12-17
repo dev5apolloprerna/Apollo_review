@@ -29,7 +29,7 @@ class ReportCatalog
             'sales_register' => 'Sales register (invoice + line level)', 'b2b_sales' => 'B2B sales', 'b2c_sales' => 'B2C sales',
             'gst_summary' => 'GST summary (GSTR-1 / 3B support)', 'hsn_summary' => 'HSN/SAC summary', 'state_wise' => 'State-wise sales',
             'subscription_revenue' => 'Subscription revenue', 'physical_sales' => 'Physical product sales', 'additional_qr_sales' => 'Additional QR sales',
-            'ai_sales' => 'Additional AI sales', 'payments' => 'Payment transactions & gateway deductions', 'settlements' => 'Settlement reports',
+            'ai_sales' => 'Additional AI sales', 'whatsapp_sales' => 'WhatsApp package sales', 'payments' => 'Payment transactions & gateway deductions', 'settlements' => 'Settlement reports',
             'refunds' => 'Refund report', 'credit_notes' => 'Credit note report', 'expenses' => 'Expense report', 'ai_expenses' => 'AI API expenses',
             'profitability' => 'Profitability', 'resellers' => 'Reseller list', 'reseller_customers' => 'Reseller customers',
             'reseller_sales' => 'Reseller sales', 'reseller_renewals' => 'Reseller renewals', 'reseller_commissions' => 'Reseller commissions',
@@ -61,6 +61,7 @@ class ReportCatalog
             'physical_sales' => $byItem(['acrylic_stand', 'shipping']),
             'additional_qr_sales' => $byItem(['additional_qr']),
             'ai_sales' => $byItem(['ai_package']),
+            'whatsapp_sales' => $byItem(['whatsapp_package']),
             'payments' => ['Payments' => Payment::whereBetween('created_at', [$from, $to])->with('order')->get()->map(fn ($p) => [
                 'Transaction ID' => $p->gateway_payment_id, 'Gateway order ID' => $p->gateway_order_id, 'Order' => $p->order?->number, 'Payment date' => $p->captured_at?->format('Y-m-d'),
                 'Method' => $p->method, 'Status' => $p->status, 'Amount' => $p->amount / 100, 'Gateway fee' => ($p->gateway_fee ?? 0) / 100,

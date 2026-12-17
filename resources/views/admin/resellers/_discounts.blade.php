@@ -1,10 +1,10 @@
 {{--
   Product-wise reseller discount table.
-  Expects: $products (['plan'=>..., 'ai_package'=>..., 'physical_product'=>...]), $discounts (keyed "type:id").
+  Expects: $products (['plan'=>..., 'ai_package'=>..., 'whatsapp_package'=>..., 'physical_product'=>...]), $discounts (keyed "type:id").
   Value blank = no reseller-specific discount for that product (generic Commission Rules apply).
 --}}
 @php
-    $groups = ['plan' => 'Subscription plans (new, renewal & additional QR)', 'ai_package' => 'AI generation packages', 'physical_product' => 'Acrylic stand'];
+    $groups = ['plan' => 'Subscription plans (new, renewal & additional QR)', 'ai_package' => 'AI generation packages', 'whatsapp_package' => 'WhatsApp message packages', 'physical_product' => 'Acrylic stand'];
     $price = fn ($p) => inr($p->offer_price ?? $p->regular_price ?? $p->price ?? 0);
 @endphp
 <div class="overflow-x-auto">

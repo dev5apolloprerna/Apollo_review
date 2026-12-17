@@ -1,4 +1,4 @@
-{{-- "Share review link" popup of one business profile. $p: profile, $share: ['campaign' => ?, 'google' => bool] --}}
+{{-- "Share review link" popup of one business profile. $p: profile, $share: ['campaign' => ?, 'google' => bool], $credits: WhatsappCredits::customerSummary() --}}
 @php
     $bag = $errors->getBag('whatsapp');
     $mine = (int) old('share_profile') === $p->id && $bag->any();
@@ -13,6 +13,8 @@
         @if (! $share['campaign'])
             <p class="mt-4 text-sm">This business needs an active QR campaign with a running plan before you can send its review link.</p>
             <a href="{{ route('campaigns.index') }}" class="btn-primary mt-4">Go to QR campaigns</a>
+        @elseif (! $credits['can_send'])
+            <div class="mt-4">@include('shared.whatsapp-empty')</div>
         @else
         <form method="POST" action="{{ route('whatsapp.send', $p) }}" class="mt-4 space-y-4" x-data="{ sending: false }" @submit="sending = true">@csrf
             <input type="hidden" name="share_profile" value="{{ $p->id }}">
@@ -30,6 +32,7 @@
             <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" value="1" required class="mt-1 rounded"> <span>This client agreed to get this message on WhatsApp.</span></label>
             @if ($mine && $bag->has('consent'))<p class="text-xs text-red-600">{{ $bag->first('consent') }}</p>@endif
             <button class="btn w-full bg-emerald-700 text-white disabled:opacity-50" :disabled="sending" x-text="sending ? 'Sending…' : 'Send on WhatsApp'">Send on WhatsApp</button>
+            <p class="help">Uses 1 message credit when WhatsApp accepts the message.{{ $credits['partner'] ? '' : ' You have '.number_format($credits['available']).' left.' }}</p>
             <p class="help">Ask every client, not only happy ones, and never offer a gift or discount for a review.</p>
         </form>
         @endif

@@ -10,7 +10,7 @@
 $sections = [
     'Cash & channels' => ['Gross collections (cash)' => $d['gross_collections'], 'Reseller wallet funding (advance, not sales)' => $d['wallet_funding'], 'Direct customer sales' => $d['direct_sales'],
         'Reseller-associated customer sales' => $d['reseller_associated_sales'], 'Wholesale reseller sales' => $d['wholesale_sales']],
-    'Sales by product (invoiced, incl. GST)' => ['Subscriptions' => $d['subscription_sales'], 'Additional QR' => $d['additional_qr_sales'], 'AI allowances' => $d['ai_sales'], 'Physical products' => $d['physical_sales'], 'Discounts' => $d['discounts']],
+    'Sales by product (invoiced, incl. GST)' => ['Subscriptions' => $d['subscription_sales'], 'Additional QR' => $d['additional_qr_sales'], 'AI allowances' => $d['ai_sales'], 'WhatsApp packages' => $d['whatsapp_sales'], 'Physical products' => $d['physical_sales'], 'Discounts' => $d['discounts']],
     'GST' => ['Taxable sales (net of credit notes)' => $d['taxable_sales'], 'CGST' => $d['cgst'], 'SGST/UTGST' => $d['sgst'], 'IGST' => $d['igst'], 'Output GST' => $d['output_gst'],
         'Eligible input GST recorded' => $d['eligible_itc'], 'Estimated net GST payable' => $d['net_gst_estimate']],
     'Refunds & gateway' => ['Refunds' => $d['refunds'], 'Credit notes' => $d['credit_notes'], 'Gateway fees' => $d['gateway_fees'], 'GST on gateway fees' => $d['gateway_fee_gst'], 'Bank settlements' => $d['settled'], 'Pending settlements' => $d['pending_settlement']],

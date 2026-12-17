@@ -5,7 +5,7 @@
 <p class="muted">Pricing profile: {{ $reseller->pricingProfile?->name ?? 'Not assigned' }}. Prices include GST. Set by Apollo Infotech.</p>
 
 @php
-    $name = fn ($type, $id) => match ($type) { 'plan' => $plans[$id]->name ?? '#'.$id, 'ai_package' => $packages[$id]->name ?? '#'.$id, default => $products[$id]->name ?? '#'.$id };
+    $name = fn ($type, $id) => match ($type) { 'plan' => $plans[$id]->name ?? '#'.$id, 'ai_package' => $packages[$id]->name ?? '#'.$id, 'whatsapp_package' => $whatsappPackages[$id]->name ?? '#'.$id, default => $products[$id]->name ?? '#'.$id };
 @endphp
 
 @if ($reseller->commission_enabled && $discounts->isNotEmpty())

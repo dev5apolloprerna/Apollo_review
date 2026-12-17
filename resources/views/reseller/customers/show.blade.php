@@ -9,6 +9,7 @@
             <a href="{{ route('reseller.customers.feedback', $account->id) }}" class="btn-secondary">⭐ Reviews & answers</a>
         @endif
         <a href="{{ route('reseller.customers.pay', $account->id) }}" class="btn-secondary">Pay subscription / renewal</a>
+        <a href="{{ route('reseller.customers.whatsapp', $account->id) }}" class="btn-secondary">WhatsApp package</a>
         @if (current_reseller()->wallet_enabled)<a href="{{ route('reseller.purchase.form', $account->id) }}" class="btn-secondary">Purchase with wallet</a>@endif
     </div>
 </div>

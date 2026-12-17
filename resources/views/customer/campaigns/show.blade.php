@@ -25,12 +25,13 @@
             <a class="btn-secondary btn-sm" href="{{ route('campaigns.qr', [$campaign, 'pdf']) }}">PDF poster</a>
             <a class="btn-secondary btn-sm" href="{{ route('campaigns.artwork', $campaign) }}">Print artwork</a>
         </div>
-        @if ($campaign->status === 'active' && $current)<a href="{{ route('whatsapp.index', ['campaign' => $campaign->id]) }}" class="btn mt-3 w-full bg-emerald-700 text-white">Send on WhatsApp</a>@endif
+        @if ($campaign->status === 'active' && $current)<a href="{{ route('profiles.index') }}" class="btn mt-3 w-full bg-emerald-700 text-white">Send on WhatsApp</a>@endif
         <div class="mt-3 flex justify-center gap-3 text-sm"><a href="{{ $campaign->publicUrl() }}" target="_blank" class="text-brand-700">Test QR ↗</a><a href="{{ route('stand.preview', $campaign) }}" class="text-brand-700">Order Acrylic Stand</a></div>
     </div>
 
     <div class="card lg:col-span-2">
         <h2 class="h2">Subscription</h2>
+        @include('customer.partials.managed-plan', ['c' => $campaign])
         @if ($subscription)
             <dl class="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                 <div><dt class="muted">Plan</dt><dd class="font-semibold">{{ $subscription->snapshot('name') }}</dd></div>
@@ -38,11 +39,11 @@
                 <div><dt class="muted">Expires</dt><dd class="font-semibold">{{ $subscription->expires_at?->format('d M Y') }}</dd></div>
                 <div><dt class="muted">AI drafts left</dt><dd class="font-semibold">{{ $subscription->aiRemaining() }} / {{ $subscription->ai_allowance }}</dd></div>
             </dl>
-        @else
+        @elseif (! $campaign->plan_managed)
             <p class="muted mt-2">No subscription yet for this QR campaign.</p>
         @endif
         <div class="mt-6 flex flex-wrap gap-2">
-            <a href="{{ route('checkout', ['plan' => 'pick', 'campaign' => $campaign->id]) }}" class="btn-primary">{{ $subscription && ! $subscription->is_trial ? 'Renew Now' : 'Upgrade Now' }}</a>
+            <a href="{{ route('checkout', ['plan' => 'pick', 'campaign' => $campaign->id]) }}" class="{{ $campaign->plan_managed && $campaign->plan_running ? 'btn-secondary' : 'btn-primary' }}">{{ $campaign->plan_managed ? 'Buy a plan yourself' : ($subscription && ! $subscription->is_trial ? 'Renew Now' : 'Upgrade Now') }}</a>
             @if ($current && ! $current->is_trial)<a href="{{ route('buy.ai') }}" class="btn-secondary">Buy more AI drafts</a>@endif
         </div>
 

@@ -14,7 +14,7 @@
         @endforeach
         <tr class="border-t font-semibold"><td class="pt-2">Total payable</td><td class="pt-2 text-right">{{ inr($order->total_amount) }}</td></tr>
     </table>
-    <p class="help mt-3">The subscription is activated only after the payment is verified. The tax invoice is issued to your billing details.</p>
+    <p class="help mt-3">{{ $order->items->contains('item_type', 'whatsapp_package') ? 'The WhatsApp messages are added to this customer' : 'The subscription is activated' }} only after the payment is verified. The tax invoice is issued to your billing details.</p>
     <button id="pay" class="btn mt-6 w-full bg-emerald-700 text-white">Pay securely</button>
     <a href="{{ route('reseller.customers.show', $order->business_account_id) }}" class="mt-3 block text-center text-sm text-slate-500 underline">Cancel</a>
     <form id="cb" method="POST" action="{{ $callback }}">@csrf<input type="hidden" name="razorpay_payment_id"><input type="hidden" name="razorpay_order_id"><input type="hidden" name="razorpay_signature"></form>
@@ -24,7 +24,7 @@
 <script>
 document.getElementById('pay').onclick = () => new Razorpay({
     key: @js($checkout['key']), order_id: @js($checkout['order_id']), amount: @js($checkout['amount']), currency: 'INR', name: 'Apollo Review',
-    description: @js('Subscription for '.($order->businessAccount?->name ?? 'customer')),
+    description: @js(($order->items->contains('item_type', 'whatsapp_package') ? 'WhatsApp package for ' : 'Subscription for ').($order->businessAccount?->name ?? 'customer')),
     prefill: { name: @js($user->name), email: @js($user->email) },
     handler: (r) => { const f = document.getElementById('cb'); for (const k of ['razorpay_payment_id','razorpay_order_id','razorpay_signature']) f.elements[k].value = r[k]; f.submit(); },
 }).open();

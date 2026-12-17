@@ -18,6 +18,7 @@ use App\Services\Reseller\WalletService;
 use App\Services\Subscription\EntitlementService;
 use App\Services\Tax\TaxService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Maatwebsite\Excel\Facades\Excel;
 
 class WalletController extends Controller
@@ -91,6 +92,7 @@ class WalletController extends Controller
         return view('reseller.purchase', [
             'account' => $acc, 'campaigns' => $acc->campaigns->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))),
             'prices' => $prices, 'plans' => SubscriptionPlan::whereIn('id', $prices->where('item_type', 'plan')->pluck('item_id'))->where('reseller_eligible', true)->get(),
+            'whatsappPackages' => \App\Models\WhatsappPackage::onSale()->where('reseller_eligible', true)->whereIn('id', $prices->where('item_type', 'whatsapp_package')->pluck('item_id'))->get(),
             'packages' => AiAllowancePackage::whereIn('id', $prices->where('item_type', 'ai_package')->pluck('item_id'))->get(),
             'balance' => app(WalletService::class)->balance($r),
         ]);
@@ -99,11 +101,24 @@ class WalletController extends Controller
     public function purchase(Request $request, int $account, WalletPurchaseService $service)
     {
         abort_unless(current_reseller()->ownsCustomer($account), 404);
-        $data = $request->validate(['type' => 'required|in:plan,ai_package', 'item_id' => 'required|integer', 'campaign_id' => 'required|integer', 'confirm' => 'accepted']);
-        $cart = $data['type'] === 'plan'
-            ? [['type' => 'plan', 'plan_id' => $data['item_id'], 'campaign_id' => $data['campaign_id']]]
-            : [['type' => 'ai_package', 'package_id' => $data['item_id'], 'campaign_id' => $data['campaign_id']]];
-        $order = $service->purchase(current_reseller(), BusinessAccount::findOrFail($account), $cart);
+        $data = $request->validate(['type' => 'required|in:plan,ai_package,whatsapp_package', 'item_id' => 'required|integer',
+            'campaign_id' => 'exclude_if:type,whatsapp_package|required|integer', 'confirm' => 'accepted', 'form_token' => 'required|string|max:40']);
+        // The wallet is charged at once, so the same form must never be processed twice (double click, page refresh).
+        $once = 'wallet-purchase:'.current_reseller()->id.':'.$data['form_token'];
+        if (! Cache::add($once, true, now()->addDay())) {
+            return redirect()->route('reseller.customers.show', $account)->with('warning', 'This purchase was already submitted. Please check the orders below.');
+        }
+        $cart = match ($data['type']) {
+            'plan' => [['type' => 'plan', 'plan_id' => $data['item_id'], 'campaign_id' => $data['campaign_id']]],
+            'ai_package' => [['type' => 'ai_package', 'package_id' => $data['item_id'], 'campaign_id' => $data['campaign_id']]],
+            'whatsapp_package' => [['type' => 'whatsapp_package', 'whatsapp_package_id' => $data['item_id']]],
+        };
+        try {
+            $order = $service->purchase(current_reseller(), BusinessAccount::findOrFail($account), $cart);
+        } catch (\Throwable $e) {
+            Cache::forget($once); // nothing was charged: the same form may be corrected and sent again
+            throw $e;
+        }
 
         return redirect()->route('reseller.customers.show', $account)->with('status', 'Purchase complete ('.$order->number.'). The customer\'s entitlement is active.');
     }

@@ -37,7 +37,18 @@ class CheckoutController extends Controller
             return [['type' => 'ai_package', 'package_id' => (int) $request->query('package'), 'campaign_id' => (int) $request->query('campaign')]];
         }
 
+        if ($request->filled('whatsapp_package')) {
+            return [['type' => 'whatsapp_package', 'whatsapp_package_id' => (int) $request->query('whatsapp_package')]];
+        }
+
         return [];
+    }
+
+    /** Own purchases only. An order the reseller placed for this business does not exist for the business. */
+    private function ownOrder(Order $order): void
+    {
+        $this->own($order);
+        abort_unless($order->purchaser_type === 'customer', 404);
     }
 
     public function show(Request $request, CheckoutService $checkout, PricingService $pricing)
@@ -108,7 +119,7 @@ class CheckoutController extends Controller
 
     public function pay(Order $order, PaymentService $payments)
     {
-        $this->own($order);
+        $this->ownOrder($order);
         if ($order->status !== 'pending_payment') {
             return redirect()->route('orders.show', $order);
         }
@@ -123,7 +134,7 @@ class CheckoutController extends Controller
 
     public function callback(Request $request, Order $order, PaymentService $payments)
     {
-        $this->own($order);
+        $this->ownOrder($order);
         $data = $request->validate(['razorpay_payment_id' => 'required|string', 'razorpay_order_id' => 'required|string', 'razorpay_signature' => 'required|string']);
         $ok = $payments->handleCheckoutCallback($order, $data['razorpay_payment_id'], $data['razorpay_order_id'], $data['razorpay_signature']);
 
@@ -137,7 +148,7 @@ class CheckoutController extends Controller
 
     public function order(Order $order)
     {
-        $this->own($order);
+        $this->ownOrder($order);
 
         return view('customer.orders.show', ['order' => $order->load('items', 'invoice', 'physicalOrder.shipments', 'payments', 'refunds')]);
     }

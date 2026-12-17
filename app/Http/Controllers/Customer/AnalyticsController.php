@@ -85,12 +85,13 @@ class AnalyticsController extends Controller
         }, 'feedback-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv']);
     }
 
-    public function aiUsage(Request $request)
+    public function aiUsage(Request $request, \App\Services\Subscription\CustomerPlanVisibility $plans)
     {
         $account = current_business();
 
         return view('customer.ai-usage', [
-            'subscriptions' => Subscription::where('business_account_id', $account->id)->whereNotIn('status', ['pending_payment', 'cancelled'])->with('campaign')->latest('expires_at')->get(),
+            'subscriptions' => Subscription::where('business_account_id', $account->id)->whereNotIn('status', ['pending_payment', 'cancelled'])->with('campaign', 'purchases.order')->latest('expires_at')->get()
+                ->map(fn ($s) => $plans->visible($s))->filter()->values(),
             'daily' => AiUsageLog::where('business_account_id', $account->id)->where('request_type', 'review_generation')->where('created_at', '>=', now()->subDays(30))
                 ->selectRaw("DATE(created_at) d, SUM(status = 'success') ok, SUM(status = 'failed') failed")->groupBy('d')->orderBy('d')->get(),
         ]);

@@ -8,7 +8,7 @@ use App\Models\BusinessAccount;
 use App\Models\FeedbackSession;
 use App\Models\ReviewDraft;
 use App\Models\ReviewEvent;
-use App\Services\Subscription\EntitlementService;
+use App\Services\Subscription\CustomerPlanVisibility;
 use App\Support\RatingFlow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +25,7 @@ use Illuminate\Http\Request;
  */
 class BusinessController extends Controller
 {
-    public function __construct(private EntitlementService $entitlements) {}
+    public function __construct(private CustomerPlanVisibility $plans) {}
 
     private function account(Request $request): BusinessAccount
     {
@@ -44,7 +44,12 @@ class BusinessController extends Controller
 
     private function subscription($campaign): ?array
     {
-        $s = $this->entitlements->latestFor($campaign);
+        $this->plans->apply($campaign);
+        $s = $campaign->subscription;
+        if (! $s && $campaign->plan_managed) {
+            // Bought by the reseller: the business only learns whether its QR works.
+            return ['plan' => null, 'is_trial' => false, 'status' => null, 'usable' => $campaign->plan_running, 'expires_at' => null, 'ai_allowance' => null, 'ai_used' => null, 'managed_by_partner' => true];
+        }
 
         return $s ? [
             'plan' => $s->is_trial ? 'Free trial' : $s->snapshot('name'), 'is_trial' => (bool) $s->is_trial, 'status' => $s->status,

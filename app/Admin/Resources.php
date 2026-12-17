@@ -24,7 +24,7 @@ class Resources
         $industries = fn () => Models\Industry::orderBy('name')->pluck('name', 'id')->all();
         $plans = fn () => Models\SubscriptionPlan::orderBy('sort_order')->pluck('name', 'id')->all();
         $taxCodes = fn () => Models\TaxCategory::select('code')->distinct()->pluck('code', 'code')->all();
-        $itemTypes = ['subscription_new' => 'New subscription', 'subscription_renewal' => 'Renewal', 'additional_qr' => 'Additional QR', 'ai_package' => 'AI package', 'acrylic_stand' => 'Acrylic stand', 'extension' => 'Paid extension', 'shipping' => 'Shipping'];
+        $itemTypes = ['subscription_new' => 'New subscription', 'subscription_renewal' => 'Renewal', 'additional_qr' => 'Additional QR', 'ai_package' => 'AI package', 'whatsapp_package' => 'WhatsApp package', 'acrylic_stand' => 'Acrylic stand', 'extension' => 'Paid extension', 'shipping' => 'Shipping'];
 
         return [
             'industries' => ['label' => 'Industries', 'model' => Models\Industry::class, 'permission' => 'cms.manage', 'columns' => ['name', 'slug', 'category', 'is_active'], 'order' => 'sort_order', 'fields' => [
@@ -64,6 +64,14 @@ class Resources
                 'name' => ['text', 'Name', 'required|max:120'], 'generations' => ['int', 'Generations', 'required|integer|min:1'], 'price' => ['money', 'Price (₹, GST-inclusive)', 'required'],
                 'is_active' => ['bool', 'Active', ''], 'reseller_eligible' => ['bool', 'Reseller eligible', ''], 'sort_order' => ['int', 'Sort order', 'integer'],
             ]],
+            'whatsapp_packages' => ['label' => 'WhatsApp message packages', 'model' => Models\WhatsappPackage::class, 'permission' => 'plans.manage', 'deletable' => true, 'order' => 'sort_order',
+                'delete_blocked' => fn ($row) => $row->isOrdered() ? 'This package has already been ordered, so it cannot be deleted. Switch off “Active” instead.' : null,
+                'columns' => ['name', 'messages', 'price', 'validity_days', 'is_active', 'reseller_eligible'], 'fields' => [
+                    'name' => ['text', 'Package name', 'required|string|max:120'], 'messages' => ['int', 'Number of WhatsApp messages', 'required|integer|min:1|max:10000000'],
+                    'price' => ['money', 'Price (₹, GST-inclusive)', 'required'], 'validity_days' => ['int', 'Validity (days from purchase)', 'required|integer|min:1|max:3650'],
+                    'description' => ['textarea', 'Description', 'nullable|string|max:1000'], 'is_active' => ['bool', 'Active (businesses can buy it)', ''],
+                    'reseller_eligible' => ['bool', 'Resellers can buy it for their customers', ''], 'sort_order' => ['int', 'Sort order', 'required|integer|min:0'],
+                ]],
             'tax_categories' => ['label' => 'GST tax categories', 'model' => Models\TaxCategory::class, 'permission' => 'tax.settings', 'columns' => ['code', 'name', 'hsn_sac', 'gst_rate', 'effective_from', 'effective_to', 'is_active'], 'fields' => [
                 'code' => ['text', 'Code', 'required|alpha_dash|max:40', null, 'create_only'], 'name' => ['text', 'Name', 'required|max:120'],
                 'hsn_sac' => ['text', 'HSN / SAC (CA-confirmed)', 'nullable|max:12', null, 'create_only'], 'gst_rate' => ['decimal', 'GST rate %', 'required|numeric|min:0|max:28', null, 'create_only'],
@@ -92,7 +100,7 @@ class Resources
             ]],
             'commission_rules' => ['label' => 'Commission rules', 'model' => Models\ResellerCommissionRule::class, 'permission' => 'commissions.approve', 'columns' => ['reseller_id', 'item_type', 'plan_id', 'calc_type', 'value', 'is_active', 'approved_at'], 'fields' => [
                 'reseller_id' => ['select', 'Reseller (blank = global default)', 'nullable|exists:resellers,id', fn () => Models\Reseller::pluck('company_name', 'id')->all()],
-                'item_type' => ['select', 'Applies to', 'required', array_intersect_key($itemTypes, array_flip(['subscription_new', 'subscription_renewal', 'additional_qr', 'ai_package', 'acrylic_stand']))],
+                'item_type' => ['select', 'Applies to', 'required', array_intersect_key($itemTypes, array_flip(['subscription_new', 'subscription_renewal', 'additional_qr', 'ai_package', 'whatsapp_package', 'acrylic_stand']))],
                 'plan_id' => ['select', 'Specific plan (optional)', 'nullable|exists:subscription_plans,id', $plans],
                 'calc_type' => ['select', 'Type', 'required|in:percent,fixed', ['percent' => 'Percent of taxable value', 'fixed' => 'Fixed ₹ per unit']],
                 'value' => ['decimal', 'Value', 'required|numeric|min:0|max:100000'], 'deduct_gateway_fees' => ['bool', 'Deduct gateway fees from basis', ''],
@@ -103,7 +111,7 @@ class Resources
             ]],
             'plan_prices' => ['label' => 'Reseller wholesale prices', 'model' => Models\ResellerPlanPrice::class, 'permission' => 'resellers.manage', 'columns' => ['reseller_pricing_profile_id', 'item_type', 'item_id', 'wholesale_price', 'min_quantity', 'effective_from', 'effective_to'], 'fields' => [
                 'reseller_pricing_profile_id' => ['select', 'Pricing profile', 'required|exists:reseller_pricing_profiles,id', fn () => Models\ResellerPricingProfile::pluck('name', 'id')->all()],
-                'item_type' => ['select', 'Item type', 'required|in:plan,ai_package,physical_product', ['plan' => 'Subscription plan', 'ai_package' => 'AI package', 'physical_product' => 'Physical product']],
+                'item_type' => ['select', 'Item type', 'required|in:plan,ai_package,whatsapp_package,physical_product', ['plan' => 'Subscription plan', 'ai_package' => 'AI package', 'whatsapp_package' => 'WhatsApp package', 'physical_product' => 'Physical product']],
                 'item_id' => ['int', 'Item ID (plan / package / product ID)', 'required|integer'], 'wholesale_price' => ['money', 'Wholesale price (₹, GST-incl.)', 'required'],
                 'max_resale_price' => ['money', 'Authorised max resale price (₹)', 'nullable'], 'min_quantity' => ['int', 'Minimum quantity (volume tier)', 'required|integer|min:1'],
                 'effective_from' => ['date', 'Effective from', 'required|date'], 'effective_to' => ['date', 'Effective to', 'nullable|date'],

@@ -9,7 +9,7 @@
         <label class="flex items-center gap-1 text-sm"><input type="checkbox" name="expiring" value="1" @checked(request('expiring'))> Expiring in 30d</label>
         <button class="btn-secondary">Filter</button></form></div>
 @include('shared.table', ['rows' => $subs, 'columns' => [
-    'Customer' => fn ($s) => $s->businessAccount->name, 'Campaign' => fn ($s) => $s->campaign?->name, 'Plan' => fn ($s) => $s->snapshot('name'), 'Source' => fn ($s) => label($s->source),
+    'Customer' => fn ($s) => $s->businessAccount->name, 'Campaign' => fn ($s) => $s->campaign?->name, 'Plan' => fn ($s) => $s->snapshot('name'), 'Source' => fn ($s) => label($s->source), 'Purchased by' => fn ($s) => ($o = $s->purchases->last()?->order) ? ($o->purchaser_type === 'reseller' ? 'Reseller: '.$o->reseller?->company_name : 'Customer') : '—', 
     'Status' => fn ($s) => badge($s->status), 'Expires' => fn ($s) => $s->expires_at?->format('d M Y'), 'AI used' => fn ($s) => $s->ai_used.' / '.$s->ai_allowance, 'Auto-renew' => fn ($s) => $s->auto_renew ? 'On' : 'Off',
 ], 'link' => fn ($s) => route('admin.subscriptions.show', $s)])
 @endsection

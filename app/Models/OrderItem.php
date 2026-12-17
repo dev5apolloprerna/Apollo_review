@@ -8,7 +8,10 @@ class OrderItem extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['meta' => 'array', 'fulfilled_at' => 'datetime'];
+    protected $casts = ['meta' => 'array', 'fulfilled_at' => 'datetime', 'term_starts_at' => 'datetime', 'term_ends_at' => 'datetime'];
+
+    /** Item types that pay for a subscription term. */
+    public const TERMS = ['subscription_new', 'subscription_renewal', 'additional_qr'];
 
     public function order()
     {

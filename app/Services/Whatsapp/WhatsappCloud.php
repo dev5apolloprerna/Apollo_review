@@ -67,18 +67,19 @@ class WhatsappCloud
 
     /**
      * @param  array{customer_name:string,business_name:string,review_link:string}  $values
+     * @param  string|null  $reference  our own id; Meta repeats it in every delivery report of this message
      * @return array{id:string,held:bool} WhatsApp message id, and whether Meta is holding the message back for a quality check
      */
-    public function sendReviewRequest(string $mobile, array $values): array
+    public function sendReviewRequest(string $mobile, array $values, ?string $reference = null): array
     {
         $template = $this->template();
         $json = $this->call('post', config('whatsapp.meta.phone_number_id').'/messages', [
             'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => self::international($mobile), 'type' => 'template',
             'template' => ['name' => $template['name'], 'language' => ['code' => $template['language']], 'components' => self::components($template, $values)],
-        ]);
+        ] + ($reference ? ['biz_opaque_callback_data' => $reference] : []));
 
         return [
-            'id' => $json['messages'][0]['id'] ?? throw new WhatsappException('Meta accepted the request but returned no message id.'),
+            'id' => $json['messages'][0]['id'] ?? throw new WhatsappException('Meta accepted the request but returned no message id.', null, true),
             'held' => in_array($json['messages'][0]['message_status'] ?? 'accepted', ['held_for_quality_assessment', 'paused'], true),
         ];
     }
@@ -190,12 +191,16 @@ class WhatsappCloud
             $response = Http::withToken(config('whatsapp.meta.access_token'))->acceptJson()->connectTimeout(5)->timeout((int) config('whatsapp.meta.timeout', 20))->{$method}($url, $data);
         } catch (ConnectionException|TransferException $e) {
             // e.g. no internet, or "SSL certificate problem" on a local WAMP/XAMPP. The URL holds no token.
-            throw new WhatsappException('Could not reach Meta: '.mb_strimwidth(strtok($e->getMessage(), "\n"), 0, 300, '…'));
+            // Not connected at all (DNS, refused, SSL) = surely not sent. A time-out after connecting = unknown.
+            $neverSent = preg_match('/cURL error (5|6|7|35|51|58|60|77)\b|Connection tim(ed out|eout) after|Resolving timed out|Failed to connect/i', $e->getMessage());
+            throw new WhatsappException('Could not reach Meta: '.mb_strimwidth(strtok($e->getMessage(), "\n"), 0, 300, '…'), null, $method === 'post' && ! $neverSent);
         }
         if ($response->failed()) {
             $e = $response->json('error') ?? [];
             $text = implode(' ', array_unique(array_filter([$e['message'] ?? null, $e['error_data']['details'] ?? null])));
-            throw new WhatsappException($text ?: 'WhatsApp returned HTTP '.$response->status(), isset($e['code']) ? (string) $e['code'] : null);
+            // A gateway error page (no error from Meta itself) does not say whether the message was accepted.
+            throw new WhatsappException($text ?: 'WhatsApp returned HTTP '.$response->status(), isset($e['code']) ? (string) $e['code'] : null,
+                $method === 'post' && $response->serverError() && ! isset($e['code']));
         }
 
         return $response->json() ?? [];

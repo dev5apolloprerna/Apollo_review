@@ -73,6 +73,7 @@ class FinanceReportService
             'subscription_sales' => (int) $byType->only(['subscription_new', 'subscription_renewal', 'extension'])->sum('total'),
             'additional_qr_sales' => (int) ($byType['additional_qr']->total ?? 0),
             'ai_sales' => (int) ($byType['ai_package']->total ?? 0),
+            'whatsapp_sales' => (int) ($byType['whatsapp_package']->total ?? 0),
             'physical_sales' => (int) ($byType['acrylic_stand']->total ?? 0) + (int) ($byType['shipping']->total ?? 0),
             'taxable_sales' => $taxable,
             'cgst' => (int) (clone $inv)->sum('cgst_amount') - (int) (clone $cn)->sum('cgst_amount'),

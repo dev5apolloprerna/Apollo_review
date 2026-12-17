@@ -11,13 +11,14 @@ use App\Models\WhatsappMessage;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /** Registers a client and sends the approved WhatsApp template with a personal review link. */
 class ReviewRequestService
 {
-    public function __construct(private WhatsappCloud $whatsapp, private EntitlementService $entitlements) {}
+    public function __construct(private WhatsappCloud $whatsapp, private EntitlementService $entitlements, private WhatsappCredits $credits) {}
 
     /** Newest active QR campaign of the profile with a running plan; its page is the "AI review" link. */
     public function campaignFor(BusinessProfile $profile): ?ReviewCampaign
@@ -31,16 +32,6 @@ class ReviewRequestService
         $url = $profile->google_review_url ?: $campaign?->google_review_url;
 
         return SafeRedirect::isAllowedGoogleReviewUrl($url) ? $url : null;
-    }
-
-    public function usedThisMonth(int $accountId): int
-    {
-        return WhatsappMessage::where('business_account_id', $accountId)->where('status', '!=', 'failed')->where('created_at', '>=', now()->startOfMonth())->count();
-    }
-
-    public static function monthlyLimit(): int
-    {
-        return (int) setting('whatsapp.monthly_limit', 100);
     }
 
     public function send(BusinessProfile $profile, User $user, string $name, string $mobile, string $type): WhatsappMessage
@@ -60,7 +51,7 @@ class ReviewRequestService
             $fail('review_type', 'Add the Google review link in this business profile first.');
         }
 
-        // One request at a time per business, so a double click cannot send twice or pass the limit.
+        // One request at a time per business, so a double click cannot send twice.
         $lock = Cache::lock('whatsapp-send:'.$profile->business_account_id, 30);
         if (! $lock->get()) {
             $fail('whatsapp', 'Another message is being sent. Please try again in a few seconds.');
@@ -78,20 +69,34 @@ class ReviewRequestService
             if (WhatsappMessage::where('error_code', '131049')->where('updated_at', '>', now()->subDay())->whereHas('client', fn ($q) => $q->where('mobile', $mobile))->exists()) {
                 $fail('mobile', 'WhatsApp limited marketing messages to this person (code 131049). Please wait 24 hours before trying again.');
             }
-            if ($this->usedThisMonth($profile->business_account_id) >= self::monthlyLimit()) {
-                $fail('whatsapp', 'You have used all '.self::monthlyLimit().' WhatsApp messages for this month.');
+            // The credit is held and the message is recorded together, before Meta is called.
+            $message = DB::transaction(function () use ($profile, $campaign, $user, $client, $name, $mobile, $type) {
+                $purchase = $this->credits->reserve($profile->business_account_id);
+                if (! $purchase) {
+                    return null;
+                }
+                $client ??= new WhatsappClient(['business_account_id' => $profile->business_account_id, 'mobile' => $mobile]);
+                $client->fill(['name' => $name, 'consent_at' => now()])->save();
+
+                return WhatsappMessage::create([
+                    'business_account_id' => $profile->business_account_id, 'whatsapp_client_id' => $client->id, 'business_profile_id' => $profile->id,
+                    'review_campaign_id' => $campaign->id, 'user_id' => $user->id, 'review_type' => $type, 'status' => 'queued',
+                    'whatsapp_package_purchase_id' => $purchase->id, 'credit_status' => 'reserved',
+                ]);
+            });
+            if (! $message) {
+                $fail('whatsapp', WhatsappCredits::EMPTY_MESSAGE);
             }
-            $client ??= new WhatsappClient(['business_account_id' => $profile->business_account_id, 'mobile' => $mobile]);
-            $client->fill(['name' => $name, 'consent_at' => now()])->save();
-            $message = WhatsappMessage::create([
-                'business_account_id' => $profile->business_account_id, 'whatsapp_client_id' => $client->id, 'business_profile_id' => $profile->id,
-                'review_campaign_id' => $campaign->id, 'user_id' => $user->id, 'review_type' => $type, 'status' => 'queued',
-            ]);
             try {
-                $sent = $this->whatsapp->sendReviewRequest($mobile, ['customer_name' => $name, 'business_name' => $profile->name, 'review_link' => $message->link()]);
-                $message->update(['status' => 'sent', 'wa_message_id' => $sent['id'], 'error' => $sent['held'] ? WhatsappMessage::HELD : null]);
+                $sent = $this->whatsapp->sendReviewRequest($mobile, ['customer_name' => $name, 'business_name' => $profile->name, 'review_link' => $message->link()], $message->token);
+                $message->markAccepted($sent['id'], $sent['held'] ? WhatsappMessage::HELD : null);
             } catch (WhatsappException $e) {
-                $message->applyStatus('failed', $e->errorCode, $e->getMessage());
+                if ($e->uncertain) {
+                    // Keep the credit held: the delivery report settles it, or WhatsappCredits::closeUnconfirmed() after a day.
+                    $message->update(['error' => mb_substr(WhatsappMessage::UNCONFIRMED.' '.$e->getMessage(), 0, 500)]);
+                } else {
+                    $message->applyStatus('failed', $e->errorCode, $e->getMessage()); // also releases the credit
+                }
                 Log::warning('WhatsApp review request failed', ['message_id' => $message->id, 'code' => $e->errorCode, 'error' => $e->getMessage()]);
             }
 

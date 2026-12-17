@@ -78,10 +78,13 @@ class ResourceController extends Controller
         $r = $this->resource($request, $resource);
         abort_unless($r['deletable'] ?? false, 403, 'Records of this type are deactivated, not deleted.');
         $row = $r['model']::findOrFail($id);
+        if ($why = isset($r['delete_blocked']) ? $r['delete_blocked']($row) : null) {
+            return back()->withErrors(['delete' => $why]);
+        }
         $audit->log("{$resource}.deleted", $row, $row->toArray());
         $row->delete();
 
-        return back()->with('status', 'Deleted.');
+        return redirect()->route('admin.resources.index', $resource)->with('status', 'Deleted.');
     }
 
     private function values(Request $request, array $r, $row): array
@@ -129,6 +132,9 @@ class ResourceController extends Controller
         if ($resource === 'commission_rules' && $row->is_active && ! $row->approved_at) {
             $row->approved_at = now();
             $row->approved_by = $request->user('admin')->id;
+        }
+        if ($resource === 'whatsapp_packages' && $row->is_active && $row->price < 100) {
+            throw ValidationException::withMessages(['price' => 'Set a price of at least ₹1 before you activate this package.']);
         }
         if ($resource === 'question_templates') {
             $types = config('apollo.question_types');

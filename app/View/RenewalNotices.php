@@ -3,7 +3,7 @@
 namespace App\View;
 
 use App\Models\BusinessAccount;
-use App\Services\Subscription\EntitlementService;
+use App\Services\Subscription\CustomerPlanVisibility;
 
 /**
  * Renewal / "needs a plan" messages for the business panel, one per QR campaign:
@@ -19,15 +19,23 @@ class RenewalNotices
         if (! $account) {
             return [];
         }
-        $e = app(EntitlementService::class);
+        $plans = app(CustomerPlanVisibility::class);
         $soon = max(1, (int) \App\Models\Setting::int('subscription.renew_banner_days', 3));
         $notices = [];
 
         foreach ($account->campaigns()->with('profile')->whereIn('status', ['active', 'draft', 'paused'])->get() as $c) {
             $name = $c->profile?->name ?? $c->name;
             $url = route('checkout', ['plan' => 'pick', 'campaign' => $c->id]);
-            $latest = $e->latestFor($c);
-            $current = $e->currentFor($c);
+            $latest = $plans->apply($c)->subscription;
+            $current = $latest?->isUsable() ? $latest : null;
+            if ($c->plan_managed) {
+                // The reseller bought this term and is reminded about it. The business hears only that its QR has stopped.
+                if (! $c->plan_running) {
+                    $notices[] = ['level' => 'danger', 'text' => "“{$name}” has no active plan. Contact your partner, or choose a plan yourself to keep AI review drafts and full feedback working.", 'action' => 'Choose a plan', 'url' => $url];
+                }
+
+                continue;
+            }
 
             if (! $latest) {
                 if ($c->status === 'draft' && $account->trial_used) {

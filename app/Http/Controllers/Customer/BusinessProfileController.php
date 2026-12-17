@@ -9,8 +9,10 @@ use App\Models\ProductService;
 use App\Services\BusinessDeletionService;
 use App\Services\CampaignService;
 use App\Services\Questionnaire\QuestionnaireService;
+use App\Services\Subscription\CustomerPlanVisibility;
 use App\Services\Subscription\EntitlementService;
 use App\Services\Whatsapp\ReviewRequestService;
+use App\Services\Whatsapp\WhatsappCredits;
 use App\Support\BusinessFiles;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
@@ -34,15 +36,15 @@ class BusinessProfileController extends Controller
     }
 
     /** Each profile is listed with its own QR campaign(s) and the subscription of each — profiles are paid for separately. */
-    public function index(EntitlementService $e, ReviewRequestService $requests)
+    public function index(EntitlementService $e, ReviewRequestService $requests, CustomerPlanVisibility $plans, WhatsappCredits $credits)
     {
         $profiles = current_business()->profiles()->withCount('productsServices')->with(['campaigns' => fn ($q) => $q->withCount('feedbackSessions')])->oldest()->get();
-        $profiles->each(fn ($p) => $p->campaigns->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))));
+        $profiles->each(fn ($p) => $p->campaigns->each(fn ($c) => $plans->apply($c)));
 
         // "Share review link" popup: which link types work for each profile.
         $share = $profiles->mapWithKeys(fn ($p) => [$p->id => ['campaign' => $c = $requests->campaignFor($p), 'google' => ReviewRequestService::googleUrl($p, $c) !== null]]);
 
-        return view('customer.profiles.index', ['share' => $share, 'profiles' => $profiles, 'max' => $e->profileAllowance(current_business())]);
+        return view('customer.profiles.index', ['share' => $share, 'credits' => $credits->customerSummary(current_business()->id), 'profiles' => $profiles, 'max' => $e->profileAllowance(current_business())]);
     }
 
     /** New businesses are set up with the same step-by-step wizard as the first business. */

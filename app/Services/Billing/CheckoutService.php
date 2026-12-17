@@ -11,6 +11,7 @@ use App\Models\ReviewCampaign;
 use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
+use App\Models\WhatsappPackage;
 use App\Services\Tax\TaxService;
 use App\Support\Gst\GstCalculator;
 use App\Support\Money;
@@ -24,6 +25,7 @@ use Illuminate\Validation\ValidationException;
  * Cart line shapes:
  *   ['type'=>'plan', 'plan_id'=>, 'campaign_id'=>]                 → subscription_new | subscription_renewal | additional_qr
  *   ['type'=>'ai_package', 'package_id'=>, 'campaign_id'=>]
+ *   ['type'=>'whatsapp_package', 'whatsapp_package_id'=>]                (for the business account, not one campaign)
  *   ['type'=>'acrylic_stand', 'product_id'=>, 'campaign_id'=>, 'quantity'=>, 'design_id'=>]
  *   ['type'=>'combo', 'code'=>, 'campaign_id'=>, 'design_id'=>]
  *   ['type'=>'extension', 'campaign_id'=>, 'days'=>, 'price'=>]    (admin-created paid extension only)
@@ -151,8 +153,8 @@ class CheckoutService
         if (! empty($item['campaign_id'])) {
             $campaign = ReviewCampaign::where('business_account_id', $accountId)->findOr($item['campaign_id'], fn () => throw ValidationException::withMessages(['cart' => 'Campaign not found.']));
         }
-        if ($resellerPays && $item['type'] !== 'plan') {
-            throw ValidationException::withMessages(['cart' => 'Only subscriptions and renewals can be paid for a customer here.']);
+        if ($resellerPays && ! in_array($item['type'], ['plan', 'whatsapp_package'], true)) {
+            throw ValidationException::withMessages(['cart' => 'Only subscriptions, renewals and WhatsApp packages can be paid for a customer here.']);
         }
 
         switch ($item['type']) {
@@ -181,7 +183,7 @@ class CheckoutService
                     'item_type' => $type, 'item_id' => $plan->id, 'campaign_id' => $campaign->id,
                     'description' => "{$plan->name} — Apollo Review subscription ({$plan->duration} {$plan->duration_unit}s) for QR \"{$campaign->name}\"",
                     'tax_category_code' => $plan->tax_category_code, 'quantity' => 1, 'unit_price' => $price,
-                    'meta' => ['plan_code' => $plan->code, 'regular_price' => $plan->regular_price],
+                    'meta' => ['plan_code' => $plan->code, 'plan_name' => $plan->name, 'regular_price' => $plan->regular_price],
                 ];
                 if ($resellerPays) {
                     $discount = $this->pricing->resellerDiscount($reseller, $type, $plan->id, $price);
@@ -202,6 +204,21 @@ class CheckoutService
                 return [['item_type' => 'ai_package', 'item_id' => $pkg->id, 'campaign_id' => $campaign->id, 'subscription_id' => $sub->id,
                     'description' => "{$pkg->name} — {$pkg->generations} additional AI review generations", 'tax_category_code' => 'ai_allowance',
                     'quantity' => 1, 'unit_price' => $price, 'meta' => ['generations' => $pkg->generations]]];
+
+            case 'whatsapp_package':
+                $pkg = WhatsappPackage::onSale()->find($item['whatsapp_package_id'] ?? 0);
+                if (! $pkg || ! $accountId || ($ctx['purchaser'] === 'reseller' && ! $pkg->reseller_eligible)) {
+                    throw ValidationException::withMessages(['cart' => 'This WhatsApp package is not available any more. Please choose another one.']);
+                }
+                $price = $wallet ? $this->requireWholesale($reseller, 'whatsapp_package', $pkg->id) : $pkg->price;
+                $discount = $resellerPays ? $this->pricing->resellerDiscount($reseller, 'whatsapp_package', $pkg->id, $price) : 0;
+
+                // Everything needed after payment is copied here, so later changes to the package do not matter.
+                return [['item_type' => 'whatsapp_package', 'item_id' => $pkg->id,
+                    'description' => "{$pkg->name}: ".number_format($pkg->messages)." WhatsApp messages, valid {$pkg->validity_days} days", 'tax_category_code' => 'whatsapp_messages',
+                    'quantity' => 1, 'unit_price' => $price, 'discount' => $discount,
+                    'meta' => ['package_name' => $pkg->name, 'messages' => $pkg->messages, 'validity_days' => $pkg->validity_days]
+                        + ($resellerPays ? ['paid_by_reseller' => true, 'reseller_discount' => $discount] : [])]];
 
             case 'acrylic_stand':
                 $product = PhysicalProduct::where('is_available', true)->findOrFail($item['product_id']);

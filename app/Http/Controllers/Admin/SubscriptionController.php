@@ -17,7 +17,7 @@ class SubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $q = Subscription::with('businessAccount', 'campaign')->latest('expires_at');
+        $q = Subscription::with('businessAccount', 'campaign', 'purchases.order.reseller')->latest('expires_at');
         foreach (['status', 'source'] as $f) {
             if ($v = $request->query($f)) {
                 $q->where($f, $v);
@@ -35,7 +35,7 @@ class SubscriptionController extends Controller
 
     public function show(Subscription $subscription)
     {
-        return view('admin.subscriptions.show', ['sub' => $subscription->load('businessAccount.owner', 'campaign', 'extensions.admin', 'mandate')]);
+        return view('admin.subscriptions.show', ['sub' => $subscription->load('businessAccount.owner', 'campaign', 'extensions.admin', 'mandate', 'purchases.order.reseller', 'purchases.order.payments')]);
     }
 
     private function input(Request $request): array

@@ -9,9 +9,11 @@
 @error('profile')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</div>@enderror
 @error('confirm_name')<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ $message }}</div>@enderror
 
+@unless ($credits['can_send'])@include('shared.whatsapp-empty')@endunless
+
 <div class="space-y-4">
 @forelse ($profiles as $p)
-    @php $paidRunning = $p->campaigns->filter(fn ($c) => $c->subscription && ! $c->subscription->is_trial && $c->subscription->isUsable())->count(); @endphp
+    @php $paidRunning = $p->campaigns->filter(fn ($c) => $c->plan_running && ! $c->subscription?->is_trial)->count(); @endphp
     <div class="card" x-data="{ confirmDelete: false, typed: '' }">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -30,13 +32,17 @@
                 @if ($setupStep < 6)
                     <a href="{{ route('business.setup.show', [$p, $setupStep]) }}" class="btn-primary btn-sm">Continue setup (step {{ $setupStep }} of 6)</a>
                 @endif
-                <button type="button" @click="$refs.share.showModal()" class="btn btn-sm bg-emerald-700 text-white">Share review link</button>
+                @if ($credits['can_send'])
+                    <button type="button" @click="$refs.share.showModal()" class="btn btn-sm bg-emerald-700 text-white">Share review link</button>
+                @else
+                    <button type="button" disabled class="btn btn-sm bg-emerald-700 text-white" title="{{ \App\Services\Whatsapp\WhatsappCredits::EMPTY_MESSAGE }}">Share review link</button>
+                @endif
                 <a href="{{ route('profiles.edit', $p) }}" class="btn-secondary btn-sm">Edit profile</a>
                 <button type="button" @click="confirmDelete = !confirmDelete" class="btn-secondary btn-sm text-rose-600">Delete</button>
             </div>
         </div>
 
-        @include('customer.profiles._share', ['p' => $p, 'share' => $share[$p->id]])
+        @include('customer.profiles._share', ['p' => $p, 'share' => $share[$p->id], 'credits' => $credits])
 
         <form x-show="confirmDelete" x-cloak method="POST" action="{{ route('profiles.destroy', $p) }}" class="mt-4 space-y-2 rounded-lg bg-rose-50 p-4 text-sm text-rose-800">
             @csrf @method('DELETE')
@@ -45,7 +51,7 @@
                 <li><strong>Everything of this business is deleted permanently</strong>: its QR code(s), questions &amp; answers, products &amp; services, all ratings, reviews and feedback ({{ $p->campaigns->sum(fn ($c) => $c->feedback_sessions_count ?? 0) }} feedback response(s)) and its logo. This cannot be undone.</li>
                 <li>Printed QR codes will show a “QR code no longer active” page.</li>
                 <li>Invoices and payments are kept for your tax records.</li>
-                @if ($paidRunning)<li><strong>This profile has {{ $paidRunning }} paid plan(s) still running. They are not refunded automatically.</strong></li>@endif
+                @if ($paidRunning)<li><strong>This profile has {{ $paidRunning }} active QR plan(s) still running. Plans are not refunded automatically.</strong></li>@endif
             </ul>
             <label class="label text-rose-800">Type <strong>{{ $p->name }}</strong> to confirm</label>
             <input name="confirm_name" x-model="typed" autocomplete="off" class="input" required>
@@ -60,16 +66,16 @@
                 <thead><tr><th>QR campaign</th><th>Status</th><th>Plan</th><th>Valid till</th><th class="text-right">Actions</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($p->campaigns as $c)
-                    @php $s = $c->subscription; $usable = $s && $s->isUsable(); @endphp
+                    @php $s = $c->subscription; $usable = $c->plan_running; @endphp
                     <tr>
                         <td>{{ $c->name }}<div class="mt-0.5 max-w-xs break-all font-mono text-[11px] text-slate-400" style="white-space: normal">{{ $c->publicUrl() }}</div></td>
                         <td>{{ badge($c->status) }}</td>
-                        <td>@if ($s){{ $s->is_trial ? 'Free trial' : $s->snapshot('name') }} {!! $usable ? '' : '<span class="badge-red">Expired</span>' !!}@else<span class="text-slate-400">No plan</span>@endif</td>
+                        <td>@if ($s){{ $s->is_trial ? 'Free trial' : $s->snapshot('name') }} {!! $usable ? '' : '<span class="badge-red">Expired</span>' !!}@elseif ($c->plan_managed)Managed by partner {!! $usable ? '' : '<span class="badge-red">Expired</span>' !!}@else<span class="text-slate-400">No plan</span>@endif</td>
                         <td>{{ $s?->expires_at?->format('d M Y') ?? '—' }}</td>
                         <td class="whitespace-nowrap text-right">
                             <a href="{{ route('questionnaire.edit', $c) }}" class="text-sm text-brand-700 hover:underline">Questions</a>
                             <a href="{{ route('campaigns.show', $c) }}" class="ml-3 text-sm text-brand-700 hover:underline">QR code</a>
-                            @if (! $usable || $s->is_trial)
+                            @if (! $usable || $s?->is_trial)
                                 <a href="{{ route('checkout', ['plan' => 'pick', 'campaign' => $c->id]) }}" class="btn-primary btn-sm ml-3">{{ $s ? ($s->is_trial ? 'Upgrade' : 'Renew') : 'Choose plan' }}</a>
                             @endif
                         </td>

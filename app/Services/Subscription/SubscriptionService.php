@@ -135,7 +135,9 @@ class SubscriptionService
     private function notifyExpired(Subscription $s): void
     {
         $owner = $s->businessAccount->owner;
-        $this->notifier->send('subscription_expired', $owner, ['name' => $owner?->name, 'campaign' => $s->campaign?->name, 'action_url' => route('subscriptions.index')], "sub_expired:{$s->id}:{$s->expires_at?->timestamp}");
+        if ($s->lastPaidBy() !== 'reseller') {
+            $this->notifier->send('subscription_expired', $owner, ['name' => $owner?->name, 'campaign' => $s->campaign?->name, 'action_url' => route('subscriptions.index')], "sub_expired:{$s->id}:{$s->expires_at?->timestamp}");
+        }
         if ($reseller = $s->businessAccount->currentReseller()) {
             $this->notifier->send('reseller_customer_expired', $reseller->users()->first(), ['customer' => $s->businessAccount->name, 'campaign' => $s->campaign?->name], "rs_sub_expired:{$s->id}:{$s->expires_at?->timestamp}");
         }
@@ -150,7 +152,10 @@ class SubscriptionService
                     $owner = $s->businessAccount->owner;
                     $key = $s->auto_renew ? 'auto_renewal_reminder' : 'subscription_renewal_reminder';
                     $vars = ['name' => $owner?->name, 'campaign' => $s->campaign?->name, 'days' => $days, 'expires_on' => $s->expires_at->format('d M Y'), 'action_url' => route('subscriptions.index')];
-                    $this->notifier->send($key, $owner, $vars, "{$key}:{$s->id}:{$days}:{$s->expires_at->timestamp}");
+                    // A term the reseller bought is the reseller's to renew: only the reseller is reminded.
+                    if ($s->lastPaidBy() !== 'reseller') {
+                        $this->notifier->send($key, $owner, $vars, "{$key}:{$s->id}:{$days}:{$s->expires_at->timestamp}");
+                    }
                     if ($reseller = $s->businessAccount->currentReseller()) {
                         $this->notifier->send('reseller_customer_renewal_upcoming', $reseller->users()->first(), $vars + ['customer' => $s->businessAccount->name], "rs_renew:{$s->id}:{$days}:{$s->expires_at->timestamp}");
                     }

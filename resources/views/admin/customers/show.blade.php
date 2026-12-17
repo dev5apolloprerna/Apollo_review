@@ -84,12 +84,18 @@
 
 <h2 id="subscriptions" class="h2 mb-3 mt-8">Subscriptions</h2>
 @include('shared.table', ['rows' => $subscriptions, 'columns' => [
-    'Campaign' => fn ($s) => $s->campaign?->name, 'Plan' => fn ($s) => $s->snapshot('name'), 'Source' => fn ($s) => label($s->source), 'Status' => fn ($s) => badge($s->status),
+    'Campaign' => fn ($s) => $s->campaign?->name, 'Plan' => fn ($s) => $s->snapshot('name'), 'Source' => fn ($s) => label($s->source), 'Purchased by' => fn ($s) => ($o = $s->purchases->last()?->order) ? ($o->purchaser_type === 'reseller' ? 'Reseller: '.$o->reseller?->company_name : 'Customer') : '—', 'Status' => fn ($s) => badge($s->status),
     'Expires' => fn ($s) => $s->expires_at?->format('d M Y'), 'AI' => fn ($s) => $s->ai_used.' / '.$s->ai_allowance, 'Extensions' => fn ($s) => $s->extensions->count(),
 ], 'link' => fn ($s) => route('admin.subscriptions.show', $s)])
 
+<h2 id="whatsapp" class="h2 mb-3 mt-8">WhatsApp packages</h2>
+@include('shared.table', ['rows' => $whatsappPurchases, 'columns' => [
+    'Date' => fn ($p) => $p->created_at->format('d M Y'), 'Package' => fn ($p) => $p->package_name, 'Purchased by' => fn ($p) => $p->purchaser_type === 'reseller' ? 'Reseller: '.$p->reseller?->company_name : 'Customer',
+    'Messages' => fn ($p) => number_format($p->messages_total), 'Used' => fn ($p) => number_format($p->messages_used), 'Amount' => fn ($p) => inr($p->amount_paid), 'Expires' => fn ($p) => $p->expires_at->format('d M Y'), 'Status' => fn ($p) => badge($p->displayStatus()),
+], 'link' => fn ($p) => route('admin.orders.show', $p->order_id), 'empty' => 'No WhatsApp packages.'])
+
 <h2 id="orders" class="h2 mb-3 mt-8">Orders & invoices</h2>
-@include('shared.table', ['rows' => $orders, 'columns' => ['Order' => fn ($o) => $o->number, 'Date' => fn ($o) => $o->created_at->format('d M Y'), 'Channel' => fn ($o) => label($o->channel), 'Total' => fn ($o) => inr($o->total_amount), 'Status' => fn ($o) => badge($o->status), 'Invoice' => fn ($o) => $o->invoice?->number ?? '—'], 'link' => fn ($o) => route('admin.orders.show', $o)])
+@include('shared.table', ['rows' => $orders, 'columns' => ['Order' => fn ($o) => $o->number, 'Date' => fn ($o) => $o->created_at->format('d M Y'), 'Channel' => fn ($o) => label($o->channel), 'Purchased by' => fn ($o) => $o->purchaser_type === 'reseller' ? 'Reseller: '.$o->reseller?->company_name : 'Customer', 'Total' => fn ($o) => inr($o->total_amount), 'Status' => fn ($o) => badge($o->status), 'Invoice' => fn ($o) => $o->invoice?->number ?? '—'], 'link' => fn ($o) => route('admin.orders.show', $o)])
 
 @if ($complimentary->isNotEmpty())
 <h2 class="h2 mb-3 mt-8">Complimentary entitlements</h2>

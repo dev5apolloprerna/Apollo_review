@@ -124,6 +124,12 @@ class CustomerPaymentController extends Controller
         $d = $request->validate(['razorpay_payment_id' => 'required|string', 'razorpay_order_id' => 'required|string', 'razorpay_signature' => 'required|string']);
         $ok = $payments->handleCheckoutCallback($order, $d['razorpay_payment_id'], $d['razorpay_order_id'], $d['razorpay_signature']);
 
+        if ($order->items()->where('item_type', 'whatsapp_package')->exists()) {
+            return redirect()->route('reseller.customers.whatsapp', $order->business_account_id)->with('status', $ok
+                ? 'Payment received ('.$order->number.'). The WhatsApp messages were added to this customer.'
+                : 'Payment is being confirmed. The messages are added automatically as soon as it is verified.');
+        }
+
         // After payment → straight to the customer's setup page, where the QR code is now ready to download.
         $campaignId = $order->items()->whereNotNull('review_campaign_id')->value('review_campaign_id');
         $profileId = $campaignId ? \App\Models\ReviewCampaign::whereKey($campaignId)->value('business_profile_id') : null;

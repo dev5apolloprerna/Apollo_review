@@ -54,4 +54,10 @@
     'Expiry' => fn ($e) => ($e->previous_expires_at?->format('d M Y') ?? '—').' → '.$e->new_expires_at->format('d M Y'), 'AI' => fn ($e) => $e->previous_ai_allowance.' → '.$e->new_ai_allowance,
     'Payment ref' => fn ($e) => $e->payment_reference ?? '—', 'Mandate' => fn ($e) => $e->mandate_resolution ?? '—', 'Reason' => fn ($e) => $e->reason,
 ]])
+<h2 class="h2 mb-3 mt-8">Purchases of this subscription</h2>
+@include('shared.table', ['rows' => $sub->purchases, 'columns' => [
+    'Order' => fn ($i) => $i->order->number, 'Purchased by' => fn ($i) => $i->order->purchaser_type === 'reseller' ? 'Reseller: '.$i->order->reseller?->company_name : 'Customer',
+    'From' => fn ($i) => $i->term_starts_at?->format('d M Y') ?? '—', 'To' => fn ($i) => $i->term_ends_at?->format('d M Y') ?? '—', 'Amount' => fn ($i) => inr($i->total_amount),
+    'Transaction ID' => fn ($i) => $i->order->payments->whereNotIn('status', ['failed'])->first()?->gateway_payment_id ?? '—', 'Status' => fn ($i) => badge($i->order->status),
+], 'empty' => 'No purchases: trial or complimentary.'])
 @endsection

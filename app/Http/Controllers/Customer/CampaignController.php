@@ -7,18 +7,19 @@ use App\Models\ReviewCampaign;
 use App\Services\CampaignService;
 use App\Services\Qr\QrCodeService;
 use App\Services\Questionnaire\TemplateSelector;
+use App\Services\Subscription\CustomerPlanVisibility;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
 use Illuminate\Http\Request;
 
 class CampaignController extends Controller
 {
-    public function __construct(private CampaignService $service, private EntitlementService $entitlements) {}
+    public function __construct(private CampaignService $service, private EntitlementService $entitlements, private CustomerPlanVisibility $plans) {}
 
     public function index()
     {
         $campaigns = current_business()->campaigns()->with('profile')->latest()->get()
-            ->each(fn ($c) => $c->setAttribute('subscription', $this->entitlements->latestFor($c)));
+            ->each(fn ($c) => $this->plans->apply($c));
 
         return view('customer.campaigns.index', compact('campaigns'));
     }
@@ -63,7 +64,7 @@ class CampaignController extends Controller
 
         return view('customer.campaigns.show', [
             'campaign' => $campaign->load('profile', 'activeVersion.questions'),
-            'subscription' => $this->entitlements->latestFor($campaign),
+            'subscription' => $this->plans->apply($campaign)->subscription,
             'current' => $this->entitlements->currentFor($campaign),
             'qr' => app(QrCodeService::class)->dataUri($campaign, 400),
         ]);

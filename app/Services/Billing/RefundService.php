@@ -15,6 +15,7 @@ use App\Services\Payments\RazorpayGateway;
 use App\Services\Reseller\CommissionService;
 use App\Services\Reseller\WalletService;
 use App\Services\Tax\TaxService;
+use App\Services\Whatsapp\WhatsappCredits;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ class RefundService
                 'revoke_entitlement' => $revokeEntitlement, 'requested_by_admin' => $admin->id,
             ]);
             $order->physicalOrder?->update(['status' => 'refund_requested']);
-            $owner = $order->businessAccount?->owner;
+            $owner = $this->payer($order);
             $this->notifier->send('refund_requested', $owner, ['name' => $owner?->name, 'order' => $order->number, 'amount' => inr($total)], "refund_req:{$refund->id}");
 
             return $refund;
@@ -133,7 +134,7 @@ class RefundService
                 $po->update(['status' => $order->status === 'refunded' ? 'refunded' : 'partially_refunded']);
             }
             $this->audit->log('refund.processed', $refund, null, ['amount' => $refund->amount, 'order' => $order->number]);
-            $owner = $order->businessAccount?->owner;
+            $owner = $this->payer($order);
             DB::afterCommit(fn () => $this->notifier->send('refund_processed', $owner, ['name' => $owner?->name, 'order' => $order->number, 'amount' => inr($refund->amount)], "refund_done:{$refund->id}"));
 
             return $refund;
@@ -180,6 +181,12 @@ class RefundService
         return $cn->fresh();
     }
 
+    /** Whoever paid is told about the refund; a customer never hears about its reseller's purchases. */
+    private function payer(Order $order)
+    {
+        return $order->purchaser_type === 'reseller' ? $order->reseller?->users()->first() : $order->businessAccount?->owner;
+    }
+
     private function adjustEntitlements(Order $order, Refund $refund): void
     {
         foreach ($refund->item_allocation as $a) {
@@ -207,6 +214,9 @@ class RefundService
             if ($item->item_type === 'ai_package' && $full && $item->subscription_id) {
                 $sub = Subscription::whereKey($item->subscription_id)->lockForUpdate()->first();
                 $sub->update(['ai_allowance' => max($sub->ai_used + $sub->ai_reserved, $sub->ai_allowance - (int) ($item->meta['generations'] ?? 0) * $item->quantity)]);
+            }
+            if ($item->item_type === 'whatsapp_package' && $full) {
+                app(WhatsappCredits::class)->revoke($item);
             }
             if ($item->item_type === 'acrylic_stand' && $order->physicalOrder && in_array($order->physicalOrder->status, ['order_received', 'design_approved', 'refund_requested'], true) && $full) {
                 $order->physicalOrder->update(['status' => 'cancelled']);
