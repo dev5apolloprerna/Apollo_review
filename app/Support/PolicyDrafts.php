@@ -18,6 +18,25 @@ class PolicyDrafts
         return preg_match('/^[a-z0-9-]+$/', $slug) === 1 && is_file(resource_path("policies/{$slug}.html"));
     }
 
+    /** Ready to publish as it is: details that are not filled in are left out, or replaced by a link to the Contact page. */
+    public static function renderForPublishing(string $slug): string
+    {
+        $contact = '<a href="/contact">Contact us page</a>';
+
+        return strtr(self::render($slug), [
+            'email us at <a href="mailto:[ADD SUPPORT EMAIL]">[ADD SUPPORT EMAIL]</a>' => 'write to us through our '.$contact,
+            'by emailing <a href="mailto:[ADD SUPPORT EMAIL]">[ADD SUPPORT EMAIL]</a>' => 'through our '.$contact,
+            'Email: <a href="mailto:[ADD SUPPORT EMAIL]">[ADD SUPPORT EMAIL]</a>' => 'Contact: '.$contact,
+            '<a href="mailto:[ADD SUPPORT EMAIL]">[ADD SUPPORT EMAIL]</a>' => $contact,
+            ', email [ADD SUPPORT EMAIL]' => ', use our '.$contact,
+            'Email: [ADD SUPPORT EMAIL]' => 'Contact: '.$contact,
+            '[ADD SUPPORT EMAIL]' => $contact,
+            '<br>Phone: [ADD SUPPORT PHONE]' => '',
+            '[ADD FULL POSTAL ADDRESS]' => 'Gujarat, India',
+            '[ADD COMPANY NAME]' => 'Apollo Infotech',
+        ]);
+    }
+
     public static function render(string $slug): string
     {
         $site = Page::where('key', 'site')->first()?->content ?? [];

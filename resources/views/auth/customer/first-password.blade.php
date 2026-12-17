@@ -15,8 +15,7 @@
     <div><label class="label">New password</label><input name="password" type="password" required minlength="10" class="input" autocomplete="new-password">
         <p class="help">At least 10 characters, with letters and numbers.</p></div>
     <div><label class="label">Confirm new password</label><input name="password_confirmation" type="password" required class="input" autocomplete="new-password"></div>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_terms" value="1" required class="mt-1 rounded"> <span>I accept the <a class="underline" target="_blank" href="{{ route('policy', 'terms-and-conditions') }}">Terms and Conditions</a>.</span></label>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_privacy" value="1" required class="mt-1 rounded"> <span>I have read the <a class="underline" target="_blank" href="{{ route('policy', 'privacy-policy') }}">Privacy Policy</a>.</span></label>
+    @include('auth.customer._accept-terms')
     <button class="btn-primary w-full">Save password & continue</button>
 </form>
 <form method="POST" action="{{ route('logout') }}" class="mt-4 text-center">@csrf<button class="text-sm text-slate-500 underline">Sign out</button></form>

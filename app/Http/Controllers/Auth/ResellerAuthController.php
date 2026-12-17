@@ -88,7 +88,14 @@ class ResellerAuthController extends Controller
         if ($user->must_change_password) {
             return redirect()->route('reseller.first-login');
         }
-        $request->validate(['accept_terms' => 'accepted'], ['accept_terms.accepted' => 'Please accept the Terms & Conditions to continue.']);
+        $rules = ['accept_terms' => 'accepted'];
+        if (PolicyPage::requiredFor('reseller_signup')->contains('slug', 'privacy-policy')) {
+            $rules['accept_privacy'] = 'accepted';
+        }
+        $request->validate($rules, [
+            'accept_terms.accepted' => 'Please accept the Terms & Conditions to continue.',
+            'accept_privacy.accepted' => 'Please confirm you have read the Privacy Policy.',
+        ]);
         if (! $user->terms_accepted_at || $policies->pendingReacceptance('reseller', $user->id, 'reseller_signup')->isNotEmpty()) {
             DB::transaction(function () use ($user, $request, $policies) {
                 $user->recordTermsAcceptance($request);

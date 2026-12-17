@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\Questionnaire\QuestionnaireService;
 use App\Services\Questionnaire\RecommendedQuestions;
 use App\Services\Questionnaire\TemplateSelector;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Generates a rating-based questionnaire once (at setup); results are saved and reused, never generated per QR scan.
@@ -33,6 +34,22 @@ class QuestionGenerator
     public function available(): bool
     {
         return $this->client->isConfigured();
+    }
+
+    /** AI question generations this business has used this month (its own and its reseller's together), and the limit. */
+    public function usage(int $businessAccountId): array
+    {
+        return [(int) Cache::get(self::usageKey($businessAccountId), 0), Setting::int('ai.question_generations_per_month', 10)];
+    }
+
+    public function countUse(int $businessAccountId): void
+    {
+        Cache::put(self::usageKey($businessAccountId), $this->usage($businessAccountId)[0] + 1, now()->endOfMonth());
+    }
+
+    private static function usageKey(int $businessAccountId): string
+    {
+        return "qgen:{$businessAccountId}:".now()->format('Ym');
     }
 
     /**
@@ -119,7 +136,8 @@ class QuestionGenerator
             $instructions."\n<business_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n</business_data>",
             'questionnaire',
             $schema,
-            ['business_account_id' => $profile->business_account_id, 'business_profile_id' => $profile->id],
+            // A whole questionnaire is much longer than one review (most of all in Hindi and Gujarati): the review limit would cut it off.
+            ['business_account_id' => $profile->business_account_id, 'business_profile_id' => $profile->id, 'min_output_tokens' => 4000, 'min_timeout' => 60],
         );
 
         $questions = self::validate($result['questions'] ?? [], $perRating * 3);

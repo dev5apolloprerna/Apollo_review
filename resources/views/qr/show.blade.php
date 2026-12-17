@@ -563,6 +563,8 @@
 
         {{-- 1a. Overall rating (shown first when the questionnaire has a star / emoji question) --}}
         <section x-show="step === 'rating'" class="rv-enter">
+            {{-- Hidden link to this review page's own generated URL (first page and thank-you page). --}}
+            <a href="{{ $campaign->publicUrl() }}" class="rv-review-url" data-review-url hidden aria-hidden="true" tabindex="-1">{{ $campaign->publicUrl() }}</a>
             @if ($campaign->welcome_message)<p class="rv-note mb-4 px-4 py-3 text-center text-sm">{{ $campaign->welcome_message }}</p>@endif
             <template x-if="driver">
                 <div class="rv-stage">
@@ -777,6 +779,7 @@
 
         {{-- 5. Thank you: a sealed thank-you letter (4–5★ celebratory, 1–3★ calm). Effects run from the visual script below. --}}
         <section x-show="step === 'thanks'" x-effect="step === 'thanks' && window.rvCelebrate && window.rvCelebrate(isGood())" class="rv-thanks">
+            <a href="{{ $campaign->publicUrl() }}" class="rv-review-url" data-review-url hidden aria-hidden="true" tabindex="-1">{{ $campaign->publicUrl() }}</a>
             <template x-if="step === 'thanks'">
                 <div>
                     <div class="rv-rays" aria-hidden="true"></div>

@@ -11,7 +11,6 @@ use App\Services\Ai\QuestionGenerator;
 use App\Services\Questionnaire\QuestionnaireService;
 use App\Services\Questionnaire\TemplateSelector;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class QuestionnaireController extends Controller
 {
@@ -79,8 +78,8 @@ class QuestionnaireController extends Controller
             'templates' => $this->templates->candidates($campaign->profile),
             'suggested' => $this->templates->defaultFor($campaign->profile),
             'aiReady' => $generator->available(),
-            'aiUsed' => (int) Cache::get("qgen:{$campaign->business_account_id}:".now()->format('Ym'), 0),
-            'aiLimit' => Setting::int('ai.question_generations_per_month', 10),
+            'aiUsed' => $generator->usage($campaign->business_account_id)[0],
+            'aiLimit' => $generator->usage($campaign->business_account_id)[1],
             'recommended' => [Setting::int('questionnaire.min_questions', 3), Setting::int('questionnaire.default_questions', 5)],
         ]);
     }
@@ -89,8 +88,8 @@ class QuestionnaireController extends Controller
     {
         $this->own($campaign);
         $request->validate(['count' => 'nullable|integer|min:1|max:12', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
-        $key = "qgen:{$campaign->business_account_id}:".now()->format('Ym');
-        if ((int) Cache::get($key, 0) >= Setting::int('ai.question_generations_per_month', 10)) {
+        [$used, $limit] = $generator->usage($campaign->business_account_id);
+        if ($used >= $limit) {
             return back()->withErrors(['ai' => 'You have reached this month\'s AI question generation limit. Use a template or add questions manually.']);
         }
         $draft = $campaign->draftVersion();
@@ -100,7 +99,7 @@ class QuestionnaireController extends Controller
         } catch (AiException $e) {
             return back()->withErrors(['ai' => $e->getMessage().' You can use a template or add questions manually.']);
         }
-        Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfMonth());
+        $generator->countUse($campaign->business_account_id);
         $this->service->replaceDraftQuestions($draft, $questions, 'ai');
 
         return back()->with('status', 'AI generated '.count($questions).' questions. Review, edit and publish.');

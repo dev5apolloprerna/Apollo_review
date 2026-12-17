@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy Policy 路 My AI Reviews</title>
+<title>Privacy Policy · My AI Reviews</title>
 <style>
 body{margin:0;background:#f6f7fb;color:#1f2430;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .legal{max-width:820px;margin:32px auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:32px 40px}
@@ -132,6 +132,6 @@ footer{text-align:center;color:#6b7280;font-size:14px;padding:0 0 32px}
 
     <p class="small muted">See also our <a href="https://myaireviews.in/terms-of-services">Terms of Service</a>.</p>
 </article>
-<footer><a href="https://myaireviews.in">My AI Reviews</a> 路 <a href="https://myaireviews.in/privacy-policy">Privacy Policy</a> 路 <a href="https://myaireviews.in/terms-of-services">Terms of Service</a></footer>
+<footer><a href="https://myaireviews.in">My AI Reviews</a> · <a href="https://myaireviews.in/privacy-policy">Privacy Policy</a> · <a href="https://myaireviews.in/terms-of-services">Terms of Service</a></footer>
 </body>
 </html>

@@ -135,7 +135,7 @@
                     <button class="btn-primary w-full" @disabled($aiUsed >= $aiLimit)>Generate Questions with AI</button>
                 </form>
             @else
-                <p class="mt-3 text-sm text-slate-500">AI is not available right now. Use a template or add questions manually.</p>
+                <p class="mt-3 text-sm text-slate-500">AI has not been switched on yet. Please contact {{ \App\Support\Brand::NAME }} support. Until then, use a template or add questions manually.</p>
             @endif
         </div>
     </div>
