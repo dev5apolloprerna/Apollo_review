@@ -283,14 +283,26 @@ class WhatsappAndPolicyDraftTest extends TestCase
 
         $site = Page::where('key', 'site')->first();
         $site->update(['content' => ['address' => '1 Test Road, Ahmedabad 380001', 'support_email' => 'help@apollo.test', 'support_phone' => '9876543210'] + $site->content]);
-        foreach (['terms-and-conditions', 'refund-and-cancellation-policy'] as $slug) {
+        foreach (['terms-and-conditions' => 'AI-generated replies', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'All sales are final'] as $slug => $text) {
             $policy = PolicyPage::where('slug', $slug)->first();
             $draft = $this->get(route('admin.policies.edit', ['policy' => $policy, 'draft' => 1]))->viewData('draft');
             $this->assertStringNotContainsString('[ADD', $draft);
             $this->assertStringNotContainsString('{{', $draft);
             $this->post(route('admin.policies.publish', $policy), ['content' => $draft, 'effective_date' => '2026-12-16'])->assertSessionHasNoErrors();
-            $this->get(route('policy', $slug))->assertOk()->assertSee('help@apollo.test')->assertSee('cyber-attacks')->assertDontSee('Draft template');
+            $this->get(route('policy', $slug))->assertOk()->assertSee('help@apollo.test')->assertSee($text)->assertDontSee('Draft template');
         }
         $this->get(route('termscondition'))->assertRedirect(route('policy', 'terms-and-conditions'));
+        $this->get(route('privacypolicy'))->assertOk()->assertSee('help@apollo.test');
+    }
+
+    public function test_update_publishes_the_three_website_policies_without_missing_details(): void
+    {
+        $update = require database_path('migrations/2026_12_17_000002_publish_website_policies.php');
+        $update->up();
+        foreach (['terms-and-conditions' => 'not refundable', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'We do not offer returns, refunds or exchanges'] as $slug => $text) {
+            $this->get(route('policy', $slug))->assertOk()->assertSee($text)->assertSee('Version 2')->assertSee('/contact')
+                ->assertDontSee('[ADD')->assertDontSee('{{')->assertDontSee('Draft template');
+        }
+        $this->get(route('home'))->assertOk()->assertSee(route('policy', 'refund-and-cancellation-policy'));
     }
 }

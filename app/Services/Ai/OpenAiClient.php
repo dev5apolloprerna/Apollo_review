@@ -59,7 +59,7 @@ class OpenAiClient
 
     /**
      * @param  array<string,mixed>  $schema  JSON schema for the structured output
-     * @param  array<string,mixed>  $context  ids for usage logging
+     * @param  array<string,mixed>  $context  ids for usage logging; min_output_tokens / min_timeout raise the Admin limits for long answers
      * @return array<string,mixed>
      *
      * @throws AiException
@@ -74,9 +74,9 @@ class OpenAiClient
             throw new AiException('not_configured', 'AI service is not configured. Add the OpenAI API key in Admin → AI Management.');
         }
         $model = Setting::get('ai.model', 'gpt-4.1-mini');
-        $timeout = Setting::int('ai.timeout_seconds', 25);
+        $timeout = max(Setting::int('ai.timeout_seconds', 25), (int) ($context['min_timeout'] ?? 0));
         $retries = Setting::int('ai.retry_limit', 1);
-        $maxOut = Setting::int('ai.max_output_tokens', 800);
+        $maxOut = max(Setting::int('ai.max_output_tokens', 800), (int) ($context['min_output_tokens'] ?? 0));
         $started = microtime(true);
         $log = ['request_type' => $requestType, 'model' => $model] + array_intersect_key($context, array_flip(['business_account_id', 'business_profile_id', 'review_campaign_id', 'is_regeneration']));
 

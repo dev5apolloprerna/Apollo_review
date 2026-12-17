@@ -14,28 +14,36 @@
 </h1>
 
 <p class="mr-form-description">
-    {{ $updated ? 'Our terms have changed. Please read and accept them again to continue.' : 'Before you open the partner portal, please read and accept the terms below.' }}
+    {{ $updated ? 'Our terms have changed. Please read and accept them again to continue.' : 'Before you open the partner portal, please read and accept the documents below.' }}
 </p>
 
 <form method="POST" action="{{ route('reseller.terms.accept') }}" class="mr-form">
     @csrf
 
-    <div class="space-y-6 overflow-y-auto rounded-xl border border-[#C58C91]/30 bg-white p-4 text-left text-sm leading-relaxed text-[#4A1D2F]" style="max-height: 45vh" tabindex="0" role="region" aria-label="Terms and Conditions">
-        @foreach ($policies as $p)
-            <section>
-                <h2 class="text-base font-bold">{{ $p->title }} @if (in_array($p->id, $updated, true))<span class="badge-amber">Updated</span>@endif</h2>
-                <p class="text-xs text-slate-500">Version {{ $p->currentVersion->version }} · Effective {{ $p->currentVersion->effective_date->format('d M Y') }}</p>
-                <div class="prose prose-sm mt-2 max-w-none break-words">{!! $p->currentVersion->content !!}</div>
-            </section>
+    @php
+        [$privacy, $agreements] = $policies->partition(fn ($p) => $p->slug === 'privacy-policy');
+        $ticks = array_filter([
+            'accept_terms' => ['I accept the', $agreements->values()],
+            'accept_privacy' => ['I have read the', $privacy->values()],
+        ], fn ($tick, $name) => $name === 'accept_terms' || $tick[1]->isNotEmpty(), ARRAY_FILTER_USE_BOTH);
+    @endphp
+    <div class="space-y-3 rounded-xl border border-[#C58C91]/30 p-3" style="background: rgba(255, 255, 255, .06)">
+        @foreach ($ticks as $name => [$text, $documents])
+            <div>
+                <label class="flex cursor-pointer items-start gap-3 text-sm leading-relaxed" style="color: #FFFDFC">
+                    <input type="checkbox" name="{{ $name }}" value="1" required @checked(old($name))>
+                    <span>
+                        {{ $text }}
+                        @forelse ($documents as $p)
+                            <a href="{{ route('policy', $p->slug) }}" target="_blank" rel="noopener noreferrer" class="mr-text-link" style="text-decoration: underline; text-underline-offset: 3px">{{ $p->title }}</a>{{ in_array($p->id, $updated, true) ? ' (updated)' : '' }}{{ $loop->last ? '.' : ($loop->remaining === 1 ? ' and' : ',') }}
+                        @empty
+                            Terms and Conditions.
+                        @endforelse
+                    </span>
+                </label>
+                @error($name)<p class="mr-field-error">{{ $message }}</p>@enderror
+            </div>
         @endforeach
-    </div>
-
-    <div>
-        <label class="flex cursor-pointer items-start gap-3 text-sm leading-relaxed" style="color: #FFFDFC">
-            <input type="checkbox" name="accept_terms" value="1" required @checked(old('accept_terms'))>
-            <span>I have read and accept {{ $policies->pluck('title')->join(', ', ' and ') ?: 'the Terms and Conditions' }}.</span>
-        </label>
-        @error('accept_terms')<p class="mr-field-error">{{ $message }}</p>@enderror
     </div>
 
     <p class="text-xs leading-relaxed" style="color: #F3E8DC">

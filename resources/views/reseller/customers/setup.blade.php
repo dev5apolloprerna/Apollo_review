@@ -100,11 +100,8 @@
 @endphp
 <form id="services" method="POST" action="{{ route('reseller.customers.setup.services', [$account->id, $profile->id]) }}" class="card mt-6 space-y-4">@csrf
     <h2 class="h2">2. Services & products</h2>
-    <p class="muted text-sm">Shown on step 2 of the review page (“Which service did you use today?”). The chosen one is named in the AI review. One per line.</p>
-    <div class="grid gap-4 sm:grid-cols-2">
-        <div><label class="label">Services</label><textarea name="services" rows="6" class="input" placeholder="General Service&#10;Repairs&#10;Car Wash">{{ old('services', $items->where('type', 'service')->pluck('name')->implode("\n")) }}</textarea></div>
-        <div><label class="label">Products (optional)</label><textarea name="products" rows="6" class="input">{{ old('products', $items->where('type', 'product')->pluck('name')->implode("\n")) }}</textarea></div>
-    </div>
+    <p class="muted text-sm">Customers pick the one they used, so their review mentions what actually happened. Type a comma (or press Enter) to start the next one. You can also paste a list like “Haircut, Facial, Hair colour”.</p>
+    @include('reseller.customers._service-items', ['items' => old('items', $items->map->only(['id', 'name', 'type'])->values()->all())])
     <button class="btn bg-emerald-700 text-white">Save services</button>
 </form>
 
@@ -118,15 +115,25 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
-            @if ($aiReady)
-                <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'ai']) }}" data-confirm="Replace the current draft questions with AI-generated ones?">@csrf
-                    <button class="btn-secondary">✨ Generate with AI</button></form>
-            @endif
             <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'recommended']) }}">@csrf
                 <button class="btn-secondary">Add recommended questions</button></form>
             <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'publish']) }}">@csrf
                 <button class="btn bg-emerald-700 text-white">Publish</button></form>
         </div>
+    </div>
+
+    <div class="rounded-xl p-4 ring-1 ring-slate-200" style="background: #FAF5F0">
+        <h3 class="font-semibold">✨ Generate questions with AI</h3>
+        <p class="muted mt-1 text-sm">Replaces the draft with questions and answer options written for {{ $profile->name }}, based on its industry and services. Used {{ $aiUsage[0] }} / {{ $aiUsage[1] }} this month.</p>
+        @if ($aiReady)
+            <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'ai']) }}" class="mt-3 flex flex-wrap items-center gap-2" data-confirm="Replace the current draft questions with AI-generated ones?">@csrf
+                <select name="count" class="input" style="width: auto" aria-label="Number of questions">@foreach (range(3, 8) as $n)<option value="{{ $n }}" @selected($n === $defaultQuestions)>{{ $n }} questions</option>@endforeach</select>
+                <select name="language" class="input" style="width: auto" aria-label="Language">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected($profile->preferred_language === $c)>{{ $n }}</option>@endforeach</select>
+                <button class="btn bg-emerald-700 text-white" @disabled($aiUsage[0] >= $aiUsage[1])>Generate questions with AI</button>
+            </form>
+        @else
+            <p class="mt-2 text-sm text-amber-800">AI has not been switched on yet. Please contact {{ \App\Support\Brand::NAME }} support. Until then, use a template or add questions manually.</p>
+        @endif
     </div>
 
     @include('customer.partials.template-status', ['draft' => $draft, 'suggested' => $suggested, 'templates' => $templates, 'aiReady' => $aiReady])

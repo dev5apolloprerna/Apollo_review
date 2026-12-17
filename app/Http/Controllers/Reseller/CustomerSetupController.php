@@ -128,7 +128,8 @@ class CustomerSetupController extends Controller
             'languages' => config('apollo.supported_languages'),
             'templates' => $profile ? $this->templates->candidates($profile) : collect(),
             'suggested' => $profile ? $this->templates->defaultFor($profile) : null,
-            'aiReady' => $generator->available(),
+            'aiReady' => $generator->available(), 'aiUsage' => $generator->usage($acc->id),
+            'defaultQuestions' => \App\Models\Setting::int('questionnaire.default_questions', 5),
             'feedback' => $sessions ? (clone $sessions)->with('productService')->take(10)->get() : collect(),
             'feedbackCount' => $sessions ? (clone $sessions)->count() : 0,
             'step' => $request->query('step', $profile ? null : 'profile'),
@@ -189,28 +190,36 @@ class CustomerSetupController extends Controller
     {
         $acc = $this->account($account);
         $p = $this->profile($acc, $profile);
-        $data = $request->validate(['services' => 'nullable|string|max:5000', 'products' => 'nullable|string|max:5000']);
+        $data = $request->validate([
+            'items' => 'array|max:100', 'items.*.id' => 'nullable|integer', 'items.*.type' => 'required|in:product,service',
+            'items.*.name' => 'nullable|string|max:2000',
+        ]);
+        $existing = $p->productsServices()->get()->keyBy('id');
         $rows = [];
-        foreach (['service' => $data['services'] ?? '', 'product' => $data['products'] ?? ''] as $type => $text) {
-            foreach (preg_split('/\R/', (string) $text) as $line) {
-                $name = mb_substr(trim(strip_tags($line)), 0, 120);
+        foreach ($data['items'] ?? [] as $row) {
+            $saved = $existing[$row['id'] ?? 0] ?? null;
+            $text = (string) ($row['name'] ?? '');
+            // A comma separates two names; a saved name that already contains a comma stays as it is.
+            foreach ($saved && $saved->name === $text ? [$text] : preg_split('/[,\r\n]+/', $text) as $part) {
+                $name = mb_substr(trim(strip_tags($part)), 0, 120);
                 if ($name !== '' && ! isset($rows[mb_strtolower($name)])) {
-                    $rows[mb_strtolower($name)] = ['name' => $name, 'type' => $type];
+                    $rows[mb_strtolower($name)] = ['id' => $saved?->id, 'name' => $name, 'type' => $row['type']];
+                    $saved = null; // only the first name keeps the saved row
                 }
             }
         }
         if (! $rows) {
-            throw ValidationException::withMessages(['services' => 'Add at least one service or product (one per line).']);
+            throw ValidationException::withMessages(['items' => 'Add at least one service or product.']);
         }
-        $existing = $p->productsServices()->get()->keyBy(fn ($i) => mb_strtolower($i->name));
+        $used = array_filter(array_column($rows, 'id'));
         $keep = [];
-        $order = 0;
         foreach ($rows as $key => $row) {
-            $item = $existing[$key] ?? null;
-            $item ? $item->update(['type' => $row['type'], 'sort_order' => $order, 'is_active' => true])
-                  : $item = $p->productsServices()->create($row + ['sort_order' => $order]);
+            // A re-added name reuses its old (hidden or removed) row, so its past feedback stays linked.
+            $item = $row['id'] ? $existing[$row['id']]
+                : $existing->first(fn ($i) => mb_strtolower($i->name) === $key && ! in_array($i->id, $used, true) && ! in_array($i->id, $keep, true));
+            $attrs = ['name' => $row['name'], 'type' => $row['type'], 'sort_order' => count($keep), 'is_active' => true];
+            $item ? $item->update($attrs) : $item = $p->productsServices()->create($attrs);
             $keep[] = $item->id;
-            $order++;
         }
         foreach ($existing as $item) {
             if (! in_array($item->id, $keep, true)) {
@@ -236,8 +245,14 @@ class CustomerSetupController extends Controller
 
         switch ($action) {
             case 'ai':
+                $request->validate(['count' => 'nullable|integer|min:1|max:12', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
+                [$used, $limit] = $generator->usage($acc->id);
+                if ($used >= $limit) {
+                    return back()->withErrors(['questions' => 'This customer has reached this month\'s AI question generation limit. Use a template or add questions manually.']);
+                }
                 try {
-                    $this->questionnaires->replaceDraftQuestions($draft, $generator->generate($p, $request->integer('count') ?: null, $p->preferred_language, $draft->template), 'ai');
+                    $this->questionnaires->replaceDraftQuestions($draft, $generator->generate($p, $request->integer('count') ?: null, $request->input('language') ?: $p->preferred_language, $draft->template), 'ai');
+                    $generator->countUse($acc->id);
                 } catch (AiException $e) {
                     return back()->withErrors(['questions' => $e->getMessage().' Use a template, "Add recommended questions" or add them manually.']);
                 }

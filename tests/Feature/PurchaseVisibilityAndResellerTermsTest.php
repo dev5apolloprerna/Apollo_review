@@ -184,10 +184,11 @@ class PurchaseVisibilityAndResellerTermsTest extends TestCase
 
         $this->get(route('reseller.customers.index'))->assertRedirect(route('reseller.terms.show'));
         $this->post(route('reseller.customers.store'), [])->assertRedirect(route('reseller.terms.show'));
-        $this->get(route('reseller.terms.show'))->assertOk()->assertSee('Full partner terms text.')->assertSee('name="accept_terms"', false)->assertSee('Accept &amp; continue', false);
+        $this->get(route('reseller.terms.show'))->assertOk()->assertSee(route('policy', $page->slug), false)->assertDontSee('Full partner terms text.')->assertSee('name="accept_terms"', false)->assertSee('Accept &amp; continue', false);
         $this->post(route('reseller.terms.accept'), [])->assertSessionHasErrors('accept_terms');
+        $this->post(route('reseller.terms.accept'), ['accept_terms' => 1])->assertSessionHasErrors('accept_privacy');
         $this->assertNull($ru->fresh()->terms_accepted_at);
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'TestBrowser/1.0'])->post(route('reseller.terms.accept'), ['accept_terms' => 1])->assertRedirect(route('reseller.customers.index'));
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'TestBrowser/1.0'])->post(route('reseller.terms.accept'), ['accept_terms' => 1, 'accept_privacy' => 1])->assertRedirect(route('reseller.customers.index'));
         $u = $ru->fresh();
         $this->assertNotNull($u->terms_accepted_at);
         $this->assertSame(['203.0.113.9', 'TestBrowser/1.0'], [$u->terms_accepted_ip, $u->terms_accepted_user_agent]);
@@ -203,9 +204,68 @@ class PurchaseVisibilityAndResellerTermsTest extends TestCase
         app(PolicyService::class)->publishVersion($page->fresh(), '<p>New commission terms.</p>', now()->toDateString(), true);
         app(PolicyService::class)->publishVersion($page->fresh(), '<p>New commission terms, corrected.</p>', now()->toDateString(), false);
         $this->get(route('reseller.dashboard'))->assertRedirect(route('reseller.terms.show'));
-        $this->get(route('reseller.terms.show'))->assertOk()->assertSee('Our terms have changed')->assertSee('New commission terms, corrected.');
-        $this->post(route('reseller.terms.accept'), ['accept_terms' => 1]);
+        $this->get(route('reseller.terms.show'))->assertOk()->assertSee('Our terms have changed')->assertSee(route('policy', $page->slug), false)->assertSee('(updated)');
+        $this->post(route('reseller.terms.accept'), ['accept_terms' => 1, 'accept_privacy' => 1]);
         $this->get(route('reseller.dashboard'))->assertOk();
         $this->assertSame(2, PolicyAcceptance::where(['user_type' => 'reseller', 'user_id' => $u->id, 'policy_page_id' => $page->id])->count());
+    }
+
+    public function test_reseller_adds_services_as_rows_and_a_comma_starts_a_new_one(): void
+    {
+        [, $ru, $c] = $this->setUpReseller();
+        $p = $c['profile'];
+        $p->productsServices()->delete();
+        $cut = $p->productsServices()->create(['name' => 'Haircut', 'type' => 'service', 'sort_order' => 0]);
+        $combo = $p->productsServices()->create(['name' => 'Wash, cut and dry', 'type' => 'service', 'sort_order' => 1]);
+        $gone = $p->productsServices()->create(['name' => 'Old', 'type' => 'service', 'sort_order' => 2]);
+        $url = route('reseller.customers.setup.services', [$c['account']->id, $p->id]);
+        $this->actingAs($ru, 'reseller')->get(route('reseller.customers.setup', $c['account']->id))->assertOk()->assertSee('+ Add product or service');
+
+        $this->post($url, ['items' => [
+            ['id' => $cut->id, 'name' => 'Hair cut', 'type' => 'service'],
+            ['id' => $combo->id, 'name' => 'Wash, cut and dry', 'type' => 'service'],
+            ['id' => null, 'name' => 'Facial, Hair colour , facial', 'type' => 'service'],
+            ['id' => null, 'name' => 'Shampoo', 'type' => 'product'],
+            ['id' => null, 'name' => '', 'type' => 'service'],
+        ]])->assertSessionHasNoErrors();
+        $saved = $p->productsServices()->where('is_active', true)->orderBy('sort_order')->get();
+        $this->assertSame(['Hair cut', 'Wash, cut and dry', 'Facial', 'Hair colour', 'Shampoo'], $saved->pluck('name')->all());
+        $this->assertSame([$cut->id, $combo->id], $saved->take(2)->pluck('id')->all());
+        $this->assertSame('product', $saved->last()->type);
+        $this->assertNull($gone->fresh());
+
+        $this->post($url, ['items' => [['id' => null, 'name' => ' , ', 'type' => 'service']]])->assertSessionHasErrors('items');
+    }
+
+    public function test_reseller_generates_questions_with_ai_within_the_business_limit(): void
+    {
+        [, $ru, $c] = $this->setUpReseller();
+        $setup = route('reseller.customers.setup', $c['account']->id);
+        $url = route('reseller.customers.setup.questions.action', [$c['account']->id, $c['profile']->id, 'ai']);
+        config(['services.openai.key' => null]);
+        $this->actingAs($ru, 'reseller')->get($setup)->assertOk()->assertSee('Generate questions with AI')->assertSee('AI has not been switched on yet');
+
+        config(['services.openai.key' => 'test-key']);
+        $q = fn ($group) => ['rating_group' => $group, 'question' => "Question {$group}?", 'type' => 'multi_select', 'options' => ['Painless', 'Quick'], 'required' => false, 'allow_other' => true];
+        \Illuminate\Support\Facades\Http::fake(['api.openai.com/*' => \Illuminate\Support\Facades\Http::response([
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['industry' => 'Dental', 'questions' => [$q('good'), $q('average'), $q('poor')]])]]]],
+            'usage' => ['input_tokens' => 300, 'output_tokens' => 900],
+        ])]);
+        $this->get($setup)->assertOk()->assertDontSee('AI has not been switched on yet')->assertSee('Used 0 / 10');
+        $this->post($url, ['count' => 3, 'language' => 'gu'])->assertSessionHasNoErrors();
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r['max_output_tokens'] >= 4000 && str_contains($r['input'][1]['content'], 'ગુજરાતી'));
+        $this->assertSame(4, $c['campaign']->fresh()->draftVersion()->questions()->count());
+        $this->get($setup)->assertSee('Used 1 / 10')->assertSee('Question poor?');
+
+        \App\Models\Setting::put('ai.question_generations_per_month', 1);
+        $this->post($url)->assertSessionHasErrors('questions');
+    }
+
+    public function test_review_page_has_its_own_url_as_a_hidden_link_on_the_first_and_thank_you_pages(): void
+    {
+        $c = $this->customer([]);
+        $url = $c['campaign']->publicUrl();
+        $html = $this->get($url)->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, '<a href="'.$url.'" class="rv-review-url" data-review-url hidden'));
     }
 }
