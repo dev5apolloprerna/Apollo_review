@@ -20,7 +20,7 @@ class Navigation
      */
     private static function customer(): array
     {
-        return [
+        $menu = [
             'Home' => [
                 ['Dashboard', 'dashboard', [], null, '🏠'],
             ],
@@ -65,6 +65,12 @@ class Navigation
                 ['Help & Support', 'support.index', [], null, '🛟'],
             ],
         ];
+        // Admin → System Settings → Google reviews. The pages themselves keep working for anyone who has the link.
+        if (! \App\Models\Setting::bool('google.customer_access')) {
+            unset($menu['Google reviews']);
+        }
+
+        return $menu;
     }
 
     private static function reseller(): array

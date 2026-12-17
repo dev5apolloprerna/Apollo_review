@@ -11,22 +11,24 @@
         <button class="btn-primary">Save</button>
     </form>
     <form method="POST" action="{{ route('settings.password') }}" class="card space-y-4">@csrf @method('PUT')
-        <h2 class="h2">{{ $user->hasPassword() ? 'Change password' : 'Set a password (optional)' }}</h2>
+        <h2 class="h2">{{ $user->hasPassword() ? 'Change password' : (setting('google.customer_access', false) ? 'Set a password (optional)' : 'Set a password') }}</h2>
         @if ($user->hasPassword())
         <div><label class="label">Current password</label><input type="password" name="current_password" class="input" required autocomplete="current-password"></div>
         @else
-        <p class="muted">You sign in with Google. Set a password only if you also want to sign in with your email and password.</p>
+        <p class="muted">{{ setting('google.customer_access', false) ? 'You sign in with Google. Set a password only if you also want to sign in with your email and password.' : 'Set a password so that you can sign in with your email and password.' }}</p>
         @endif
         <div><label class="label">New password</label><input type="password" name="password" class="input" required autocomplete="new-password"></div>
         <div><label class="label">Confirm new password</label><input type="password" name="password_confirmation" class="input" required autocomplete="new-password"></div>
         <button class="btn-primary">{{ $user->hasPassword() ? 'Update password' : 'Set password' }}</button>
     </form>
+    @if (setting('google.customer_access', false))
     <div class="card space-y-3">
         <h2 class="h2">Google sign-in &amp; Business Profiles</h2>
         <p class="muted">{{ $user->google_id ? 'You can sign in with Google.' : 'Google sign-in is not linked to your login yet.' }}
             {{ $account->googleAccounts()->count() }} Google account(s) connected, {{ $account->googleLocations()->where('is_enabled', true)->count() }} Business Profile(s) shown in your reviews.</p>
         <a href="{{ route('google.locations.index') }}" class="btn-secondary">Manage Google accounts &amp; profiles</a>
     </div>
+    @endif
     @if ($account->currentReseller())
     <form method="POST" action="{{ route('settings.reseller-access') }}" class="card space-y-3">@csrf @method('PUT')
         <h2 class="h2">Partner access</h2>

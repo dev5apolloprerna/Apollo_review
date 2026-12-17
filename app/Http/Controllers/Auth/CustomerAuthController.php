@@ -3,14 +3,20 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\BusinessAccount;
 use App\Models\PolicyPage;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\PolicyService;
+use App\Services\Reseller\ResellerService;
 use App\Support\Brand;
+use App\Support\Mobile;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -72,10 +78,60 @@ class CustomerAuthController extends Controller
         return redirect()->route('dashboard')->with('status', 'Your password is set. Welcome to '.Brand::NAME.'!');
     }
 
-    /** The signup form is replaced by "Continue with Google" on the login page (account is created on first Google sign-in). */
+    /** Email signup form while Google login is hidden; otherwise the account is created on the first Google sign-in. */
     public function showRegister(Request $request)
     {
-        return redirect()->route('login', array_filter(['ref' => $request->query('ref')]))->with('status', 'Create your account in one step with "Continue with Google".');
+        if (Setting::bool('google.customer_access')) {
+            return redirect()->route('login', array_filter(['ref' => $request->query('ref')]))->with('status', 'Create your account in one step with "Continue with Google".');
+        }
+
+        return view('auth.customer.register', ['ref' => $request->query('ref', $request->cookie('apollo_ref')), 'policies' => PolicyPage::requiredFor('signup')]);
+    }
+
+    public function register(Request $request, PolicyService $policies, ResellerService $resellers)
+    {
+        abort_if(Setting::bool('google.customer_access'), 405);
+        // Same canonical format as reseller-added customers, so "+91 98…" and "98…" count as the same number.
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'business_name' => 'required|string|max:160',
+            'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190|unique:users,email',
+            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
+            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'accept_terms' => 'accepted',
+            'accept_privacy' => 'accepted',
+            'referral_code' => 'nullable|string|max:20',
+        ], ['mobile.regex' => 'Enter a valid 10-digit Indian mobile number.', 'mobile.unique' => 'This mobile number is already registered.']);
+
+        $user = DB::transaction(function () use ($data, $request, $policies) {
+            $account = BusinessAccount::create(['name' => $data['business_name']]);
+            $user = new User(['name' => $data['name'], 'email' => $data['email'], 'mobile' => $data['mobile'], 'password' => $data['password']]);
+            $user->business_account_id = $account->id;
+            $user->role = 'owner';
+            $user->save();
+            $user->recordTermsAcceptance($request);
+            $policies->recordRequired('customer', $user->id, 'signup', $request->ip(), $request->userAgent());
+
+            return $user;
+        });
+        $typed = $data['referral_code'] ?? null;
+        if ($code = $typed ?: $request->cookie('apollo_ref')) {
+            $resellers->attribute($user->businessAccount, $code, $typed ? 'referral_code' : 'referral_link', $request->ip());
+        }
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $next = redirect()->route('verification.notice')->withoutCookie('apollo_ref');
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            // The account exists: a mail problem must not look like a failed signup. "Resend" is on the next page.
+            report($e);
+
+            return $next->withErrors(['email' => 'Your account is created, but we could not send the verification email. Please click resend in a few minutes.']);
+        }
+
+        return $next;
     }
 
     public function logout(Request $request)
