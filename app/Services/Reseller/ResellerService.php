@@ -113,6 +113,7 @@ class ResellerService
         $valid = [
             'plan' => SubscriptionPlan::pluck('id')->all(),
             'ai_package' => AiAllowancePackage::pluck('id')->all(),
+            'whatsapp_package' => \App\Models\WhatsappPackage::pluck('id')->all(),
             'physical_product' => PhysicalProduct::pluck('id')->all(),
         ];
         $before = $reseller->productDiscounts()->get(['product_type', 'product_id', 'discount_type', 'value', 'applies_to_renewal'])->toArray();

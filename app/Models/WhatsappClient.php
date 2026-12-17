@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Whatsapp\WhatsappCredits;
 use Illuminate\Database\Eloquent\Model;
 
 /** A business's client, registered from the "Share review link" popup. One row per business and mobile number. */
@@ -13,7 +14,10 @@ class WhatsappClient extends Model
 
     protected static function booted(): void
     {
-        static::deleting(fn (WhatsappClient $c) => $c->messages()->delete());
+        static::deleting(function (WhatsappClient $c) {
+            app(WhatsappCredits::class)->releaseHeld($c->messages());
+            $c->messages()->delete();
+        });
     }
 
     public function businessAccount()

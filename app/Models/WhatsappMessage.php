@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\Whatsapp\WhatsappCredits;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class WhatsappMessage extends Model
@@ -10,6 +12,8 @@ class WhatsappMessage extends Model
     public const TYPES = ['ai' => 'AI review page', 'direct' => 'Direct Google review'];
 
     public const HELD = 'Meta is holding this message while it checks the template quality. It will be delivered or marked failed later.';
+
+    public const UNCONFIRMED = 'WhatsApp did not confirm this message yet. The status updates when a delivery report arrives.';
 
     private const ORDER = ['queued' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
 
@@ -48,16 +52,49 @@ class WhatsappMessage extends Model
         return $this->status === 'sent' ? 'awaiting_delivery' : $this->status;
     }
 
-    /** Delivery reports can arrive late or twice; a message never moves back (read → delivered). */
+    /** Meta accepted the message: from here on it uses one credit. A delivery report may already have arrived. */
+    public function markAccepted(string $waMessageId, ?string $note = null): void
+    {
+        $this->locked(function (self $m) use ($waMessageId, $note) {
+            $m->wa_message_id = $waMessageId;
+            if ($m->status === 'queued') {
+                $m->fill(['status' => 'sent', 'error' => $note]);
+            }
+            $m->save();
+            if ($m->status !== 'failed') {
+                app(WhatsappCredits::class)->charge($m);
+            }
+        });
+    }
+
+    /**
+     * Delivery reports can arrive late, twice or in the wrong order; a message never moves back (read → delivered),
+     * and after "failed" only a real delivery counts. The message credit follows the status.
+     */
     public function applyStatus(string $status, ?string $code = null, ?string $error = null): void
     {
-        if ($status === 'failed') {
-            if (! in_array($this->status, ['delivered', 'read'], true)) {
-                $this->update(['status' => 'failed', 'error_code' => $code, 'error' => $error ? mb_substr($error, 0, 500) : null]);
+        $this->locked(function (self $m) use ($status, $code, $error) {
+            if ($status === 'failed') {
+                if (! in_array($m->status, ['delivered', 'read'], true)) {
+                    $m->update(['status' => 'failed', 'error_code' => $code, 'error' => $error ? mb_substr($error, 0, 500) : null]);
+                    app(WhatsappCredits::class)->release($m);
+                }
+            } elseif (isset(self::ORDER[$status]) && self::ORDER[$status] > (self::ORDER[$m->status] ?? self::ORDER['sent'])) {
+                $m->update(['status' => $status, 'error_code' => null, 'error' => null]);
+                app(WhatsappCredits::class)->charge($m);
             }
-        } elseif (isset(self::ORDER[$status]) && self::ORDER[$status] > (self::ORDER[$this->status] ?? 0)) {
-            $this->update(['status' => $status, 'error_code' => null, 'error' => null]);
-        }
+        });
+    }
+
+    /** Run a change on the current database row, one at a time per message. */
+    private function locked(\Closure $change): void
+    {
+        DB::transaction(function () use ($change) {
+            if ($m = self::whereKey($this->id)->lockForUpdate()->first()) {
+                $change($m);
+                $this->setRawAttributes($m->fresh()->getAttributes(), true);
+            }
+        });
     }
 
     /** What to fix for the common Meta error codes. */

@@ -14,12 +14,12 @@ class ResellerProductDiscount extends Model
 {
     use Auditable;
 
-    public const PRODUCT_TYPES = ['plan' => 'Subscription plan', 'ai_package' => 'AI package', 'physical_product' => 'Acrylic stand'];
+    public const PRODUCT_TYPES = ['plan' => 'Subscription plan', 'ai_package' => 'AI package', 'whatsapp_package' => 'WhatsApp package', 'physical_product' => 'Acrylic stand'];
 
     /** Order item type → product type */
     public const ITEM_MAP = [
         'subscription_new' => 'plan', 'subscription_renewal' => 'plan', 'additional_qr' => 'plan',
-        'ai_package' => 'ai_package', 'acrylic_stand' => 'physical_product',
+        'ai_package' => 'ai_package', 'whatsapp_package' => 'whatsapp_package', 'acrylic_stand' => 'physical_product',
     ];
 
     protected $guarded = ['id'];

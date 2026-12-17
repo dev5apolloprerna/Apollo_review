@@ -12,6 +12,25 @@ use Illuminate\Support\Facades\Log;
 /** Meta calls this with delivery reports (sent, delivered, read, failed) and replies. STOP opts the client out. */
 class WhatsappWebhookController extends Controller
 {
+    /** By Meta's id, or by our own reference when Meta accepted a message but its answer never reached us. */
+    private function message(array $s): ?WhatsappMessage
+    {
+        if (empty($s['id'])) {
+            return null;
+        }
+        if ($m = WhatsappMessage::where('wa_message_id', $s['id'])->first()) {
+            return $m;
+        }
+        $m = empty($s['biz_opaque_callback_data']) ? null : WhatsappMessage::where('token', (string) $s['biz_opaque_callback_data'])->whereNull('wa_message_id')->first();
+        if ($m && ($s['status'] ?? '') !== 'failed') {
+            $m->markAccepted($s['id']);
+        } elseif ($m) {
+            $m->update(['wa_message_id' => $s['id']]);
+        }
+
+        return $m;
+    }
+
     public function verify(Request $request)
     {
         $token = (string) config('whatsapp.meta.verify_token');
@@ -33,8 +52,7 @@ class WhatsappWebhookController extends Controller
             foreach ($entry['changes'] ?? [] as $change) {
                 foreach ($change['value']['statuses'] ?? [] as $s) {
                     $error = $s['errors'][0] ?? [];
-                    WhatsappMessage::where('wa_message_id', $s['id'] ?? '')->first()
-                        ?->applyStatus((string) ($s['status'] ?? ''), isset($error['code']) ? (string) $error['code'] : null, $error['error_data']['details'] ?? $error['title'] ?? null);
+                    $this->message($s)?->applyStatus((string) ($s['status'] ?? ''), isset($error['code']) ? (string) $error['code'] : null, $error['error_data']['details'] ?? $error['title'] ?? null);
                 }
                 foreach ($change['value']['messages'] ?? [] as $m) {
                     $text = mb_strtolower(trim($m['text']['body'] ?? $m['button']['text'] ?? ''));

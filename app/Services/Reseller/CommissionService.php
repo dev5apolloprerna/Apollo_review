@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class CommissionService
 {
-    private const COMMISSIONABLE = ['subscription_new', 'subscription_renewal', 'additional_qr', 'ai_package', 'acrylic_stand'];
+    private const COMMISSIONABLE = ['subscription_new', 'subscription_renewal', 'additional_qr', 'ai_package', 'whatsapp_package', 'acrylic_stand'];
 
     public function __construct(private Notifier $notifier) {}
 

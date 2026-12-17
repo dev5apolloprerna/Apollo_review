@@ -25,17 +25,20 @@ class PolicyService
         }
     }
 
-    /** Policies whose current version requires re-acceptance and the user hasn't accepted yet. */
+    /**
+     * Required policies with a version marked "requires re-acceptance" that is newer than the last one this user
+     * accepted. A later small correction (not marked) does not cancel the question.
+     */
     public function pendingReacceptance(string $userType, int $userId, string $context)
     {
-        return PolicyPage::requiredFor($context)->filter(function (PolicyPage $p) use ($userType, $userId) {
-            $v = $p->currentVersion;
-            if (! $v?->requires_reacceptance) {
-                return false;
-            }
+        $pages = PolicyPage::requiredFor($context);
+        $accepted = PolicyAcceptance::where(['user_type' => $userType, 'user_id' => $userId])->whereIn('policy_acceptances.policy_page_id', $pages->pluck('id'))
+            ->join('policy_versions', 'policy_versions.id', '=', 'policy_acceptances.policy_version_id')
+            ->groupBy('policy_acceptances.policy_page_id')->selectRaw('policy_acceptances.policy_page_id as page_id, MAX(policy_versions.version) as v')->pluck('v', 'page_id');
+        $needed = PolicyVersion::whereIn('policy_page_id', $pages->pluck('id'))->where('requires_reacceptance', true)
+            ->groupBy('policy_page_id')->selectRaw('policy_page_id, MAX(version) as v')->pluck('v', 'policy_page_id');
 
-            return ! PolicyAcceptance::where(['user_type' => $userType, 'user_id' => $userId, 'policy_version_id' => $v->id])->exists();
-        });
+        return $pages->filter(fn (PolicyPage $p) => (int) ($needed[$p->id] ?? 0) > (int) ($accepted[$p->id] ?? 0))->values();
     }
 
     public function publishVersion(PolicyPage $page, string $content, string $effectiveDate, bool $requiresReacceptance): PolicyVersion

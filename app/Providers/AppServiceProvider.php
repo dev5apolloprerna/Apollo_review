@@ -40,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
             'company_tax_profile' => \App\Models\CompanyTaxProfile::class, 'expense' => \App\Models\Expense::class,
             'ai_rate' => \App\Models\AiModelRate::class, 'ai_prompt' => \App\Models\AiPromptVersion::class, 'ai_package' => \App\Models\AiAllowancePackage::class,
             'product' => \App\Models\PhysicalProduct::class, 'notification_template' => \App\Models\NotificationTemplate::class,
+            'whatsapp_package' => \App\Models\WhatsappPackage::class,
             'whatsapp_template' => \App\Models\WhatsappTemplate::class,
         ]);
 

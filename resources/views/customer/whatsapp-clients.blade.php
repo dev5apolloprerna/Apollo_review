@@ -1,8 +1,9 @@
 @extends('layouts.app')
 @section('title', 'WhatsApp Clients')
 @section('content')
-<div class="mb-2 flex flex-wrap items-center justify-between gap-3"><h1 class="h1">WhatsApp clients</h1><a href="{{ route('profiles.index') }}" class="btn-primary">Share review link</a></div>
-<p class="muted mb-4">Clients you sent a review link to. {{ $used }} of {{ $limit }} messages used this month.</p>
+<div class="mb-2 flex flex-wrap items-center justify-between gap-3"><h1 class="h1">WhatsApp clients</h1>@if ($summary['can_send'])<a href="{{ route('profiles.index') }}" class="btn-primary">Share review link</a>@endif</div>
+<p class="muted mb-4">Clients you sent a review link to. <a class="text-brand-700 underline" href="{{ route('whatsapp.usage') }}">{{ $summary['partner'] ? 'Message usage' : number_format($summary['available']).' messages available' }}</a></p>
+@unless ($summary['can_send'])@include('shared.whatsapp-empty')@endunless
 <form class="mb-4 flex max-w-md gap-2"><input name="q" value="{{ request('q') }}" class="input" placeholder="Name or mobile"><button class="btn-secondary">Search</button></form>
 @include('shared.table', ['rows' => $clients, 'columns' => [
     'Client' => fn ($c) => $c->name, 'Mobile' => fn ($c) => \App\Services\Whatsapp\WhatsappCloud::international($c->mobile), 'Business' => fn ($c) => $c->latestMessage?->profile?->name ?? '—',

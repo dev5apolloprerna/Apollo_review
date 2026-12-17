@@ -40,6 +40,18 @@ class Subscription extends Model
         return $this->belongsTo(SubscriptionPlan::class, 'subscription_plan_id');
     }
 
+    /** Every paid term of this subscription, oldest first. Each one has its own buyer (order.purchaser_type). */
+    public function purchases()
+    {
+        return $this->hasMany(OrderItem::class)->whereIn('item_type', OrderItem::TERMS)->whereNotNull('fulfilled_at')->orderBy('id');
+    }
+
+    /** customer, reseller, or null (trial, complimentary). */
+    public function lastPaidBy(): ?string
+    {
+        return $this->purchases->last()?->order?->purchaser_type;
+    }
+
     public function extensions()
     {
         return $this->hasMany(SubscriptionExtension::class);

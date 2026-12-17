@@ -5,7 +5,7 @@
 <form class="mb-4 flex flex-wrap gap-2">
     <input type="date" name="from" value="{{ request('from') }}" class="input w-auto"><input type="date" name="to" value="{{ request('to') }}" class="input w-auto">
     <select name="fy" class="input w-auto"><option value="">All financial years</option>@foreach ($years as $y)<option value="{{ $y }}" @selected(request('fy') === $y)>FY 20{{ substr($y, 0, 2) }}-{{ substr($y, 2) }}</option>@endforeach</select>
-    <select name="type" class="input w-auto"><option value="">All types</option>@foreach (['subscription_new' => 'Subscription', 'subscription_renewal' => 'Renewal', 'additional_qr' => 'Additional QR', 'ai_package' => 'AI package', 'acrylic_stand' => 'Acrylic stand', 'extension' => 'Extension'] as $k => $l)<option value="{{ $k }}" @selected(request('type') === $k)>{{ $l }}</option>@endforeach</select>
+    <select name="type" class="input w-auto"><option value="">All types</option>@foreach (['subscription_new' => 'Subscription', 'subscription_renewal' => 'Renewal', 'additional_qr' => 'Additional QR', 'ai_package' => 'AI package', 'whatsapp_package' => 'WhatsApp package', 'acrylic_stand' => 'Acrylic stand', 'extension' => 'Extension'] as $k => $l)<option value="{{ $k }}" @selected(request('type') === $k)>{{ $l }}</option>@endforeach</select>
     <select name="status" class="input w-auto"><option value="">Any status</option>@foreach (['issued', 'partially_credited', 'fully_credited'] as $s)<option value="{{ $s }}" @selected(request('status') === $s)>{{ label($s) }}</option>@endforeach</select>
     <button class="btn-secondary">Filter</button>
 </form>

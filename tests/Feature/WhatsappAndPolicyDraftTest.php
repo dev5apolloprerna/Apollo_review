@@ -41,11 +41,11 @@ class WhatsappAndPolicyDraftTest extends TestCase
         ]);
     }
 
-    /** A customer who has also accepted the terms (EnsureTermsAccepted). */
+    /** A customer with a WhatsApp message package. */
     private function business(): array
     {
         $c = $this->customer(['ai_allowance' => 5]);
-        $c['user']->forceFill(['terms_accepted_at' => now()])->save();
+        $this->giveWhatsappCredits($c['account']);
 
         return $c;
     }
@@ -128,11 +128,11 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->assertSame(0, WhatsappMessage::count());
     }
 
-    public function test_no_double_send_and_monthly_limit(): void
+    public function test_no_double_send_and_no_send_without_credits(): void
     {
         $this->fakeMeta();
-        Setting::put('whatsapp.monthly_limit', 1);
-        $c = $this->business();
+        $c = $this->customer(['ai_allowance' => 5]);
+        $this->giveWhatsappCredits($c['account'], 1);
         $this->share($c)->assertSessionHasNoErrors();
         $this->share($c)->assertSessionHasErrorsIn('whatsapp', 'mobile');
         $this->share($c, ['mobile' => '9876500001'])->assertSessionHasErrorsIn('whatsapp', 'whatsapp');

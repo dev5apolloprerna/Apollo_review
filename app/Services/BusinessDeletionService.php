@@ -81,6 +81,7 @@ class BusinessDeletionService
             BusinessFiles::deleteLogo($profile);
             $this->removeEmptyFolder($profile);
             // WhatsApp messages of this profile, then clients who only belonged to it (STOP requests are kept).
+            app(\App\Services\Whatsapp\WhatsappCredits::class)->releaseHeld(\App\Models\WhatsappMessage::where('business_profile_id', $profile->id));
             \App\Models\WhatsappMessage::where('business_profile_id', $profile->id)->delete();
             \App\Models\WhatsappClient::where('business_account_id', $profile->business_account_id)->whereNull('opted_out_at')->doesntHave('messages')->delete();
             $profile->forceDelete();

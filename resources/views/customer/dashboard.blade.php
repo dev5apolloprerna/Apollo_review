@@ -331,6 +331,33 @@
 
 </div>
 
+{{-- WHATSAPP MESSAGES --}}
+
+<div class="card mt-6">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+
+        <h2 class="h2">WhatsApp messages</h2>
+
+        <div class="flex gap-2">
+            <a href="{{ route('whatsapp.usage') }}" class="btn-secondary btn-sm">View usage</a>
+            <a href="{{ route('whatsapp.plans') }}" class="btn-primary btn-sm">Purchase / Renew Plan</a>
+        </div>
+
+    </div>
+
+    @if ($whatsapp['partner'] && ! $whatsapp['purchased'])
+        <p class="muted">WhatsApp sending is enabled for your account by your partner.</p>
+    @else
+        @include('shared.whatsapp-usage', ['summary' => $whatsapp])
+    @endif
+
+    @unless ($whatsapp['can_send'])
+        <p class="mt-3 text-sm text-rose-700">{{ \App\Services\Whatsapp\WhatsappCredits::EMPTY_MESSAGE }}</p>
+    @endunless
+
+</div>
+
 {{-- SUBSCRIPTIONS AND INVOICES --}}
 
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
@@ -406,11 +433,19 @@
 
             @empty
 
+                @unless ($managed)
                 <li class="py-4 text-slate-400">
                     No subscriptions yet.
                 </li>
+                @endunless
 
             @endforelse
+
+            @if ($managed)
+                <li class="py-3 text-slate-500">
+                    {{ $managed }} QR {{ $managed > 1 ? 'codes are' : 'code is' }} active. The plan is managed by your partner.
+                </li>
+            @endif
 
         </ul>
 

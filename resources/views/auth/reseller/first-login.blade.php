@@ -9,8 +9,6 @@
     <div><label class="label">New password</label><input name="password" type="password" required class="input" autocomplete="new-password">@error('password')<p class="text-xs text-red-600">{{ $message }}</p>@enderror</div>
     <div><label class="label">Confirm new password</label><input name="password_confirmation" type="password" required class="input" autocomplete="new-password"></div>
     <p class="help">At least 10 characters with letters and numbers.</p>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_agreement" value="1" required class="mt-1 rounded"> <span>I accept the <a class="underline" target="_blank" href="{{ route('policy', 'reseller-agreement') }}">Reseller Agreement</a> and <a class="underline" target="_blank" href="{{ route('policy', 'reseller-terms-and-conditions') }}">Reseller Terms</a>.</span></label>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="accept_privacy" value="1" required class="mt-1 rounded"> <span>I have read the <a class="underline" target="_blank" href="{{ route('policy', 'privacy-policy') }}">Privacy Policy</a>.</span></label>
     <button class="btn w-full bg-emerald-700 text-white hover:bg-emerald-800">Save and continue</button>
 </form>
 <form method="POST" action="{{ route('reseller.logout') }}" class="mt-4 text-center">@csrf<button class="text-sm text-slate-500 underline">Sign out</button></form>

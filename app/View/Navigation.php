@@ -34,8 +34,12 @@ class Navigation
                 ['QR Campaigns', 'campaigns.index', [], null, '📱'],
                 ['Questions & Rating Flow', 'questionnaire.index', [], null, '❓'],
             ],
-            'Reviews & feedback' => [
+            'WhatsApp' => [
                 ['WhatsApp Clients', 'whatsapp.clients', [], null, '📲'],
+                ['WhatsApp Message Plans', 'whatsapp.plans', [], null, '🛒'],
+                ['WhatsApp Message Usage', 'whatsapp.usage', [], null, '📈'],
+            ],
+            'Reviews & feedback' => [
                 ['Feedback & Reviews', 'feedback.index', [], null, '💬'],
                 ['Poor Ratings to Fix', 'feedback.index', ['rating' => 'poor'], null, '⚠️'],
                 ['AI Review Drafts', 'feedback.drafts', [], null, '✍️'],
@@ -69,9 +73,9 @@ class Navigation
         $items = [
             'Overview' => [['Dashboard', 'reseller.dashboard'], ['Referral Link & QR', 'reseller.referral']],
             'Customers' => [['My Customers', 'reseller.customers.index'], ['Add Customer', 'reseller.customers.create'], ['Customer Logins', 'reseller.customers.invitations'],
-                ['Customer Subscriptions', 'reseller.subscriptions'], ['Expiring Subscriptions', 'reseller.expiring'], ['Renewals & Commission', 'reseller.renewals']],
+                ['Customer Subscriptions', 'reseller.subscriptions'], ['Expiring Subscriptions', 'reseller.expiring'], ['Renewals & Commission', 'reseller.renewals'], ['WhatsApp Packages', 'reseller.whatsapp.index']],
             'Sales' => [['Additional QR Sales', 'reseller.sales', ['type' => 'additional_qr']], ['AI Package Sales', 'reseller.sales', ['type' => 'ai_package']],
-                ['Acrylic Stand Sales', 'reseller.sales', ['type' => 'acrylic_stand']], ['Orders', 'reseller.orders'], ['My Pricing & Discounts', 'reseller.pricing']],
+                ['WhatsApp Package Sales', 'reseller.sales', ['type' => 'whatsapp_package']], ['Acrylic Stand Sales', 'reseller.sales', ['type' => 'acrylic_stand']], ['Orders', 'reseller.orders'], ['My Pricing & Discounts', 'reseller.pricing']],
         ];
         if ($r?->commission_enabled) {
             $items['Earnings'] = [['Commission Earnings', 'reseller.commissions'], ['Payouts', 'reseller.payouts'], ['Payout Details', 'reseller.payout-profile']];
@@ -90,10 +94,10 @@ class Navigation
 
         return [
             'Overview' => [['Dashboard', 'admin.dashboard'], ['My Profile & Password', 'admin.profile']],
-            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Feedback & Reviews', 'admin.feedback.index', [], 'customers.view'], ['WhatsApp Clients', 'admin.whatsapp.index', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
+            'Customers' => [['Customers', 'admin.customers.index', [], 'customers.view'], ['Feedback & Reviews', 'admin.feedback.index', [], 'customers.view'], ['WhatsApp Clients', 'admin.whatsapp.index', [], 'customers.view'], ['WhatsApp Purchases', 'admin.whatsapp.purchases', [], 'customers.view'], ['Business Profiles', 'admin.profiles.index', [], 'customers.view'], ['QR Campaigns', 'admin.campaigns.index', [], 'customers.view'],
                 ['Customer Subscriptions', 'admin.subscriptions.index', [], 'customers.view'], ['Subscription Extensions', 'admin.extensions.index', [], 'customers.view'], ['Complimentary', 'admin.complimentary.index', [], 'customers.view']],
             'Catalogue' => [$m('industries', 'Industries') + [3 => 'cms.manage'], $m('question_templates', 'Question Templates') + [3 => 'cms.manage'], ['AI Management', 'admin.ai.index', [], 'ai.manage'],
-                $m('plans', 'Subscription Plans') + [3 => 'plans.manage'], $m('ai_packages', 'AI Packages') + [3 => 'plans.manage'], $m('coupons', 'Coupons') + [3 => 'plans.manage'],
+                $m('plans', 'Subscription Plans') + [3 => 'plans.manage'], $m('ai_packages', 'AI Packages') + [3 => 'plans.manage'], $m('whatsapp_packages', 'WhatsApp Message Packages') + [3 => 'plans.manage'], $m('coupons', 'Coupons') + [3 => 'plans.manage'],
                 $m('physical_products', 'Acrylic Stand Product') + [3 => 'orders.manage'], ['Free Trial & Settings', 'admin.settings.index', [], 'settings.manage']],
             // Resellers are created only by Admin ("Add Reseller"); the public "Applications" queue is gone.
             'Resellers' => [['Reseller Dashboard', 'admin.resellers.dashboard', [], 'resellers.view'], ['Add Reseller', 'admin.resellers.create', [], 'resellers.manage'],

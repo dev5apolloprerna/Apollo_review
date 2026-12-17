@@ -9,19 +9,20 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Services\Payments\PaymentException;
 use App\Services\Payments\RazorpayGateway;
+use App\Services\Subscription\CustomerPlanVisibility;
 use App\Services\Subscription\EntitlementService;
 use App\Support\RazorpaySignature;
 use Illuminate\Http\Request;
 
 class SubscriptionController extends Controller
 {
-    public function index(EntitlementService $e)
+    public function index(EntitlementService $e, CustomerPlanVisibility $plans)
     {
         $account = current_business();
 
         return view('customer.subscriptions', [
-            'campaigns' => $account->campaigns()->with('profile')->get()->each(fn ($c) => $c->setAttribute('subscription', $e->latestFor($c))),
-            'history' => Subscription::where('business_account_id', $account->id)->with('campaign', 'mandate', 'extensions')->latest()->get(),
+            'campaigns' => $account->campaigns()->with('profile')->get()->each(fn ($c) => $plans->apply($c)),
+            'history' => $plans->history($account),
             'trial' => $e->trialSubscription($account),
         ]);
     }
@@ -47,9 +48,10 @@ class SubscriptionController extends Controller
      * Auto-renew requires explicit customer authorisation of a gateway mandate. The first debit is scheduled at the
      * current paid-through date, so the customer is never charged twice for the same period.
      */
-    public function enableAutoRenew(Subscription $subscription, RazorpayGateway $gateway)
+    public function enableAutoRenew(Subscription $subscription, RazorpayGateway $gateway, CustomerPlanVisibility $plans)
     {
         $this->own($subscription);
+        abort_unless($plans->mayManage($subscription), 404);
         $plan = SubscriptionPlan::find($subscription->snapshot('plan_id'));
         if ($subscription->is_trial || ! $subscription->isUsable() || ! $plan?->auto_renew_eligible || ! $plan->razorpay_plan_id) {
             return back()->withErrors(['auto_renew' => 'Auto-renew is not available for this subscription.']);

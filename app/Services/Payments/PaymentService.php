@@ -90,7 +90,10 @@ class PaymentService
             'order_id' => $order?->id, 'gateway_order_id' => $p['order_id'] ?? null, 'amount' => (int) ($p['amount'] ?? 0),
             'status' => 'failed', 'method' => $p['method'] ?? null, 'raw' => ['error' => $p['error_description'] ?? null],
         ]);
-        if ($order?->business_account_id) {
+        if ($order?->purchaser_type === 'reseller') {
+            $user = $order->reseller?->users()->first();
+            $this->notifier->send('payment_failed', $user, ['name' => $user?->name, 'order' => $order->number, 'action_url' => route('reseller.orders')], 'payment_failed:'.$p['id']);
+        } elseif ($order?->business_account_id) {
             $owner = $order->businessAccount->owner;
             $this->notifier->send('payment_failed', $owner, ['name' => $owner?->name, 'order' => $order->number, 'action_url' => route('subscriptions.index')], 'payment_failed:'.$p['id']);
         }

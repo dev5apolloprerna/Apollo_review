@@ -16,6 +16,7 @@ use App\Services\Notifier;
 use App\Services\Reseller\CommissionService;
 use App\Services\Reseller\WalletService;
 use App\Services\Subscription\SubscriptionService;
+use App\Services\Whatsapp\WhatsappCredits;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,6 +32,7 @@ class FulfilmentService
         private CommissionService $commissions,
         private WalletService $wallets,
         private Notifier $notifier,
+        private WhatsappCredits $whatsapp,
     ) {}
 
     public function fulfil(Order $order, ?Payment $payment = null): void
@@ -71,13 +73,21 @@ class FulfilmentService
                 if ($plan->offer_customer_limit !== null && $item->item_type !== 'subscription_renewal') {
                     $plan->increment('offer_customers_used');
                 }
+                // The exact period this purchase pays for: after the running term, or from now.
+                $running = Subscription::where('review_campaign_id', $item->review_campaign_id)->where('is_trial', false)
+                    ->whereNotIn('status', ['pending_payment', 'cancelled'])->orderByDesc('expires_at')->lockForUpdate()->first();
+                $start = $running?->isUsable() ? $running->expires_at : now();
                 $sub = $this->subscriptions->activatePaidTerm(ReviewCampaign::findOrFail($item->review_campaign_id), $plan, $item->total_amount, $source, $order->auto_renew_requested);
-                $item->update(['subscription_id' => $sub->id]);
+                $item->update(['subscription_id' => $sub->id, 'term_starts_at' => $start, 'term_ends_at' => $sub->expires_at]);
                 break;
 
             case 'ai_package':
                 $pkg = AiAllowancePackage::findOrFail($item->item_id);
                 $this->subscriptions->addAiCredits(Subscription::findOrFail($item->subscription_id), $pkg->generations * $item->quantity);
+                break;
+
+            case 'whatsapp_package':
+                $this->whatsapp->addPurchase($order, $item, $payment);
                 break;
 
             case 'extension':
@@ -130,7 +140,8 @@ class FulfilmentService
             $this->notifier->send('reseller_customer_converted', $order->reseller->users()->first(), ['customer' => $order->businessAccount?->name], "rs_converted:{$order->business_account_id}");
         }
         $this->notifyResellerOfRenewal($order);
-        if ($order->businessAccount) {
+        // A customer never hears about purchases its reseller made for it.
+        if ($order->businessAccount && $order->purchaser_type !== 'reseller') {
             $owner = $order->businessAccount->owner;
             $types = $order->items->pluck('item_type');
             $key = match (true) {
@@ -138,6 +149,7 @@ class FulfilmentService
                 $types->contains('additional_qr') => 'additional_qr_purchased',
                 $types->contains('subscription_new') => 'subscription_purchased',
                 $types->contains('ai_package') => 'ai_package_purchased',
+                $types->contains('whatsapp_package') => 'whatsapp_package_purchased',
                 $types->contains('acrylic_stand') => 'stand_order_confirmed',
                 default => 'subscription_purchased',
             };

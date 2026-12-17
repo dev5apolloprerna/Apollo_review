@@ -30,6 +30,7 @@ Artisan::command('apollo:subscriptions', fn () => app(SubscriptionService::class
 Artisan::command('apollo:renewal-reminders', fn () => app(SubscriptionService::class)->sendRenewalReminders())->purpose('Customer & reseller renewal reminders');
 Artisan::command('apollo:ai-reset', fn () => app(SubscriptionService::class)->resetPeriodicUsage())->purpose('Monthly AI allowance resets');
 Artisan::command('apollo:ai-reservations', fn () => $this->info(app(AiAllowanceService::class)->releaseStale().' released'))->purpose('Release stale AI reservations');
+Artisan::command('apollo:whatsapp-credits', fn () => $this->info(app(\App\Services\Whatsapp\WhatsappCredits::class)->closeUnconfirmed().' closed'))->purpose('Return credits of WhatsApp messages Meta never confirmed');
 Artisan::command('apollo:commission-holds', fn () => $this->info(app(CommissionService::class)->releaseHolds().' released'))->purpose('Release commissions after hold period');
 Artisan::command('apollo:publish-blogs', function () {
     Blog::where('status', 'scheduled')->where('published_at', '<=', now())->update(['status' => 'published']);
@@ -132,6 +133,7 @@ Schedule::command('apollo:subscriptions')->everyFifteenMinutes()->withoutOverlap
 Schedule::command('apollo:renewal-reminders')->dailyAt('10:00')->withoutOverlapping();
 Schedule::command('apollo:ai-reset')->hourly()->withoutOverlapping();
 Schedule::command('apollo:ai-reservations')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('apollo:whatsapp-credits')->hourly()->withoutOverlapping();
 Schedule::command('apollo:commission-holds')->hourly()->withoutOverlapping();
 Schedule::command('apollo:publish-blogs')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('apollo:expire-offers')->hourly()->withoutOverlapping();

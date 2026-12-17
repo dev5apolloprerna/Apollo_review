@@ -13,6 +13,12 @@ class Order extends Model
         'is_b2b' => 'boolean', 'auto_renew_requested' => 'boolean', 'paid_at' => 'datetime', 'fulfilled_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // Who bought: the reseller or the business itself. business_account_id is always the business that benefits.
+        static::creating(fn (Order $o) => $o->purchaser_id ??= $o->purchaser_type === 'reseller' ? $o->reseller_id : $o->business_account_id);
+    }
+
     public function items()
     {
         return $this->hasMany(OrderItem::class);

@@ -7,6 +7,7 @@ use App\Models\BusinessProfile;
 use App\Models\WhatsappClient;
 use App\Models\WhatsappMessage;
 use App\Services\Whatsapp\ReviewRequestService;
+use App\Services\Whatsapp\WhatsappCredits;
 use App\Support\Mobile;
 use Illuminate\Http\Request;
 
@@ -28,10 +29,14 @@ class WhatsappController extends Controller
             return back()->withInput()->withErrors(['whatsapp' => 'The client is saved, but the message was not sent. '.$message->failureReason()], 'whatsapp');
         }
 
+        if ($message->status === 'queued') {
+            return back()->with('warning', 'WhatsApp did not confirm the message in time. It may still arrive, so please do not send it again today. If it was not sent, the message credit comes back by itself.');
+        }
+
         return back()->with('status', "WhatsApp accepted the message for {$data['client_name']}. See WhatsApp Clients to check if it was delivered.");
     }
 
-    public function clients(Request $request, ReviewRequestService $service)
+    public function clients(Request $request, WhatsappCredits $credits)
     {
         $account = current_business();
         $search = trim((string) $request->query('q'));
@@ -40,7 +45,7 @@ class WhatsappController extends Controller
             'clients' => WhatsappClient::where('business_account_id', $account->id)
                 ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")->orWhere('mobile', 'like', "%{$search}%")))
                 ->with('latestMessage.profile')->withCount('messages')->latest('updated_at')->latest('id')->paginate(40)->withQueryString(),
-            'used' => $service->usedThisMonth($account->id), 'limit' => ReviewRequestService::monthlyLimit(),
+            'summary' => $credits->customerSummary($account->id),
         ]);
     }
 

@@ -66,7 +66,7 @@ class BillingController extends Controller
     /** Payment receipt (acknowledgement of money received — distinct from the tax invoice). */
     public function receipt(Payment $payment)
     {
-        abort_unless($payment->order && $payment->order->business_account_id === current_business()->id && $payment->status !== 'failed', 404);
+        abort_unless($payment->order && $payment->order->business_account_id === current_business()->id && $payment->order->purchaser_type === 'customer' && $payment->status !== 'failed', 404);
 
         return view('customer.billing.receipt', ['payment' => $payment->load('order.invoice')]);
     }

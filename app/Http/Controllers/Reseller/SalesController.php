@@ -25,14 +25,14 @@ class SalesController extends Controller
     public function subscriptions()
     {
         return view('reseller.subscriptions', ['title' => 'Customer subscriptions', 'subs' => Subscription::whereIn('business_account_id', $this->customerIds())
-            ->whereNotIn('status', ['pending_payment', 'cancelled'])->with('businessAccount', 'campaign')->latest('expires_at')->paginate(30)]);
+            ->whereNotIn('status', ['pending_payment', 'cancelled'])->with('businessAccount', 'campaign', 'purchases.order')->latest('expires_at')->paginate(30)]);
     }
 
     public function expiring()
     {
         return view('reseller.subscriptions', ['title' => 'Expiring in the next 30 days', 'subs' => Subscription::whereIn('business_account_id', $this->customerIds())
             ->whereIn('status', ['trial', 'active', 'grace_period', 'payment_failed'])->whereBetween('expires_at', [now(), now()->addDays(30)])
-            ->with('businessAccount', 'campaign')->orderBy('expires_at')->paginate(30)]);
+            ->with('businessAccount', 'campaign', 'purchases.order')->orderBy('expires_at')->paginate(30)]);
     }
 
     /**
@@ -69,7 +69,7 @@ class SalesController extends Controller
 
     public function sales(string $type)
     {
-        return view('reseller.items', ['title' => ['additional_qr' => 'Additional QR sales', 'ai_package' => 'AI package sales', 'acrylic_stand' => 'Acrylic stand sales'][$type], 'items' => $this->items([$type])]);
+        return view('reseller.items', ['title' => ['additional_qr' => 'Additional QR sales', 'ai_package' => 'AI package sales', 'whatsapp_package' => 'WhatsApp package sales', 'acrylic_stand' => 'Acrylic stand sales'][$type], 'items' => $this->items([$type])]);
     }
 
     private function items(array $types)
@@ -94,6 +94,7 @@ class SalesController extends Controller
             'reseller' => $r, 'prices' => $prices, 'discounts' => $discounts,
             'plans' => SubscriptionPlan::whereIn('id', $prices->where('item_type', 'plan')->pluck('item_id')->merge($discounts->where('product_type', 'plan')->pluck('product_id')))->get()->keyBy('id'),
             'packages' => AiAllowancePackage::whereIn('id', $prices->where('item_type', 'ai_package')->pluck('item_id')->merge($discounts->where('product_type', 'ai_package')->pluck('product_id')))->get()->keyBy('id'),
+            'whatsappPackages' => \App\Models\WhatsappPackage::whereIn('id', $prices->where('item_type', 'whatsapp_package')->pluck('item_id')->merge($discounts->where('product_type', 'whatsapp_package')->pluck('product_id')))->get()->keyBy('id'),
             'products' => PhysicalProduct::whereIn('id', $prices->where('item_type', 'physical_product')->pluck('item_id')->merge($discounts->where('product_type', 'physical_product')->pluck('product_id')))->get()->keyBy('id'),
             'rules' => \App\Models\ResellerCommissionRule::where(fn ($q) => $q->whereNull('reseller_id')->orWhere('reseller_id', $r->id))->where('is_active', true)->get(),
         ]);

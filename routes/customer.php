@@ -72,6 +72,8 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTe
         // Share the review link with a client on WhatsApp (popup on each business profile) + registered clients
         Route::post('/profiles/{profile}/whatsapp', [Customer\WhatsappController::class, 'send'])->middleware('throttle:20,1')->name('whatsapp.send');
         Route::get('/whatsapp-clients', [Customer\WhatsappController::class, 'clients'])->name('whatsapp.clients');
+        Route::get('/whatsapp-plans', [Customer\WhatsappPlanController::class, 'plans'])->name('whatsapp.plans');
+        Route::get('/whatsapp-usage', [Customer\WhatsappPlanController::class, 'usage'])->name('whatsapp.usage');
         Route::delete('/whatsapp-clients/{client}', [Customer\WhatsappController::class, 'destroy'])->name('whatsapp.clients.destroy');
 
         Route::resource('campaigns', Customer\CampaignController::class)->except(['destroy']);
