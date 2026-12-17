@@ -66,9 +66,10 @@ Route::prefix('r/{publicId}')->middleware(['throttle:public-qr', 'noindex'])->co
 Route::middleware('guest:web')->controller(CustomerAuthController::class)->group(function () {
     Route::get('/login', 'showLogin')->name('login');
     Route::post('/login', 'login')->middleware('throttle:login');
-    // Signup form removed: new customers use "Continue with Google". /signup?ref=CODE still works (the referral
-    // cookie is set by CaptureResellerReferral) and lands on the login page.
+    // Email signup form, used while Google login is hidden (Admin → System Settings → Google reviews). When Google
+    // login is shown, /signup?ref=CODE lands on the login page (referral cookie: CaptureResellerReferral).
     Route::get('/signup', 'showRegister')->name('register');
+    Route::post('/signup', 'register')->middleware('throttle:register');
     Route::get('/forgot-password', 'showForgot')->name('password.request');
     Route::post('/forgot-password', 'sendReset')->middleware('throttle:5,10')->name('password.email');
     Route::get('/reset-password/{token}', 'showReset')->name('password.reset');

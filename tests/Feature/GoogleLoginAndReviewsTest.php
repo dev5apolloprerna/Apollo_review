@@ -14,6 +14,7 @@ class GoogleLoginAndReviewsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\Setting::put('google.customer_access', true);
         config(['services.google.client_id' => 'cid', 'services.google.client_secret' => 'secret', 'services.openai.key' => 'sk-test']);
     }
 
@@ -193,5 +194,25 @@ class GoogleLoginAndReviewsTest extends TestCase
         $this->actingAs($other['user'], 'web')->post(route('google.reviews.ai', $review))->assertForbidden();
         $this->actingAs($other['user'], 'web')->put(route('google.reviews.reply', $review), ['reply' => 'x y'])->assertForbidden();
         $this->actingAs($other['user'], 'web')->get(route('google.reviews.index'))->assertOk()->assertDontSee('Amit Patel');
+    }
+
+    public function test_hidden_google_login_shows_the_email_signup_instead(): void
+    {
+        \App\Models\Setting::put('google.customer_access', false);
+        $this->get('/login')->assertOk()->assertDontSee('Continue with Google')->assertDontSee('accounts.google.com')->assertSee('Create your account');
+        $this->get('/signup')->assertOk()->assertSee('name="business_name"', false);
+
+        [$r] = $this->reseller();
+        $data = ['name' => 'Riya', 'business_name' => 'Riya Salon', 'email' => 'Riya@Example.com', 'mobile' => '+91 98765 43210', 'password' => 'Password1234', 'password_confirmation' => 'Password1234', 'referral_code' => $r->code];
+        $this->post('/signup', $data)->assertSessionHasErrors(['accept_terms', 'accept_privacy']);
+        $this->post('/signup', $data + ['accept_terms' => 1, 'accept_privacy' => 1])->assertSessionHasNoErrors()->assertRedirect(route('verification.notice'));
+        $user = User::where('email', 'riya@example.com')->sole();
+        $this->assertAuthenticatedAs($user, 'web');
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertTrue($r->fresh()->ownsCustomer($user->business_account_id));
+        \Illuminate\Support\Facades\Notification::assertSentToTimes($user, \App\Notifications\VerifyEmailAddress::class, 1);
+
+        $c = $this->customer([]);
+        $this->actingAs($c['user'], 'web')->get(route('settings'))->assertOk()->assertDontSee('Google Profiles')->assertDontSee('Unreplied Reviews')->assertDontSee('Manage Google accounts');
     }
 }

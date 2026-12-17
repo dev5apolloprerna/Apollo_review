@@ -22,6 +22,7 @@ class SettingsSchema
                 'trial.notify_ai_remaining' => ['Notify when N AI generations remain', 'int', 1],
             ],
             'Google reviews' => [
+                'google.customer_access' => ['Show Google login and the Google menu to customers (when off, new customers sign up with the email form)', 'bool', false],
                 'google.free_ai_replies_per_month' => ['Free AI review replies per business account per month (after that, AI credits of an active plan are used)', 'int', 30],
                 'google.reply_uses_plan_credits' => ['When free replies are used up, use the AI credits of an active plan', 'bool', true],
                 'google.reply_default_language' => ['Reply language for rating-only reviews (code, e.g. en, hi, gu)', 'string', 'en'],

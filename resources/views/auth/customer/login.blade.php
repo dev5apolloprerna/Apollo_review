@@ -30,6 +30,8 @@
 </p>
 
 
+@if (setting('google.customer_access', false))
+
 {{-- CONTINUE WITH GOOGLE: signs in, or creates the account on the first visit, and connects the Business Profile --}}
 
 @include('auth.partials.google-button', [
@@ -48,6 +50,8 @@
 
 
 <div class="mr-or"><span>or sign in with email</span></div>
+
+@endif
 
 
 <form method="POST"
@@ -302,6 +306,25 @@
     </button>
 
 </form>
+
+
+@unless (setting('google.customer_access', false))
+
+<p class="mr-register-text">
+
+    New here?
+
+    <a href="{{ route('register') }}" class="mr-text-link">Create your account</a>
+
+</p>
+
+<p class="mr-google-note">
+
+    Used Google to sign in before? Click “Forgot password?” to set a password for the same email.
+
+</p>
+
+@endunless
 
 
 <div class="mr-divider"></div>
