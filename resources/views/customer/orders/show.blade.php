@@ -159,9 +159,11 @@
                     <h2>Billed to</h2>
                     <div class="od-addr" style="margin-top:0;padding-top:0;border-top:0">
                         <strong>{{ $bill['legal_name'] }}</strong><br>
+                        @if (! empty($bill['contact_name']))Contact: {{ $bill['contact_name'] }}<br>@endif
                         @if (! empty($bill['gstin']))GSTIN: {{ $bill['gstin'] }}<br>@endif
                         {{ collect([$bill['address'] ?? null, $bill['city'] ?? null, $bill['state'] ?? null, $bill['pin_code'] ?? null])->filter()->implode(', ') }}
                         @if (! empty($bill['email']))<br>{{ $bill['email'] }}@endif
+                        @if (! empty($bill['mobile']))<br>{{ $bill['mobile'] }}@endif
                     </div>
                 </section>
             @endif

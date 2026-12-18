@@ -26,10 +26,10 @@ class BusinessProfileController extends Controller
             'slug' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', \Illuminate\Validation\Rule::unique('business_profiles', 'slug')->ignore($profile?->id),
                 fn ($a, $v, $f) => $v && BusinessProfile::isReserved($v) ? $f('This name is used by the app. Please choose another.') : null],
             'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|string|max:100',
-            'category' => 'nullable|string|max:100', 'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-            'address' => 'nullable|string|max:255', 'city' => 'nullable|string|max:100', 'state' => 'nullable|string|max:100', 'country' => 'nullable|string|max:80',
-            'website' => 'nullable|url|max:190', 'contact_number' => 'nullable|string|max:20',
-            'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
+            // Description, City, State, Country, PIN code and Website are not on the form; values already saved stay untouched.
+            'category' => 'nullable|string|max:100', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            // Address is not on the form any more (saved values are kept). Preferred language: English only for now (see store/update).
+            'contact_number' => 'nullable|string|max:20',
             'google_review_url' => ['nullable', 'string', fn ($a, $v, $f) => $v && ! SafeRedirect::isAllowedGoogleReviewUrl($v) ? $f('Enter a valid https Google review link.') : null],
             'is_active' => 'boolean',
         ];
@@ -59,10 +59,11 @@ class BusinessProfileController extends Controller
         if ($account->profiles()->count() >= $e->profileAllowance($account)) {
             throw ValidationException::withMessages(['name' => 'You can have up to '.$e->profileAllowance($account).' business profiles. Contact support if you need more.']);
         }
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules()) + ['preferred_language' => 'en'];
         unset($data['logo']);
         $ownerName = \App\Support\OwnerName::pull($data);
-        $profile = $account->profiles()->create($data);
+        // City, State and Country are not on the form: they come from the signup page (or the first business).
+        $profile = $account->profiles()->create($data + $account->locationDefaults());
         \App\Support\OwnerName::save($profile, $ownerName);
         // Logo goes to the web root: <public_html>/<business-slug>/logo/
         BusinessFiles::storeLogoFromRequest($profile, $request);
@@ -86,7 +87,7 @@ class BusinessProfileController extends Controller
     public function update(Request $request, BusinessProfile $profile, QuestionnaireService $questionnaires)
     {
         $this->own($profile);
-        $data = $request->validate($this->rules($profile));
+        $data = $request->validate($this->rules($profile)) + ['preferred_language' => 'en'];
         $data['slug'] = ($data['slug'] ?? null) ?: $profile->ensureSlug();
         unset($data['logo']);
         $ownerName = \App\Support\OwnerName::pull($data);

@@ -78,8 +78,6 @@
 
     <div class="grid gap-4 sm:grid-cols-2">
 
-        {{-- FULL NAME --}}
-
         <div class="mr-field">
 
             <label for="name">
@@ -120,8 +118,6 @@
             @enderror
 
         </div>
-
-        {{-- BUSINESS NAME --}}
 
         <div class="mr-field">
 
@@ -167,9 +163,54 @@
 
     </div>
 
-    {{-- EMAIL ADDRESS --}}
+    {{-- MOBILE NUMBER & EMAIL ADDRESS --}}
 
-    <div class="mr-field">
+    <div class="grid gap-4 sm:grid-cols-2">
+
+        <div class="mr-field">
+
+        <label for="mobile">
+            Mobile number
+        </label>
+
+        <div class="mr-input-wrap">
+
+            <svg class="mr-input-icon"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+
+                <rect x="7" y="2" width="10" height="20" rx="2"/>
+                <path d="M11 18h2"/>
+
+            </svg>
+
+            <input
+                id="mobile"
+                name="mobile"
+                type="tel"
+                inputmode="numeric"
+                maxlength="10"
+                value="{{ old('mobile') }}"
+                placeholder="Enter 10-digit mobile number"
+                required
+                autocomplete="tel"
+                class="mr-input @error('mobile') is-invalid @enderror"
+            >
+
+        </div>
+
+        @error('mobile')
+            <p class="mr-field-error">{{ $message }}</p>
+        @enderror
+
+    </div>
+
+        <div class="mr-field">
 
         <label for="email">
             Email address
@@ -210,48 +251,52 @@
 
     </div>
 
-    {{-- MOBILE NUMBER --}}
+    </div>
 
-    <div class="mr-field">
+    {{-- GST NUMBER & CITY (optional for the free trial) --}}
 
-        <label for="mobile">
-            Mobile number
-        </label>
+    <div class="grid gap-4 sm:grid-cols-2">
 
-        <div class="mr-input-wrap">
-
-            <svg class="mr-input-icon"
-                 viewBox="0 0 24 24"
-                 fill="none"
-                 stroke="currentColor"
-                 stroke-width="1.7"
-                 stroke-linecap="round"
-                 stroke-linejoin="round"
-                 aria-hidden="true">
-
-                <rect x="7" y="2" width="10" height="20" rx="2"/>
-                <path d="M11 18h2"/>
-
-            </svg>
-
-            <input
-                id="mobile"
-                name="mobile"
-                type="tel"
-                inputmode="numeric"
-                maxlength="10"
-                value="{{ old('mobile') }}"
-                placeholder="Enter 10-digit mobile number"
-                required
-                autocomplete="tel"
-                class="mr-input @error('mobile') is-invalid @enderror"
-            >
-
+        <div class="mr-field">
+            <label for="gstin">GST number <span style="font-weight:400;opacity:.7">(optional)</span></label>
+            <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
+                <input id="gstin" name="gstin" type="text" value="{{ old('gstin') }}" placeholder="15-character GSTIN" maxlength="15" autocomplete="off" oninput="this.value = this.value.toUpperCase()" class="mr-input @error('gstin') is-invalid @enderror">
+            </div>
+            @error('gstin')<p class="mr-field-error">{{ $message }}</p>@enderror
         </div>
 
-        @error('mobile')
-            <p class="mr-field-error">{{ $message }}</p>
-        @enderror
+        <div class="mr-field">
+            <label for="city">City <span style="font-weight:400;opacity:.7">(optional)</span></label>
+            <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <input id="city" name="city" type="text" value="{{ old('city') }}" placeholder="City" maxlength="100" autocomplete="address-level2" class="mr-input @error('city') is-invalid @enderror">
+            </div>
+            @error('city')<p class="mr-field-error">{{ $message }}</p>@enderror
+        </div>
+
+    </div>
+
+    {{-- STATE & COUNTRY (optional for the free trial) --}}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+
+        <div class="mr-field">
+            <label for="state">State <span style="font-weight:400;opacity:.7">(optional)</span></label>
+            <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <select id="state" name="state" autocomplete="address-level1" class="mr-input @error('state') is-invalid @enderror" style="width:100%;height:52px;padding:0 14px 0 42px;background:#FFFDFC;border:1px solid #E5D2CF;border-radius:10px;font-size:14px">
+                    <option value="">Select state</option>
+                    @foreach ($states as $s)<option value="{{ $s }}" @selected(old('state') === $s)>{{ $s }}</option>@endforeach
+                </select>
+            </div>
+            @error('state')<p class="mr-field-error">{{ $message }}</p>@enderror
+        </div>
+
+        <div class="mr-field">
+            <label for="country">Country <span style="font-weight:400;opacity:.7">(optional)</span></label>
+            <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <input id="country" name="country" type="text" value="{{ old('country', 'India') }}" placeholder="Country" maxlength="80" autocomplete="country-name" class="mr-input @error('country') is-invalid @enderror">
+            </div>
+            @error('country')<p class="mr-field-error">{{ $message }}</p>@enderror
+        </div>
 
     </div>
 

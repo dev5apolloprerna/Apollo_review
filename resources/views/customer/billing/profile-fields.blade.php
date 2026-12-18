@@ -2,7 +2,10 @@
 <form method="POST" action="{{ $action }}" class="mt-4 space-y-4" x-data="{ reg: {{ old('is_registered', $profile->is_registered) ? 'true' : 'false' }} }">@csrf @if ($method === 'PUT') @method('PUT') @endif
     @if ($returnTo)<input type="hidden" name="return_to" value="{{ $returnTo }}">@endif
     <label class="flex items-center gap-2 text-sm"><input type="hidden" name="is_registered" value="0"><input type="checkbox" name="is_registered" value="1" x-model="reg" class="rounded"> GST-registered business (B2B invoice)</label>
-    <div><label class="label">Legal billing name</label><input name="legal_name" required class="input" value="{{ old('legal_name', $profile->legal_name) }}"></div>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label">Customer / business name (on the invoice)</label><input name="legal_name" required class="input" value="{{ old('legal_name', $profile->legal_name) }}"></div>
+        <div><label class="label">Contact person name</label><input name="contact_name" maxlength="120" class="input" value="{{ old('contact_name', $profile->contact_name) }}"></div>
+    </div>
     <div x-show="reg" x-cloak><label class="label">GSTIN</label><input name="gstin" maxlength="15" class="input uppercase" value="{{ old('gstin', $profile->gstin) }}"></div>
     <div><label class="label">Billing address</label><input name="address" required class="input" value="{{ old('address', $profile->address) }}"></div>
     <div class="grid gap-4 sm:grid-cols-3">
@@ -12,7 +15,7 @@
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
         <div><label class="label">Billing email</label><input name="email" type="email" required class="input" value="{{ old('email', $profile->email ?? auth('web')->user()?->email) }}"></div>
-        <div><label class="label">Mobile</label><input name="mobile" class="input" value="{{ old('mobile', $profile->mobile) }}"></div>
+        <div><label class="label">Mobile</label><input name="mobile" class="input" value="{{ old('mobile', $profile->mobile ?? auth('web')->user()?->mobile) }}"></div>
     </div>
     <label class="flex items-center gap-2 text-sm"><input type="hidden" name="is_default" value="0"><input type="checkbox" name="is_default" value="1" @checked(old('is_default', $profile->is_default)) class="rounded"> Use as default</label>
     <button class="btn-primary">Save</button>

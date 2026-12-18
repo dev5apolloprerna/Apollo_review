@@ -55,7 +55,7 @@ class ReviewFlowController extends Controller
         $collecting = $this->collecting($campaign);
         $this->service->event($campaign, 'visit');
         $questions = $collecting
-            ? $campaign->activeVersion->questions()->where('is_active', true)->orderBy('sort_order')->get()
+            ? RatingFlow::capAiFollowUps($campaign->activeVersion->questions()->where('is_active', true)->orderBy('sort_order')->get())
             : collect();
         $driver = RatingFlow::driver($questions);
         $max = $driver ? RatingFlow::max($driver) : 5;

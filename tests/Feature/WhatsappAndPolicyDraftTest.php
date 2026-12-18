@@ -70,7 +70,8 @@ class WhatsappAndPolicyDraftTest extends TestCase
                 ['type' => 'header', 'parameters' => [['type' => 'text', 'text' => 'Kush']]],
                 ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => [['type' => 'text', 'text' => $m->token]]],
             ]]);
-        $this->get('/w/'.$m->token)->assertRedirect($c['campaign']->fresh()->publicUrl());
+        // The review page gets the message's unique tracking GUID (WhatsApp review tracking, 18 Dec 2026).
+        $this->get('/w/'.$m->token)->assertRedirect($c['campaign']->fresh()->publicUrl().'?wa='.$m->review_guid);
         $this->assertNotNull($m->fresh()->opened_at);
         $this->get(route('whatsapp.clients'))->assertOk()->assertSee('Kush')->assertSee('+919876543210');
         $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertOk()->assertSee('Ready to send')->assertSee('Kush')
@@ -147,7 +148,8 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->assertSame(1, WhatsappClient::count());
         $this->assertSame(['failed', '190'], [WhatsappMessage::sole()->status, WhatsappMessage::sole()->error_code]);
         $this->get(route('profiles.index'))->assertSee('The client is saved, but the message was not sent')->assertSee('Access token expired (code 190)')->assertSee('update WHATSAPP_TOKEN');
-        $this->get(route('whatsapp.clients'))->assertSee('Access token expired');
+        // The WhatsApp status column was removed from the business's client list (18 Dec 2026); Admin still sees the error.
+        $this->get(route('whatsapp.clients'))->assertOk()->assertDontSee('Access token expired');
         $this->share($c)->assertSessionHasErrorsIn('whatsapp', 'whatsapp'); // not blocked as "already sent"
         $this->assertSame(2, WhatsappMessage::count());
     }
@@ -210,15 +212,17 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertSee('Delivery reports are arriving');
     }
 
-    public function test_business_can_delete_its_client_with_the_messages(): void
+    public function test_business_cannot_delete_a_client_but_can_resend(): void
     {
         $this->fakeMeta();
         $c = $this->business();
         $this->share($c);
         $client = WhatsappClient::sole();
-        $this->actingAs($this->business()['user'])->delete(route('whatsapp.clients.destroy', $client))->assertNotFound();
-        $this->actingAs($c['user'])->delete(route('whatsapp.clients.destroy', $client))->assertRedirect();
-        $this->assertSame([0, 0], [WhatsappClient::count(), WhatsappMessage::count()]);
+        // Deleting from the list was removed (18 Dec 2026).
+        $this->actingAs($c['user'])->delete('/whatsapp-clients/'.$client->id)->assertStatus(404); // no such route any more
+        $this->get(route('whatsapp.clients'))->assertOk()->assertDontSee('>Delete<', false)->assertSee('Resend WhatsApp');
+        $this->assertSame([1, 1], [WhatsappClient::count(), WhatsappMessage::count()]);
+        $this->actingAs($this->business()['user'])->post(route('whatsapp.clients.resend', $client))->assertNotFound();
     }
 
     public function test_marketing_limit_is_explained_and_not_retried_within_a_day(): void
@@ -230,7 +234,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $body = json_encode(['entry' => [['changes' => [['value' => ['statuses' => [['id' => 'wamid.1', 'status' => 'failed', 'errors' => [['code' => 131049, 'title' => 'Not delivered to maintain healthy ecosystem engagement.']]]]]]]]]]);
         $this->call('POST', '/webhooks/whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'S')], $body)->assertOk();
         $this->assertSame(['failed', '131049'], [$m->fresh()->status, $m->fresh()->error_code]);
-        $this->actingAs($c['user'])->get(route('whatsapp.clients'))->assertSee('limits how many marketing messages')->assertSee('healthy ecosystem engagement');
+        $this->actingAs($c['user'])->get(route('whatsapp.clients'))->assertOk()->assertDontSee('healthy ecosystem engagement'); // no status column any more
 
         $this->share($c)->assertSessionHasErrorsIn('whatsapp', 'mobile');
         $this->travel(25)->hours();
@@ -243,9 +247,10 @@ class WhatsappAndPolicyDraftTest extends TestCase
         Http::fake(['graph.facebook.com/v23.0/1906124394035266*' => Http::response(self::TEMPLATE), 'graph.facebook.com/v23.0/555/messages' => Http::response(['messages' => [['id' => 'wamid.5', 'message_status' => 'held_for_quality_assessment']]])]);
         $c = $this->business();
         $this->share($c)->assertSessionHasNoErrors();
-        $this->get(route('whatsapp.clients'))->assertSee('Meta is holding this message');
+        $this->assertSame(WhatsappMessage::HELD, WhatsappMessage::sole()->error);
         WhatsappMessage::sole()->applyStatus('delivered');
-        $this->get(route('whatsapp.clients'))->assertDontSee('Meta is holding this message');
+        $this->assertNull(WhatsappMessage::sole()->error);
+        $this->get(route('whatsapp.clients'))->assertOk()->assertDontSee('Meta is holding this message'); // no status column any more
     }
 
     public function test_number_formats(): void

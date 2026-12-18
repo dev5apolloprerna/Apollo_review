@@ -26,9 +26,9 @@ use Illuminate\Validation\ValidationException;
  *   - the first business, right after sign-up / email verification   (/onboarding/{step})
  *   - every additional business the customer adds later            (/business-setup/new, /business-setup/{profile}/{step})
  *
- * Steps:
- *   1. Business information      (pre-filled from the sign-up details: business name, mobile …)
- *   2. Products & services
+ * Steps (shown to the user as 1–5; step 2 is part of step 1 since 18 Dec 2026, its URL opens step 1):
+ *   1. Business information + products & services (pre-filled from the sign-up details: business name, mobile …)
+ *   2. (merged into step 1)
  *   3. Google review link        (creates the business's QR campaign)
  *   4. Choose questions          (template / AI / write my own → all go to step 5)
  *   5. Manage questions          (add, edit, delete, re-order; "Save & continue" publishes them)
@@ -37,8 +37,7 @@ use Illuminate\Validation\ValidationException;
 class OnboardingController extends Controller
 {
     public const STEPS = [
-        1 => ['Business information', 'Name, category, address & contact'],
-        2 => ['Products & services', 'What your customers can choose'],
+        1 => ['Business information', 'Name, category, contact, products & services'],
         3 => ['Google review link', 'Where happy customers post reviews'],
         4 => ['Choose questions', 'Template, AI or your own'],
         5 => ['Manage questions', 'Add, edit or delete questions'],
@@ -55,14 +54,20 @@ class OnboardingController extends Controller
         return self::profileNextStep($account->profiles()->oldest()->first());
     }
 
-    /** First step this business profile still has to complete (1–6). */
+    /** The number the user sees for a step (1–5): step 2 no longer exists on its own. */
+    public static function displayNumber(int $step): int
+    {
+        return (int) array_search($step, array_keys(self::STEPS), true) + 1;
+    }
+
+    /** First step this business profile still has to complete (1, 3–6). Products & services are part of step 1. */
     public static function profileNextStep(?BusinessProfile $profile): int
     {
         $campaign = $profile?->campaigns()->oldest()->first();
 
         return match (true) {
             ! $profile => 1,
-            ! $profile->productsServices()->exists() => 2,
+            ! $profile->productsServices()->where('is_active', true)->exists() => 1,
             ! $profile->google_review_url || ! $campaign => 3,
             ! $campaign->active_questionnaire_version_id => 4,
             default => 6,
@@ -93,6 +98,9 @@ class OnboardingController extends Controller
             return redirect()->route('dashboard');
         }
         $profile = $account->profiles()->oldest()->first();
+        if ($step === 2) {
+            return redirect()->route('onboarding.show', 1); // products & services are part of step 1
+        }
         if ($step > ($max = self::maxStep($profile))) {
             return redirect()->route('onboarding.show', self::profileNextStep($profile));
         }
@@ -139,6 +147,9 @@ class OnboardingController extends Controller
     public function showBusiness(BusinessProfile $profile, int $step, QuestionGenerator $generator)
     {
         $this->own($profile);
+        if ($step === 2) {
+            return redirect()->route('business.setup.show', [$profile, 1]); // products & services are part of step 1
+        }
         if ($step > self::maxStep($profile)) {
             return redirect()->route('business.setup.show', [$profile, self::profileNextStep($profile)]);
         }
@@ -184,7 +195,7 @@ class OnboardingController extends Controller
         $questions = $draft ? $draft->questions->sortBy('sort_order')->values() : collect();
 
         return view('customer.onboarding', [
-            'mode' => $mode, 'step' => $step, 'steps' => self::STEPS, 'maxStep' => self::maxStep($profile), 'nextStep' => self::profileNextStep($profile),
+            'mode' => $mode, 'step' => $step, 'steps' => self::STEPS, 'displayNumber' => fn (int $n) => self::displayNumber($n), 'maxStep' => self::maxStep($profile), 'nextStep' => self::profileNextStep($profile),
             'stepUrl' => fn (int $n) => $this->stepUrl($mode, $profile, $n),
             'storeUrl' => fn (int $n) => $this->storeUrl($mode, $profile, $n),
             'account' => $account, 'profile' => $profile, 'campaign' => $campaign, 'draft' => $draft, 'questions' => $questions,
@@ -225,22 +236,32 @@ class OnboardingController extends Controller
             return redirect()->to($this->stepUrl($mode, null, 1));
         }
         $next = fn (BusinessProfile $p, int $n, ?string $msg = null) => redirect()->to($this->stepUrl($mode, $p, $n))->with('status', $msg);
+        if ($step === 1 && $request->has('items')) {
+            // Products & services are on the same form: at least one, checked before anything is saved.
+            $request->validate(['items' => 'required|array|min:1|max:50', 'items.*.name' => 'required|string|max:120', 'items.*.type' => 'required|in:product,service', 'items.*.id' => 'nullable|integer'],
+                ['items.required' => 'Add at least one product or service.', 'items.min' => 'Add at least one product or service.']);
+        }
 
         switch ($step) {
             case 1:
                 $data = $request->validate([
                     'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
-                    'category' => 'nullable|string|max:100', 'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-                    'address' => 'nullable|string|max:255', 'city' => 'required|string|max:100', 'state' => 'required|string|max:100', 'country' => 'required|string|max:80',
-                    'website' => 'nullable|url|max:190', 'contact_number' => 'nullable|string|max:20', 'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
+                    // Description, City, State, Country, PIN code and Website are not on this form; values already saved stay untouched.
+                    'category' => 'nullable|string|max:100', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+                    'contact_number' => 'nullable|string|max:20',
                 ]);
+                // Address is not asked any more (saved values are kept); review pages are English-only for now.
+                $data['preferred_language'] = 'en';
                 unset($data['logo']);
                 $ownerName = \App\Support\OwnerName::pull($data);
                 $created = ! $profile;
-                $profile = $profile ? tap($profile)->update($data) : $account->profiles()->create($data);
+                // A new business gets the City, State and Country given on the signup page.
+                $profile = $profile ? tap($profile)->update($data) : $account->profiles()->create($data + $account->locationDefaults());
                 \App\Support\OwnerName::save($profile, $ownerName);
                 BusinessFiles::storeLogoFromRequest($profile, $request); // <public_html>/<business-slug>/logo/
-                if ($created && $profile->industry) {
+                if ($request->has('items')) {
+                    $this->saveItems($profile, (array) $request->input('items'));
+                } elseif ($created && $profile->industry) {
                     foreach (array_merge((array) $profile->industry->default_services, (array) $profile->industry->default_products) as $i => $name) {
                         $profile->productsServices()->create(['name' => $name, 'type' => in_array($name, (array) $profile->industry->default_products, true) ? 'product' : 'service', 'sort_order' => $i]);
                     }
@@ -248,26 +269,18 @@ class OnboardingController extends Controller
                 // Going back and changing the industry / category switches an untouched default template too.
                 $this->questionnaires->refreshDefaultTemplates($profile);
 
-                return $next($profile, 2, $created ? 'Business information saved. Next: check your products & services.' : 'Business information saved.');
+                if (! $profile->productsServices()->where('is_active', true)->exists()) {
+                    return $next($profile, 1, 'Business information saved. Add at least one product or service.');
+                }
+
+                return $next($profile, 3, $created ? 'Business information and services saved. Next: your Google review link.' : 'Business information saved.');
 
             case 2:
+                // Older links / forms: products & services only (now part of step 1).
                 $data = $request->validate(['items' => 'array|max:50', 'items.*.name' => 'required|string|max:120', 'items.*.type' => 'required|in:product,service', 'items.*.id' => 'nullable|integer']);
-                $keep = [];
-                foreach (array_values($data['items'] ?? []) as $i => $row) {
-                    $attrs = ['name' => $row['name'], 'type' => $row['type'], 'sort_order' => $i, 'is_active' => true];
-                    $item = ! empty($row['id']) ? $profile->productsServices()->find($row['id']) : null;
-                    $item ? $item->update($attrs) : $item = $profile->productsServices()->create($attrs);
-                    $keep[] = $item->id;
-                }
-                if (! $keep) {
+                if (! $this->saveItems($profile, $data['items'] ?? [])) {
                     throw ValidationException::withMessages(['items' => 'Add at least one product or service.']);
                 }
-                $profile->productsServices()->whereNotIn('id', $keep)->get()->each(
-                    // Items used in past feedback are hidden instead of deleted so history stays intact.
-                    fn ($item) => \App\Models\FeedbackSession::where('business_products_service_id', $item->id)->exists() ? $item->update(['is_active' => false]) : $item->delete()
-                );
-                $profile->campaigns->each(fn ($c) => $c->productsServices()->sync($keep));
-                $this->questionnaires->refreshDefaultTemplates($profile);
 
                 return $next($profile, 3);
 
@@ -334,6 +347,32 @@ class OnboardingController extends Controller
                 return redirect()->route($mode === 'onboarding' ? 'dashboard' : 'profiles.index')->with('status', $msg);
         }
         abort(404);
+    }
+
+    /** Save the products & services list in the order given. Returns the ids kept (empty = nothing saved). */
+    private function saveItems(BusinessProfile $profile, array $rows): array
+    {
+        $keep = [];
+        foreach (array_values($rows) as $i => $row) {
+            if (trim((string) ($row['name'] ?? '')) === '') {
+                continue;
+            }
+            $attrs = ['name' => trim($row['name']), 'type' => ($row['type'] ?? 'service') === 'product' ? 'product' : 'service', 'sort_order' => $i, 'is_active' => true];
+            $item = ! empty($row['id']) ? $profile->productsServices()->find($row['id']) : null;
+            $item ? $item->update($attrs) : $item = $profile->productsServices()->create($attrs);
+            $keep[] = $item->id;
+        }
+        if (! $keep) {
+            return [];
+        }
+        $profile->productsServices()->whereNotIn('id', $keep)->get()->each(
+            // Items used in past feedback are hidden instead of deleted so history stays intact.
+            fn ($item) => \App\Models\FeedbackSession::where('business_products_service_id', $item->id)->exists() ? $item->update(['is_active' => false]) : $item->delete()
+        );
+        $profile->campaigns->each(fn ($c) => $c->productsServices()->sync($keep));
+        $this->questionnaires->refreshDefaultTemplates($profile);
+
+        return $keep;
     }
 
     private function campaign(BusinessAccount $account, BusinessProfile $profile): ReviewCampaign

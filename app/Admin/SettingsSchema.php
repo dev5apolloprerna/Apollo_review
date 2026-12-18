@@ -78,12 +78,13 @@ class SettingsSchema
                 'questionnaire.min_questions' => ['Minimum active questions to publish', 'int', 3],
                 'questionnaire.default_questions' => ['Default number of AI-generated questions', 'int', 5],
                 'questionnaire.max_questions' => ['Maximum questions asked to everyone', 'int', 8],
-                'questionnaire.max_followup_questions' => ['Maximum rating-based follow-up questions (poor / average / good)', 'int', 6],
+                'questionnaire.ai_questions_per_rating' => ['AI questions per rating group — Good / Average / Poor (always kept between 3 and 5)', 'int', 4],
                 'questionnaire.max_text_chars' => ['Maximum characters for text answers', 'int', 500],
                 'questionnaire.auto_apply_default_template' => ['Automatically apply the default question template of a business\'s industry / category / services to new questionnaires', 'bool', true],
             ],
             'WhatsApp' => [
                 'whatsapp.show_error_details' => ['Show businesses the real reason when a WhatsApp message fails (turn OFF after setup is finished)', 'bool', true],
+                'whatsapp.trial_messages' => ['Free WhatsApp messages given when a free trial starts (once per business; 0 = none)', 'int', 5],
             ],
             'Security & retention' => [
                 'admin.require_2fa' => ['Require two-factor authentication for admins', 'bool', true, true],

@@ -33,25 +33,28 @@ class BusinessSetupWizardTest extends TestCase
         $c = $this->customer(['ai_allowance' => 10]);
         $industry = Industry::where('slug', 'restaurants')->first();
 
-        // "+ Add another business" opens the wizard, pre-filled with the first business's location.
+        // "+ Add another business" opens the wizard. Description, City, State and PIN code are no longer asked (18 Dec 2026).
         $this->actingAs($c['user'])->get(route('profiles.create'))->assertRedirect(route('business.setup.create'));
-        $this->actingAs($c['user'])->get(route('business.setup.create'))->assertOk()->assertSee('value="Ahmedabad"', false)->assertSee('Business information');
+        $this->actingAs($c['user'])->get(route('business.setup.create'))->assertOk()->assertDontSee('name="city"', false)
+            ->assertDontSee('name="state"', false)->assertDontSee('name="description"', false)->assertSee('Business information');
 
-        // 1. Business information
+        // 1. Business information, with products & services on the same step (18 Dec 2026)
+        $this->actingAs($c['user'])->get(route('business.setup.create'))->assertSee('Products &amp; services', false)->assertSee('Step 1 of 5');
+        $this->post(route('business.setup.store-new'), ['name' => 'Spice Garden', 'industry_id' => $industry->id, 'preferred_language' => 'en', 'items' => []])
+            ->assertSessionHasErrors('items');
+        $this->assertSame(0, BusinessProfile::where('name', 'Spice Garden')->count());
         $r = $this->actingAs($c['user'])->post(route('business.setup.store-new'), [
-            'name' => 'Spice Garden', 'industry_id' => $industry->id, 'category' => 'North Indian restaurant', 'city' => 'Surat', 'state' => 'Gujarat',
-            'country' => 'India', 'preferred_language' => 'en',
+            'name' => 'Spice Garden', 'industry_id' => $industry->id, 'category' => 'North Indian restaurant', 'preferred_language' => 'en',
+            'items' => [['name' => 'Dine-in', 'type' => 'service'], ['name' => 'Home Delivery', 'type' => 'service']],
         ]);
         $profile = BusinessProfile::where('name', 'Spice Garden')->firstOrFail();
-        $r->assertRedirect(route('business.setup.show', [$profile, 2]));
+        $r->assertRedirect(route('business.setup.show', [$profile, 3]));
+        $this->assertSame(['Dine-in', 'Home Delivery'], $profile->productsServices()->orderBy('sort_order')->pluck('name')->all());
 
-        // Cannot skip ahead (the industry's default services already complete step 2).
+        // Cannot skip ahead; the old step 2 link opens step 1.
         $this->actingAs($c['user'])->get(route('business.setup.show', [$profile, 5]))->assertRedirect(route('business.setup.show', [$profile, 3]));
-        $this->actingAs($c['user'])->get(route('business.setup.show', [$profile, 2]))->assertOk()->assertSee('Products');
-
-        // 2. Products & services
-        $this->actingAs($c['user'])->post(route('business.setup.store', [$profile, 2]), ['items' => [['name' => 'Dine-in', 'type' => 'service'], ['name' => 'Home Delivery', 'type' => 'service']]])
-            ->assertRedirect(route('business.setup.show', [$profile, 3]));
+        $this->actingAs($c['user'])->get(route('business.setup.show', [$profile, 2]))->assertRedirect(route('business.setup.show', [$profile, 1]));
+        $this->actingAs($c['user'])->get(route('business.setup.show', [$profile, 1]))->assertOk()->assertSee('Home Delivery');
 
         // 3. Google link → its own QR campaign
         $this->actingAs($c['user'])->post(route('business.setup.store', [$profile, 3]), ['google_review_url' => 'https://g.page/r/spice/review'])

@@ -44,7 +44,7 @@ class Resources
                 'is_default' => ['bool', 'Default template — applied automatically to new questionnaires of matching businesses (one per industry / category / services / language)', ''],
                 'is_active' => ['bool', 'Active', ''],
             ]],
-            'plans' => ['label' => 'Subscription plans', 'model' => Models\SubscriptionPlan::class, 'permission' => 'plans.manage', 'columns' => ['name', 'code', 'kind', 'regular_price', 'offer_price', 'duration', 'ai_allowance', 'is_active'], 'order' => 'sort_order', 'fields' => [
+            'plans' => ['label' => 'Subscription plans', 'model' => Models\SubscriptionPlan::class, 'permission' => 'plans.manage', 'columns' => ['name', 'code', 'kind', 'regular_price', 'offer_price', 'duration', 'ai_allowance', 'whatsapp_messages', 'is_active'], 'order' => 'sort_order', 'fields' => [
                 'code' => ['text', 'Code', 'required|alpha_dash|max:40|unique:subscription_plans,code,{id}', null, 'create_only'], 'name' => ['text', 'Name', 'required|max:120'],
                 'description' => ['textarea', 'Description', 'nullable|max:1000'], 'kind' => ['select', 'Kind', 'required|in:standard,additional_qr', ['standard' => 'Standard', 'additional_qr' => 'Additional QR']],
                 'regular_price' => ['money', 'Regular price (₹, GST-inclusive)', 'required'], 'offer_price' => ['money', 'Offer price (₹)', 'nullable'],
@@ -53,6 +53,7 @@ class Resources
                 'qr_allowance' => ['int', 'QR allowance', 'required|integer|min:1'], 'profile_allowance' => ['int', 'Business profile allowance', 'required|integer|min:1'],
                 'ai_allowance' => ['int', 'AI generations per term', 'required|integer|min:0'], 'question_generation_allowance' => ['int', 'AI question generations', 'required|integer|min:0'],
                 'regeneration_allowance' => ['int', 'Regenerations per feedback session', 'required|integer|min:0'],
+                'whatsapp_messages' => ['int', 'WhatsApp messages included (added to the customer when the plan is paid; 0 = none)', 'required|integer|min:0|max:10000000'],
                 'usage_reset' => ['select', 'AI usage reset', 'required|in:term,monthly', ['term' => 'Per term', 'monthly' => 'Monthly']],
                 'features' => ['lines', 'Features (one per line)', 'nullable'], 'auto_renew_eligible' => ['bool', 'Auto-renew eligible', ''],
                 'reseller_eligible' => ['bool', 'Reseller eligible', ''], 'is_featured' => ['bool', 'Featured', ''], 'is_active' => ['bool', 'Active', ''], 'is_public' => ['bool', 'Public', ''],

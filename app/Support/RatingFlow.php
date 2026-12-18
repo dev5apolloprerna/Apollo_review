@@ -85,6 +85,31 @@ class RatingFlow
     }
 
     /** Keep only valid groups; "all three" or "none" both mean "ask everyone" (null). */
+    /**
+     * Display rule for AI-generated follow-up questions: never more than 5 per rating group. Extra AI questions
+     * (e.g. from an older questionnaire) are left out in display order; other questions are not touched.
+     */
+    public static function capAiFollowUps(\Illuminate\Support\Collection $questions, int $max = \App\Services\Ai\QuestionGenerator::MAX_PER_RATING): \Illuminate\Support\Collection
+    {
+        $shown = array_fill_keys(array_keys(self::BUCKETS), 0);
+
+        return $questions->filter(function ($q) use (&$shown, $max) {
+            $for = array_values(array_filter((array) $q->show_for));
+            if (($q->source ?? null) !== 'ai' || ! $for || self::isRatingType($q->type)) {
+                return true;
+            }
+            $room = array_filter($for, fn ($g) => isset($shown[$g]) && $shown[$g] < $max);
+            if (! $room) {
+                return false;
+            }
+            foreach ($room as $g) {
+                $shown[$g]++;
+            }
+
+            return true;
+        })->values();
+    }
+
     public static function normaliseShowFor(mixed $value): ?array
     {
         $for = array_values(array_intersect(array_keys(self::BUCKETS), (array) $value));

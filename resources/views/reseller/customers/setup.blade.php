@@ -74,14 +74,11 @@
                 @endforeach
             </select>
         </div>
-        <div><label class="label">City</label><input name="city" required class="input" value="{{ old('city', $profile->city) }}"></div>
-        <div><label class="label">State</label><input name="state" required class="input" value="{{ old('state', $profile->state) }}"></div>
         <div class="sm:col-span-2"><label class="label">Address</label><input name="address" class="input" value="{{ old('address', $profile->address) }}"></div>
         <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile->exists ? $profile->contact_number : $account->owner?->mobile) }}"></div>
         <div><label class="label">Website</label><input name="website" class="input" value="{{ old('website', $profile->website) }}" placeholder="https://"></div>
         <div class="sm:col-span-2"><label class="label">Google review link</label><input name="google_review_url" required class="input" value="{{ old('google_review_url', $profile->google_review_url) }}" placeholder="https://g.page/r/XXXX/review">
             <p class="help">Google Business Profile → “Ask for reviews” → copy the link. 4–5★ customers are sent here.</p></div>
-        <div class="sm:col-span-2"><label class="label">Short description (helps the AI write better questions)</label><textarea name="description" rows="2" class="input">{{ old('description', $profile->description) }}</textarea></div>
         <div><label class="label">Logo (optional)</label>
             <div class="flex items-center gap-3">
                 @if ($hasProfile && ($logo = $profile->logoUrl()))<img src="{{ $logo }}" alt="Logo" class="h-12 w-12 rounded-full bg-white object-contain ring-1 ring-slate-200">@endif
@@ -127,7 +124,7 @@
         <p class="muted mt-1 text-sm">Replaces the draft with questions and answer options written for {{ $profile->name }}, based on its industry and services. Used {{ $aiUsage[0] }} / {{ $aiUsage[1] }} this month.</p>
         @if ($aiReady)
             <form method="POST" action="{{ route('reseller.customers.setup.questions.action', [$account->id, $profile->id, 'ai']) }}" class="mt-3 flex flex-wrap items-center gap-2" data-confirm="Replace the current draft questions with AI-generated ones?">@csrf
-                <select name="count" class="input" style="width: auto" aria-label="Number of questions">@foreach (range(3, 8) as $n)<option value="{{ $n }}" @selected($n === $defaultQuestions)>{{ $n }} questions</option>@endforeach</select>
+                <select name="count" class="input" style="width: auto" aria-label="Questions per rating">@foreach (range(\App\Services\Ai\QuestionGenerator::MIN_PER_RATING, \App\Services\Ai\QuestionGenerator::MAX_PER_RATING) as $n)<option value="{{ $n }}" @selected($n === \App\Services\Ai\QuestionGenerator::perRating())>{{ $n }} questions per rating</option>@endforeach</select>
                 <select name="language" class="input" style="width: auto" aria-label="Language">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected($profile->preferred_language === $c)>{{ $n }}</option>@endforeach</select>
                 <button class="btn bg-emerald-700 text-white" @disabled($aiUsage[0] >= $aiUsage[1])>Generate questions with AI</button>
             </form>

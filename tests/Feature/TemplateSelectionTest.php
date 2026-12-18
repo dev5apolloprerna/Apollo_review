@@ -166,7 +166,7 @@ class TemplateSelectionTest extends TestCase
     public function test_ai_generation_uses_the_template_as_reference(): void
     {
         config(['services.openai.key' => 'sk-test']);
-        $questions = collect(['good', 'average', 'poor'])->map(fn ($g) => ['rating_group' => $g, 'question' => "Q {$g}", 'type' => 'multi_select', 'options' => ['A', 'B'], 'required' => false, 'allow_other' => true])->all();
+        $questions = collect(['good', 'average', 'poor'])->flatMap(fn ($g) => collect([1, 2, 3])->map(fn ($n) => ['rating_group' => $g, 'question' => "Q {$g} {$n}", 'type' => 'multi_select', 'options' => ['A', 'B'], 'required' => false, 'allow_other' => true]))->all();
         Http::fake(['*' => Http::response([
             'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['industry' => 'Dental', 'questions' => $questions])]]]],
             'usage' => ['input_tokens' => 10, 'output_tokens' => 10],
@@ -181,7 +181,7 @@ class TemplateSelectionTest extends TestCase
         Http::assertSent(fn ($req) => str_contains(json_encode($req->data()), 'reference_questions') && str_contains(json_encode($req->data()), 'What did you like?'));
         $draft = $this->draftOf($p);
         $this->assertSame('manual', $draft->template_mode);
-        $this->assertSame(4, $draft->questions->count());
+        $this->assertSame(10, $draft->questions->count());
     }
 
     public function test_admin_marking_a_default_unmarks_the_previous_one_in_the_same_scope(): void

@@ -380,7 +380,8 @@ class WhatsappPackagesTest extends TestCase
         $p = $this->giveWhatsappCredits($c['account'], 5);
         $this->share($c);
         $this->assertBalance(5, 0, 1, $p);
-        $this->delete(route('whatsapp.clients.destroy', \App\Models\WhatsappClient::sole()));
+        // Clients are removed only with their business profile / account now; the held credit is still freed.
+        \App\Models\WhatsappClient::sole()->delete();
         $this->assertBalance(5, 0, 0, $p);
     }
 }

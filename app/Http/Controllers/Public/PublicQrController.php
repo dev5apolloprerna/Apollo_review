@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Public;
 
+use App\Support\RatingFlow;
 use App\Http\Controllers\Controller;
 use App\Models\FeedbackSession;
 use App\Models\ReviewCampaign;
+use App\Models\WhatsappMessage;
 use App\Services\PublicReviewService;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
@@ -32,7 +34,7 @@ class PublicQrController extends Controller
     }
 
     /** /<profile-slug>/reviews/<GUID> — the link printed on QR codes. A changed slug redirects to the current one. */
-    public function pretty(string $profileSlug, string $qrUuid)
+    public function pretty(Request $request, string $profileSlug, string $qrUuid)
     {
         $campaign = ReviewCampaign::where('qr_uuid', strtolower($qrUuid))->with(['profile.industry', 'businessAccount'])->first();
         if (! $campaign) {
@@ -40,10 +42,13 @@ class PublicQrController extends Controller
         }
         // A deleted profile keeps showing its "closed" page on old printed QR codes (no redirect to a renamed slug).
         if ($campaign->profile && ! $campaign->profile->trashed() && $campaign->profile->ensureSlug() !== $profileSlug) {
-            return redirect()->to($campaign->publicUrl(), 301);
+            // Keep the WhatsApp tracking GUID when the slug changed (temporary redirect: the query is per link).
+            return $request->filled('wa')
+                ? redirect()->to($campaign->publicUrl().'?'.http_build_query(['wa' => (string) $request->query('wa')]))
+                : redirect()->to($campaign->publicUrl(), 301);
         }
 
-        return $this->render($campaign);
+        return $this->render($campaign, $request);
     }
 
     /** Previous link format /<profile-slug>/<GUID> (already printed QR codes) → permanent move to the new link. */
@@ -65,10 +70,10 @@ class PublicQrController extends Controller
             return redirect()->to($campaign->publicUrl());
         }
 
-        return $this->render($campaign);
+        return $this->render($campaign, $request);
     }
 
-    private function render(ReviewCampaign $campaign)
+    private function render(ReviewCampaign $campaign, ?Request $request = null)
     {
         abort_unless($campaign->profile && $campaign->businessAccount, 404);
         $deleted = $campaign->profile->trashed();
@@ -78,8 +83,12 @@ class PublicQrController extends Controller
         $collecting = ! $deleted && ! $expired && $campaign->status === 'active' && $campaign->active_questionnaire_version_id && $campaign->businessAccount->isActive();
         $this->service->event($campaign, 'visit');
 
+        // Opened from a WhatsApp review link: check the GUID belongs to this campaign and note that the page was opened.
+        $wa = $collecting ? WhatsappMessage::forReviewGuid($request?->query('wa'), $campaign) : null;
+        $wa?->markReviewOpened();
+
         $questions = $collecting
-            ? $campaign->activeVersion->questions()->where('is_active', true)->orderBy('sort_order')->get()->map->toPublicArray()->values()
+            ? RatingFlow::capAiFollowUps($campaign->activeVersion->questions()->where('is_active', true)->orderBy('sort_order')->get())->map->toPublicArray()->values()
             : collect();
 
         // Never let a browser, LiteSpeed/cPanel cache or CDN keep an old copy of this page: a stale copy has old
@@ -93,6 +102,7 @@ class PublicQrController extends Controller
             'googleUrl' => ! $deleted && SafeRedirect::isAllowedGoogleReviewUrl($campaign->googleReviewUrl()) ? route('qr.google', $publicId) : null,
             'items' => $collecting ? $campaign->productsServices()->where('is_active', true)->orderBy('sort_order')->get(['business_products_services.id', 'name', 'type']) : collect(),
             'questions' => $questions,
+            'waGuid' => $wa?->review_guid,
             'languages' => array_intersect_key(config('apollo.supported_languages'), array_flip($campaign->languages ?: array_keys(config('apollo.supported_languages')))),
         ])->withHeaders([
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
@@ -118,8 +128,9 @@ class PublicQrController extends Controller
         if ($this->service->tooManySessions($campaign, $request->ip())) {
             return response()->json(['ok' => false, 'error' => 'Too many attempts. Please try again later.'], 429);
         }
-        $data = $request->validate(['language' => 'nullable|string|max:5', 'item_id' => 'nullable|integer']);
-        $session = $this->service->start($campaign, $data['language'] ?? 'en', $data['item_id'] ?? null, $request->ip());
+        $data = $request->validate(['language' => 'nullable|string|max:5', 'item_id' => 'nullable|integer', 'wa' => 'nullable|string|max:36']);
+        $session = $this->service->start($campaign, $data['language'] ?? 'en', $data['item_id'] ?? null, $request->ip(),
+            WhatsappMessage::forReviewGuid($data['wa'] ?? null, $campaign));
 
         return response()->json(['ok' => true, 'session' => $session->uuid]);
     }

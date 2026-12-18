@@ -6,7 +6,7 @@
 @php($b = \App\Support\Brand::class)
 <h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:{{ $b::PLUM_DEEP }};">Hello {{ $name ?: 'there' }}!</h1>
 
-<p style="margin:0 0 16px;">Thank you for signing up with <strong>{{ $b::NAME }}</strong>. Please click the button below to verify your email address and continue setting up your business account.</p>
+<p style="margin:0 0 16px;">Thank you for signing up with <strong>{{ $b::NAME }}</strong>. Please click the button below to verify your email address and continue to setting up AI Reviews.</p>
 
 <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto;">
     <tr><td align="center" bgcolor="{{ $b::PLUM }}" style="border-radius:10px;">

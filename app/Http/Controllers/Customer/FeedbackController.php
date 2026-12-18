@@ -13,7 +13,7 @@ class FeedbackController extends Controller
     public function index(Request $request)
     {
         $ids = current_business()->campaigns()->pluck('id');
-        $q = FeedbackSession::whereIn('review_campaign_id', $ids)->whereNotNull('completed_at')->with('campaign.profile', 'productService')->latest('completed_at');
+        $q = FeedbackSession::whereIn('review_campaign_id', $ids)->whereNotNull('completed_at')->with('campaign.profile', 'productService', 'whatsappMessage.client')->latest('completed_at');
         if ($c = $request->integer('campaign')) {
             $q->where('review_campaign_id', $c);
         }
@@ -46,7 +46,13 @@ class FeedbackController extends Controller
         // Integer comparison: some MySQL drivers return foreign keys as strings, which made === fail (404).
         abort_unless((int) $session->campaign?->business_account_id === (int) current_business()->id, 404);
 
-        return view('customer.feedback.show', ['session' => $session->load('answers.question', 'drafts', 'campaign.profile', 'productService', 'events')]);
+        $session->load('answers.question', 'drafts', 'campaign.profile', 'productService', 'events', 'whatsappMessage.client');
+        // "View full review" popup on the list: only the detail part, same content as the page.
+        if (request()->ajax()) {
+            return response()->view('shared.feedback-modal', ['session' => $session])->header('Cache-Control', 'no-store');
+        }
+
+        return view('customer.feedback.show', ['session' => $session]);
     }
 
     public function drafts()

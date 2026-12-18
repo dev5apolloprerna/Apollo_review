@@ -75,6 +75,7 @@ class CheckoutController extends Controller
         return view('customer.checkout', [
             'cart' => $cart, 'cartToken' => base64_encode(json_encode($cart)), 'preview' => $preview, 'error' => $error,
             'billingProfiles' => $billing, 'policies' => PolicyPage::requiredFor('checkout'), 'states' => Gstin::STATES,
+            'billingPrefill' => $billing->isEmpty() ? BillingProfileController::prefill($account) : null,
             'plans' => SubscriptionPlan::where('is_active', true)->where('is_public', true)->orderBy('sort_order')->get()->filter(fn ($p) => $pricing->planAvailableTo($p, $account->id)),
             'campaigns' => $account->campaigns, 'campaignId' => $request->integer('campaign'),
             'autoRenewEligible' => collect($cart)->contains(fn ($c) => $c['type'] === 'plan'),

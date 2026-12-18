@@ -25,6 +25,7 @@
 
 <div class="mt-6 grid gap-6 lg:grid-cols-3">
     <div class="card"><h2 class="h2">Users</h2><ul class="mt-2 text-sm">@foreach ($account->users as $u)<li>{{ $u->name }} · {{ $u->email }} · {{ $u->mobile }} <span class="text-slate-400">({{ $u->role }}{{ $u->email_verified_at ? ', verified' : '' }})</span></li>@endforeach</ul>
+        <h2 class="h2 mt-4">Signup details</h2><p class="mt-2 text-sm">{{ collect([$account->city, $account->state, $account->country])->filter()->implode(', ') ?: 'No location given' }} · GST: {{ $account->gstin ?: 'not given' }}</p>
         <h2 class="h2 mt-4">Billing profiles</h2><ul class="mt-2 text-sm">@forelse ($account->billingProfiles as $b)<li>{{ $b->legal_name }} · {{ $b->gstin ?: 'Unregistered' }} · {{ $b->state }}</li>@empty<li class="text-slate-400">None</li>@endforelse</ul>
         <h2 class="h2 mt-4">AI usage</h2><ul class="mt-2 text-sm">@foreach ($aiUsage as $u)<li>{{ label($u->request_type) }} · {{ $u->status }}: {{ $u->c }}</li>@endforeach</ul></div>
 
@@ -92,7 +93,7 @@
 @include('shared.table', ['rows' => $whatsappPurchases, 'columns' => [
     'Date' => fn ($p) => $p->created_at->format('d M Y'), 'Package' => fn ($p) => $p->package_name, 'Purchased by' => fn ($p) => $p->purchaser_type === 'reseller' ? 'Reseller: '.$p->reseller?->company_name : 'Customer',
     'Messages' => fn ($p) => number_format($p->messages_total), 'Used' => fn ($p) => number_format($p->messages_used), 'Amount' => fn ($p) => inr($p->amount_paid), 'Expires' => fn ($p) => $p->expires_at->format('d M Y'), 'Status' => fn ($p) => badge($p->displayStatus()),
-], 'link' => fn ($p) => route('admin.orders.show', $p->order_id), 'empty' => 'No WhatsApp packages.'])
+], 'link' => fn ($p) => $p->order_id ? route('admin.orders.show', $p->order_id) : null, 'empty' => 'No WhatsApp packages.'])
 
 <h2 id="orders" class="h2 mb-3 mt-8">Orders & invoices</h2>
 @include('shared.table', ['rows' => $orders, 'columns' => ['Order' => fn ($o) => $o->number, 'Date' => fn ($o) => $o->created_at->format('d M Y'), 'Channel' => fn ($o) => label($o->channel), 'Purchased by' => fn ($o) => $o->purchaser_type === 'reseller' ? 'Reseller: '.$o->reseller?->company_name : 'Customer', 'Total' => fn ($o) => inr($o->total_amount), 'Status' => fn ($o) => badge($o->status), 'Invoice' => fn ($o) => $o->invoice?->number ?? '—'], 'link' => fn ($o) => route('admin.orders.show', $o)])

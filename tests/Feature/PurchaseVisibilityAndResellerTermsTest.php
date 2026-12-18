@@ -246,15 +246,17 @@ class PurchaseVisibilityAndResellerTermsTest extends TestCase
         $this->actingAs($ru, 'reseller')->get($setup)->assertOk()->assertSee('Generate questions with AI')->assertSee('AI has not been switched on yet');
 
         config(['services.openai.key' => 'test-key']);
-        $q = fn ($group) => ['rating_group' => $group, 'question' => "Question {$group}?", 'type' => 'multi_select', 'options' => ['Painless', 'Quick'], 'required' => false, 'allow_other' => true];
+        // 3 questions per rating group (the AI must return 3–5 for each).
+        $q = fn ($group, $n = '') => ['rating_group' => $group, 'question' => "Question {$group}{$n}?", 'type' => 'multi_select', 'options' => ['Painless', 'Quick'], 'required' => false, 'allow_other' => true];
+        $all = collect(['good', 'average', 'poor'])->flatMap(fn ($g) => [$q($g), $q($g, ' 2'), $q($g, ' 3')])->all();
         \Illuminate\Support\Facades\Http::fake(['api.openai.com/*' => \Illuminate\Support\Facades\Http::response([
-            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['industry' => 'Dental', 'questions' => [$q('good'), $q('average'), $q('poor')]])]]]],
+            'output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => json_encode(['industry' => 'Dental', 'questions' => $all])]]]],
             'usage' => ['input_tokens' => 300, 'output_tokens' => 900],
         ])]);
         $this->get($setup)->assertOk()->assertDontSee('AI has not been switched on yet')->assertSee('Used 0 / 10');
         $this->post($url, ['count' => 3, 'language' => 'gu'])->assertSessionHasNoErrors();
         \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r['max_output_tokens'] >= 4000 && str_contains($r['input'][1]['content'], 'ગુજરાતી'));
-        $this->assertSame(4, $c['campaign']->fresh()->draftVersion()->questions()->count());
+        $this->assertSame(10, $c['campaign']->fresh()->draftVersion()->questions()->count());
         $this->get($setup)->assertSee('Used 1 / 10')->assertSee('Question poor?');
 
         \App\Models\Setting::put('ai.question_generations_per_month', 1);

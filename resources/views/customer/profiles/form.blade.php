@@ -13,9 +13,8 @@
         <div><label class="label">Industry</label><select name="industry_id" class="input"><option value="">Other / custom</option>@foreach ($industries as $i)<option value="{{ $i->id }}" @selected(old('industry_id', $profile->industry_id) == $i->id)>{{ $i->name }}</option>@endforeach</select></div>
         <div><label class="label">Custom industry</label><input name="custom_industry" class="input" value="{{ old('custom_industry', $profile->custom_industry) }}"></div>
         <div><label class="label">Category</label><input name="category" class="input" value="{{ old('category', $profile->category) }}"></div>
-        <div><label class="label">Preferred language</label><select name="preferred_language" class="input">@foreach (config('apollo.supported_languages') as $c => $n)<option value="{{ $c }}" @selected(old('preferred_language', $profile->preferred_language) === $c)>{{ $n }}</option>@endforeach</select></div>
+        <div><label class="label">Preferred language</label><input type="hidden" name="preferred_language" value="en"><input class="input" value="English" readonly aria-readonly="true" tabindex="-1" style="background:#F4EEEB;color:#6B5560;cursor:not-allowed"><p class="help mt-1">Review pages are in English for now.</p></div>
     </div>
-    <div><label class="label">Description</label><textarea name="description" rows="3" class="input">{{ old('description', $profile->description) }}</textarea></div>
     <div><label class="label">Logo</label>
         <div class="flex items-center gap-3">
             @if ($logo = $profile->logoUrl())<img src="{{ $logo }}" alt="Logo" class="h-14 w-14 rounded-full bg-white object-contain ring-1 ring-slate-200">@endif
@@ -23,12 +22,7 @@
         </div>
         @if ($profile->logo_path)<label class="mt-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="remove_logo" value="1" class="rounded"> Remove the current logo</label>@endif
         <p class="help">PNG, JPG or WebP, up to 2 MB. A square logo looks best on the review page.</p></div>
-    <div><label class="label">Address</label><input name="address" class="input" value="{{ old('address', $profile->address) }}"></div>
     <div class="grid gap-4 sm:grid-cols-3">
-        <div><label class="label">City</label><input name="city" class="input" value="{{ old('city', $profile->city) }}"></div>
-        <div><label class="label">State</label><input name="state" class="input" value="{{ old('state', $profile->state) }}"></div>
-        <div><label class="label">Country</label><input name="country" class="input" value="{{ old('country', $profile->country) }}"></div>
-        <div><label class="label">Website</label><input name="website" type="url" class="input" value="{{ old('website', $profile->website) }}"></div>
         <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile->contact_number) }}"></div>
     </div>
     <div><label class="label">Google review URL</label><input name="google_review_url" class="input" value="{{ old('google_review_url', $profile->google_review_url) }}" placeholder="https://g.page/r/…/review"><p class="help">Changing this never requires reprinting your QR.</p></div>

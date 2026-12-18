@@ -1,6 +1,6 @@
 Hello {!! $name ?: 'there' !!}!
 
-Thank you for signing up with {!! \App\Support\Brand::NAME !!}. Please open the link below to verify your email address:
+Thank you for signing up with {!! \App\Support\Brand::NAME !!}. Please open the link below to verify your email address and continue to setting up AI Reviews:
 
 {!! $url !!}
 

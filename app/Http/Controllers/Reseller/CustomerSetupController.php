@@ -144,8 +144,9 @@ class CustomerSetupController extends Controller
         $data = $request->validate([
             'profile_id' => 'nullable|integer',
             'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
-            'description' => 'nullable|string|max:1000', 'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-            'address' => 'nullable|string|max:255', 'city' => 'required|string|max:100', 'state' => 'required|string|max:100',
+            // Description, City, State and PIN code were removed from the business form; values already saved stay untouched.
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'address' => 'nullable|string|max:255',
             'contact_number' => 'nullable|string|max:20', 'website' => 'nullable|url|max:190',
             'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
             'google_review_url' => ['required', 'string', 'max:500', fn ($a, $v, $f) => SafeRedirect::isAllowedGoogleReviewUrl($v) ? null : $f('Enter the https Google review link (g.page, search.google.com or maps.app.goo.gl).')],
@@ -245,7 +246,7 @@ class CustomerSetupController extends Controller
 
         switch ($action) {
             case 'ai':
-                $request->validate(['count' => 'nullable|integer|min:1|max:12', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
+                $request->validate(['count' => 'nullable|integer|min:3|max:5', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
                 [$used, $limit] = $generator->usage($acc->id);
                 if ($used >= $limit) {
                     return back()->withErrors(['questions' => 'This customer has reached this month\'s AI question generation limit. Use a template or add questions manually.']);

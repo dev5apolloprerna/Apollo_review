@@ -12,6 +12,12 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="h2">Answers</h2>
+                @if ($waClient = $session->whatsappClientName())
+                    <p class="mt-1 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800 ring-1 ring-emerald-200">
+                        <span>💬 From WhatsApp review link</span><span>·</span><span>Client: <strong>{{ $waClient }}</strong></span>
+                        @if ($session->whatsappMessage?->client?->mobile)<span class="text-emerald-700">{{ \App\Services\Whatsapp\WhatsappCloud::international($session->whatsappMessage->client->mobile) }}</span>@endif
+                    </p>
+                @endif
                 <div class="muted">@if ($session->customer_name)<span class="font-medium text-slate-700">{{ $session->customer_name }}</span> · @endif{{ $session->campaign->name }} · {{ $session->completed_at?->format('d M Y, h:i A') }}@if ($session->productService) · {{ $session->productService->name }}@endif · {{ strtoupper($session->language) }}</div>
             </div>
             <div class="text-right text-sm">
@@ -59,6 +65,8 @@
                 @endif
             </p>
         </div>
+        {{-- Review drafts and activity: on the full page only, not in the "View full review" popup ($popup). --}}
+        @unless ($popup ?? false)
         <div class="card">
             <h2 class="h2">Review drafts</h2>
             <p class="muted">AI suggestions the customer could edit and post on Google. Apollo Review cannot see whether it was actually posted.</p>
@@ -78,5 +86,6 @@
                 @endforelse
             </ol>
         </div>
+        @endunless
     </div>
 </div>
