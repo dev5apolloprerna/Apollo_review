@@ -183,7 +183,7 @@ class CheckoutService
                     'item_type' => $type, 'item_id' => $plan->id, 'campaign_id' => $campaign->id,
                     'description' => "{$plan->name} — Apollo Review subscription ({$plan->duration} {$plan->duration_unit}s) for QR \"{$campaign->name}\"",
                     'tax_category_code' => $plan->tax_category_code, 'quantity' => 1, 'unit_price' => $price,
-                    'meta' => ['plan_code' => $plan->code, 'plan_name' => $plan->name, 'regular_price' => $plan->regular_price],
+                    'meta' => ['plan_code' => $plan->code, 'plan_name' => $plan->name, 'regular_price' => $plan->regular_price, 'whatsapp_messages' => (int) ($plan->whatsapp_messages ?? 0)],
                 ];
                 if ($resellerPays) {
                     $discount = $this->pricing->resellerDiscount($reseller, $type, $plan->id, $price);

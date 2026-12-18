@@ -65,7 +65,7 @@ class TaxService
         $registered = $b->is_registered && Gstin::isValid($b->gstin);
 
         return [
-            'legal_name' => $b->legal_name, 'gstin' => $registered ? strtoupper($b->gstin) : null, 'is_registered' => $registered,
+            'legal_name' => $b->legal_name, 'contact_name' => $b->contact_name, 'gstin' => $registered ? strtoupper($b->gstin) : null, 'is_registered' => $registered,
             'address' => $b->address, 'city' => $b->city, 'state' => $b->state, 'state_code' => str_pad($b->state_code, 2, '0', STR_PAD_LEFT),
             'pin_code' => $b->pin_code, 'country' => $b->country, 'email' => $b->email, 'mobile' => $b->mobile,
         ];

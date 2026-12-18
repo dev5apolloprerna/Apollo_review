@@ -481,6 +481,8 @@
         'category' => $profile->category ?: ($profile->industry?->name ?? $profile->custom_industry),
         'city' => $profile->city,
         'previewReviewUrl' => $previewReviewUrl ?? null,
+        // WhatsApp review tracking: GUID of the WhatsApp message this page was opened from (validated server-side).
+        'waGuid' => $waGuid ?? null,
     ];
     $logo = $profile->logoUrl();
     $initial = mb_strtoupper(mb_substr(trim($profile->name), 0, 1)) ?: 'A';
@@ -899,7 +901,7 @@ function qrFlow(cfg) {
         async ensureSession() {
             if (this.preview || this.session) return;
             if (!this.starting) {
-                this.starting = this.post(this.startUrl, { language: this.lang, item_id: this.itemId })
+                this.starting = this.post(this.startUrl, { language: this.lang, item_id: this.itemId, wa: this.waGuid || null })
                     .then(d => { if (!d.session) throw new Error(d.error || 'Could not start your feedback. Please try again.'); this.session = d.session; })
                     .finally(() => { this.starting = null; });
             }

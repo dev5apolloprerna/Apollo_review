@@ -14,6 +14,7 @@
                 @if (gst_enabled())<div class="text-xs text-slate-500">incl. GST</div>@endif
                 <ul class="mt-4 flex-1 space-y-1 text-sm">
                     <li>✓ {{ number_format($plan->ai_allowance) }} AI review drafts per term</li>
+                    @if ($plan->whatsapp_messages)<li>✓ {{ number_format($plan->whatsapp_messages) }} WhatsApp review messages</li>@endif
                     @foreach ($plan->features ?? [] as $f)<li>✓ {{ $f }}</li>@endforeach
                 </ul>
                 <a href="{{ route('register') }}" class="btn-primary mt-6">Start Free Trial</a>

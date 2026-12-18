@@ -130,7 +130,7 @@
             <p class="muted mt-1">Replaces the draft questions with AI-suggested, balanced questions for your industry and services{{ $draft->template ? ', based on the “'.$draft->template->name.'” template' : '' }}. Used {{ $aiUsed }} / {{ $aiLimit }} this month.</p>
             @if ($aiReady)
                 <form method="POST" action="{{ route('questionnaire.generate', $campaign) }}" class="mt-4 space-y-2" data-confirm="Replace the draft questions with AI-generated ones?">@csrf
-                    <select name="count" class="input">@foreach (range(3, 8) as $n)<option value="{{ $n }}" @selected($n === $recommended[1])>{{ $n }} questions</option>@endforeach</select>
+                    <select name="count" class="input" aria-label="Questions per rating">@foreach (range(\App\Services\Ai\QuestionGenerator::MIN_PER_RATING, \App\Services\Ai\QuestionGenerator::MAX_PER_RATING) as $n)<option value="{{ $n }}" @selected($n === \App\Services\Ai\QuestionGenerator::perRating())>{{ $n }} questions per rating (Good, Average, Poor)</option>@endforeach</select>
                     <select name="language" class="input">@foreach (config('apollo.supported_languages') as $c => $n)<option value="{{ $c }}" @selected($campaign->profile->preferred_language === $c)>{{ $n }}</option>@endforeach</select>
                     <button class="btn-primary w-full" @disabled($aiUsed >= $aiLimit)>Generate Questions with AI</button>
                 </form>

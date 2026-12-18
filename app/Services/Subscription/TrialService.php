@@ -46,6 +46,8 @@ class TrialService
                     'profile_allowance' => Setting::int('trial.business_profiles', 1), 'regeneration_allowance' => Setting::int('trial.regenerations_per_session', 1)],
             ]);
             $acc->update(['trial_used' => true]);
+            // Free WhatsApp messages come with the trial (default 5). Added once per business, valid while the trial runs.
+            app(\App\Services\Whatsapp\WhatsappCredits::class)->grantTrial($acc->id, $sub->expires_at);
             $this->notifier->send('trial_activated', $acc->owner, [
                 'name' => $acc->owner?->name, 'expires_on' => $sub->expires_at->format('d M Y'), 'ai_allowance' => $ai,
                 'action_url' => route('dashboard'),

@@ -15,7 +15,7 @@
 document.getElementById('pay').onclick = () => new Razorpay({
     key: @js($checkout['key']), order_id: @js($checkout['order_id']), amount: @js($checkout['amount']), currency: 'INR',
     name: 'Apollo Review', description: @js('Order '.$order->number),
-    prefill: { name: @js($user->name), email: @js($user->email), contact: @js($user->mobile ?? '') },
+    prefill: { name: @js($order->billing_snapshot['contact_name'] ?? $user->name), email: @js($order->billing_snapshot['email'] ?? $user->email), contact: @js($order->billing_snapshot['mobile'] ?? $user->mobile ?? '') },
     handler: (r) => { const f = document.getElementById('cb'); for (const k of ['razorpay_payment_id','razorpay_order_id','razorpay_signature']) f.elements[k].value = r[k]; f.submit(); },
 }).open();
 </script>

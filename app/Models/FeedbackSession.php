@@ -52,6 +52,18 @@ class FeedbackSession extends Model
         return $this->hasMany(ReviewEvent::class);
     }
 
+    /** The WhatsApp review link this feedback was started from (if any). */
+    public function whatsappMessage()
+    {
+        return $this->belongsTo(WhatsappMessage::class);
+    }
+
+    /** Name of the WhatsApp client the review link was sent to, when the feedback came from WhatsApp. */
+    public function whatsappClientName(): ?string
+    {
+        return $this->whatsapp_message_id ? $this->whatsappMessage?->client?->name : null;
+    }
+
     public function getRouteKeyName(): string
     {
         return 'uuid';

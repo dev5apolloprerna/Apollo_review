@@ -19,11 +19,68 @@ class WhatsappMessage extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['opened_at' => 'datetime'];
+    /** Review tracking (AI review page links only; a direct Google review cannot be seen by the app). */
+    public const REVIEW_STATUSES = ['pending' => 'Review pending', 'completed' => 'Review submitted'];
+
+    protected $casts = ['opened_at' => 'datetime', 'review_opened_at' => 'datetime', 'review_submitted_at' => 'datetime'];
 
     protected static function booted(): void
     {
-        static::creating(fn (WhatsappMessage $m) => $m->token ??= Str::lower(Str::random(14)));
+        static::creating(function (WhatsappMessage $m) {
+            $m->token ??= Str::lower(Str::random(14));
+            // Unique tracking GUID of this one link, added to the review page URL as ?wa=<GUID>.
+            $m->review_guid ??= (string) Str::uuid();
+            $m->review_status ??= $m->review_type === 'ai' ? 'pending' : null;
+        });
+    }
+
+    public function feedbackSession()
+    {
+        return $this->belongsTo(FeedbackSession::class);
+    }
+
+    /**
+     * The WhatsApp message behind a ?wa=<GUID> on a review page. Only a message sent for THIS campaign (so the same
+     * business and business profile) is accepted, so a GUID can never link a review to another client or business.
+     */
+    public static function forReviewGuid(?string $guid, ReviewCampaign $campaign): ?self
+    {
+        if (! is_string($guid) || ! Str::isUuid($guid)) {
+            return null;
+        }
+
+        return self::where('review_guid', strtolower($guid))->where('review_campaign_id', $campaign->id)
+            ->where('business_account_id', $campaign->business_account_id)->where('review_type', 'ai')->first();
+    }
+
+    /** The client opened the review page from the WhatsApp link. Opening alone never completes the review. */
+    public function markReviewOpened(): void
+    {
+        if (! $this->review_opened_at) {
+            $this->forceFill(['review_opened_at' => now(), 'opened_at' => $this->opened_at ?? now()])->save();
+        }
+    }
+
+    /**
+     * The client submitted the review that was started from this link. Recorded once: a second submission (or a retry
+     * of the same one) never changes which review completed the link.
+     */
+    public function markReviewSubmitted(FeedbackSession $session): void
+    {
+        if ((int) $session->whatsapp_message_id !== (int) $this->id || ! $session->completed_at) {
+            return;
+        }
+        $this->locked(function (self $m) use ($session) {
+            if ($m->review_status !== 'completed') {
+                $m->forceFill(['review_status' => 'completed', 'review_submitted_at' => now(), 'feedback_session_id' => $session->id,
+                    'review_opened_at' => $m->review_opened_at ?? $session->started_at ?? now()])->save();
+            }
+        });
+    }
+
+    public function reviewStatusLabel(): string
+    {
+        return self::REVIEW_STATUSES[$this->review_status] ?? ($this->review_type === 'direct' ? 'Not tracked (Google)' : '—');
     }
 
     public function client()
@@ -41,6 +98,7 @@ class WhatsappMessage extends Model
         return $this->belongsTo(ReviewCampaign::class, 'review_campaign_id');
     }
 
+    /** The link in the WhatsApp message. It opens the review page with this message's tracking GUID. */
     public function link(): string
     {
         return url('/w/'.$this->token);

@@ -3,6 +3,7 @@
 namespace App\Services\Questionnaire;
 
 use App\Models\BusinessProfile;
+use App\Services\Ai\QuestionGenerator;
 use App\Models\Question;
 use App\Models\QuestionnaireVersion;
 use App\Models\QuestionTemplate;
@@ -52,6 +53,11 @@ class QuestionnaireService
     public function replaceDraftQuestions(QuestionnaireVersion $draft, array $questions, string $source): void
     {
         $this->assertDraft($draft);
+        if ($source === 'ai') {
+            // AI questions are saved only when every rating group has 3–5 of them (same rule as QuestionGenerator).
+            $counts = QuestionGenerator::countPerRating(array_map(fn ($q) => ['show_for' => RatingFlow::normaliseShowFor($q['show_for'] ?? null)], $questions));
+            self::assertPerRatingCounts($counts, 'ai');
+        }
         DB::transaction(function () use ($draft, $questions, $source) {
             $draft->questions()->delete();
             foreach (array_values($questions) as $i => $q) {
@@ -146,7 +152,7 @@ class QuestionnaireService
         $this->assertDraft($draft);
         $attrs = self::normalise($data);
         if (! $question) {
-            $this->assertRoom($draft, $attrs['show_for'] ? 0 : 1, $attrs['show_for'] ? 1 : 0);
+            $this->assertRoom($draft, $attrs['show_for'] ? 0 : 1, $attrs['show_for'] ? [$attrs['show_for']] : []);
         }
         $this->markCustomised($draft);
         if ($question) {
@@ -169,19 +175,44 @@ class QuestionnaireService
 
     /**
      * The question limit applies to questions asked to everyone. Rating-based follow-ups (asked only to some
-     * customers) have their own allowance, so no customer ever sees more than roughly max + a few questions.
+     * customers) have their own limit: at most 5 per rating group (good / average / poor).
+     *
+     * @param  array<int,array<int,string>>  $addFollowUps  show_for groups of each follow-up question being added
      */
-    private function assertRoom(QuestionnaireVersion $draft, int $addCommon, int $addFollowUps): void
+    private function assertRoom(QuestionnaireVersion $draft, int $addCommon, array $addFollowUps = []): void
     {
         $max = Setting::int('questionnaire.max_questions', 8);
-        $maxFollowUps = Setting::int('questionnaire.max_followup_questions', 6);
         $all = $draft->questions()->get(['id', 'show_for']);
         $followUps = $all->filter(fn ($q) => ! empty($q->show_for))->count();
         if ($addCommon && $all->count() - $followUps + $addCommon > $max) {
             throw ValidationException::withMessages(['title' => "A questionnaire can have at most {$max} questions asked to everyone."]);
         }
-        if ($addFollowUps && $followUps + $addFollowUps > $maxFollowUps) {
-            throw ValidationException::withMessages(['title' => "A questionnaire can have at most {$maxFollowUps} rating-based follow-up questions."]);
+        if ($addFollowUps) {
+            $counts = QuestionGenerator::countPerRating($all->map(fn ($q) => ['show_for' => $q->show_for])->all());
+            foreach (QuestionGenerator::countPerRating(array_map(fn ($g) => ['show_for' => $g], $addFollowUps)) as $group => $n) {
+                if ($n && $counts[$group] + $n > QuestionGenerator::MAX_PER_RATING) {
+                    throw ValidationException::withMessages(['title' => 'A rating group can have at most '.QuestionGenerator::MAX_PER_RATING.' follow-up questions. '.RatingFlow::describe($group).' already has '.$counts[$group].'.']);
+                }
+            }
+        }
+    }
+
+    /** Active follow-up questions per rating group (the overall rating question itself is not counted). */
+    public static function perRatingCounts(iterable $questions): array
+    {
+        $active = collect($questions)->filter(fn ($q) => ($q->is_active ?? true) && ! RatingFlow::isRatingType($q->type));
+
+        return QuestionGenerator::countPerRating($active->map(fn ($q) => ['show_for' => $q->show_for])->all());
+    }
+
+    /** 3–5 questions in every rating group, or a validation error that names the group. */
+    public static function assertPerRatingCounts(array $counts, string $field = 'questions'): void
+    {
+        foreach ($counts as $group => $n) {
+            if ($n < QuestionGenerator::MIN_PER_RATING || $n > QuestionGenerator::MAX_PER_RATING) {
+                throw ValidationException::withMessages([$field => sprintf('AI questions need %d to %d questions for each rating. %s has %d.',
+                    QuestionGenerator::MIN_PER_RATING, QuestionGenerator::MAX_PER_RATING, RatingFlow::describe($group), $n)]);
+            }
         }
     }
 
@@ -216,7 +247,7 @@ class QuestionnaireService
                 $followUps = array_values(array_filter($followUps, fn ($q) => array_intersect($q['show_for'] ?? [], $missing)));
             }
             if ($followUps) {
-                $this->assertRoom($draft, 0, count($followUps));
+                $this->assertRoom($draft, 0, array_map(fn ($q) => RatingFlow::normaliseShowFor($q['show_for'] ?? null) ?? [], $followUps));
             }
             $order = (int) $draft->questions()->max('sort_order');
             foreach ($followUps as $q) {
@@ -307,6 +338,11 @@ class QuestionnaireService
                 $names = implode(', ', array_map(fn ($b) => RatingFlow::describe($b), $cov['missing']));
                 throw ValidationException::withMessages(['questions' => "Add at least one question for: {$names}. Otherwise these customers skip straight to the review."]);
             }
+        }
+        // AI-generated questionnaires: 3–5 questions per rating group, the same rule as when they were generated.
+        $questions = $draft->questions()->get();
+        if ($questions->contains(fn ($q) => $q->source === 'ai' && $q->is_active)) {
+            self::assertPerRatingCounts(self::perRatingCounts($questions));
         }
         DB::transaction(function () use ($draft) {
             $campaign = $draft->campaign;

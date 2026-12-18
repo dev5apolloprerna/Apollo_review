@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\PolicyService;
 use App\Services\Reseller\ResellerService;
 use App\Support\Brand;
+use App\Support\Gstin;
 use App\Support\Mobile;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
@@ -85,14 +86,15 @@ class CustomerAuthController extends Controller
             return redirect()->route('login', array_filter(['ref' => $request->query('ref')]))->with('status', 'Create your account in one step with "Continue with Google".');
         }
 
-        return view('auth.customer.register', ['ref' => $request->query('ref', $request->cookie('apollo_ref')), 'policies' => PolicyPage::requiredFor('signup')]);
+        return view('auth.customer.register', ['ref' => $request->query('ref', $request->cookie('apollo_ref')), 'policies' => PolicyPage::requiredFor('signup'), 'states' => Gstin::STATES]);
     }
 
     public function register(Request $request, PolicyService $policies, ResellerService $resellers)
     {
         abort_if(Setting::bool('google.customer_access'), 405);
         // Same canonical format as reseller-added customers, so "+91 98…" and "98…" count as the same number.
-        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower(trim((string) $request->input('email')))]);
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower(trim((string) $request->input('email'))),
+            'gstin' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('gstin'))) ?: null]);
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'business_name' => 'required|string|max:160',
@@ -102,10 +104,23 @@ class CustomerAuthController extends Controller
             'accept_terms' => 'accepted',
             'accept_privacy' => 'accepted',
             'referral_code' => 'nullable|string|max:20',
-        ], ['mobile.regex' => 'Enter a valid 10-digit Indian mobile number.', 'mobile.unique' => 'This mobile number is already registered.']);
+            // Optional for the free trial: City, State, Country and GST number.
+            'city' => 'nullable|string|max:100',
+            'state' => 'nullable|string|in:'.implode(',', Gstin::STATES),
+            'country' => 'nullable|string|max:80',
+            'gstin' => ['nullable', 'string', 'size:15', function ($a, $v, $fail) use ($request) {
+                $code = $request->filled('state') ? array_search($request->input('state'), Gstin::STATES, true) : null;
+                if (! Gstin::isValid($v, $code ?: null)) {
+                    $fail($code ? 'This GST number is not valid or does not match the selected state.' : 'This GST number is not valid.');
+                }
+            }],
+        ], ['mobile.regex' => 'Enter a valid 10-digit Indian mobile number.', 'mobile.unique' => 'This mobile number is already registered.', 'gstin.size' => 'A GST number has 15 characters.']);
 
         $user = DB::transaction(function () use ($data, $request, $policies) {
-            $account = BusinessAccount::create(['name' => $data['business_name']]);
+            $account = BusinessAccount::create(['name' => $data['business_name']] + array_filter([
+                'city' => trim((string) ($data['city'] ?? '')), 'state' => $data['state'] ?? null,
+                'country' => trim((string) ($data['country'] ?? '')) ?: 'India', 'gstin' => $data['gstin'] ?? null,
+            ], fn ($v) => $v !== null && $v !== ''));
             $user = new User(['name' => $data['name'], 'email' => $data['email'], 'mobile' => $data['mobile'], 'password' => $data['password']]);
             $user->business_account_id = $account->id;
             $user->role = 'owner';

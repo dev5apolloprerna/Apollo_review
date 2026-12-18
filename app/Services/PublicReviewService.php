@@ -38,7 +38,7 @@ class PublicReviewService
         ReviewEvent::create(['review_campaign_id' => $campaign->id, 'feedback_session_id' => $session?->id, 'type' => $type, 'event_date' => now()->toDateString()]);
     }
 
-    public function start(ReviewCampaign $campaign, string $language, ?int $productServiceId, string $ip): FeedbackSession
+    public function start(ReviewCampaign $campaign, string $language, ?int $productServiceId, string $ip, ?\App\Models\WhatsappMessage $whatsapp = null): FeedbackSession
     {
         if ($productServiceId && ! $campaign->productsServices()->whereKey($productServiceId)->exists()) {
             $productServiceId = null;
@@ -51,6 +51,8 @@ class PublicReviewService
             'language' => array_key_exists($language, config('apollo.supported_languages')) ? $language : 'en',
             'ip_hash' => hash('sha256', $ip.config('app.key')),
             'started_at' => now(),
+            // Started from a WhatsApp review link (GUID already checked against this campaign).
+            'whatsapp_message_id' => $whatsapp && (int) $whatsapp->review_campaign_id === (int) $campaign->id ? $whatsapp->id : null,
         ]);
         $this->event($campaign, 'started', $session);
 
@@ -70,7 +72,7 @@ class PublicReviewService
             $session->update(['business_products_service_id' => $productServiceId]);
             $session->unsetRelation('productService');
         }
-        $questions = Question::where('questionnaire_version_id', $session->questionnaire_version_id)->where('is_active', true)->orderBy('sort_order')->get();
+        $questions = RatingFlow::capAiFollowUps(Question::where('questionnaire_version_id', $session->questionnaire_version_id)->where('is_active', true)->orderBy('sort_order')->get());
         // Rating-based flow: the overall rating decides which follow-up questions were asked.
         $driver = RatingFlow::driver($questions);
         [$overall, $bucket] = RatingFlow::evaluate($driver, $driver ? ($answers[$driver->id] ?? null) : null);
@@ -105,6 +107,10 @@ class PublicReviewService
             'overall_rating' => $overall, 'overall_rating_max' => $overall ? RatingFlow::max($driver) : null, 'rating_bucket' => $bucket,
         ]);
         $this->event($session->campaign, 'completed', $session);
+        // WhatsApp review tracking: only a submitted review completes the link, and only once.
+        if ($session->whatsapp_message_id) {
+            \App\Models\WhatsappMessage::find($session->whatsapp_message_id)?->markReviewSubmitted($session);
+        }
     }
 
     /** The end customer's name as typed on the QR page (optional): plain text, at most 80 characters. */

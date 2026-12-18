@@ -14,7 +14,12 @@ class WhatsappLinkController extends Controller
     {
         $message = WhatsappMessage::where('token', $token)->with('profile', 'campaign')->first();
         $google = $message?->profile ? ReviewRequestService::googleUrl($message->profile, $message->campaign) : null;
-        $target = $message?->review_type === 'direct' ? $google : ($message?->campaign?->publicUrl() ?? $google);
+        $review = $message?->campaign?->publicUrl();
+        // AI review page: the message's unique GUID goes along, so a submitted review can be linked to this WhatsApp link.
+        if ($review && $message->review_guid) {
+            $review .= (str_contains($review, '?') ? '&' : '?').'wa='.$message->review_guid;
+        }
+        $target = $message?->review_type === 'direct' ? $google : ($review ?? $google);
         if (! $target) {
             return response()->view('qr.removed', [], 404);
         }

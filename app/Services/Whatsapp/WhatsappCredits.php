@@ -23,6 +23,12 @@ use Illuminate\Support\Facades\DB;
  * key, so repeated or late webhooks change nothing. A retry is a new message with its own credit.
  *
  * Each purchase is its own balance. The one that expires first is used first.
+ *
+ * Free credits use the same balances (source column):
+ *   package  a paid WhatsApp message package (addPurchase)
+ *   trial    the free messages given when the free trial starts (grantTrial, once per business)
+ *   plan     the messages included in a subscription plan, added when the plan is paid (grantPlan, once per order item)
+ * grant_key is unique, so a payment callback or activation that runs twice can never add credits twice.
  */
 class WhatsappCredits
 {
@@ -140,6 +146,57 @@ class WhatsappCredits
                 'starts_at' => now(), 'expires_at' => now()->addDays((int) $item->meta['validity_days']),
             ]);
             $this->record($p, 'purchase', $messages, 'purchase:'.$item->id, null, 'Order '.$order->number);
+
+            return $p;
+        });
+    }
+
+    /** Free trial messages (Admin → System Settings → WhatsApp → free trial messages, default 5). Once per business. */
+    public function grantTrial(int $accountId, ?\Carbon\CarbonInterface $expiresAt = null): ?WhatsappPackagePurchase
+    {
+        $messages = max(0, \App\Models\Setting::int('whatsapp.trial_messages', 5));
+        if ($messages === 0) {
+            return null;
+        }
+
+        return $this->grant('trial:'.$accountId, [
+            'business_account_id' => $accountId, 'source' => 'trial', 'purchaser_type' => 'customer', 'purchaser_id' => $accountId,
+            'package_name' => 'Free trial messages', 'messages_total' => $messages, 'expires_at' => $expiresAt ?? now()->addDays(\App\Models\Setting::int('trial.days', 7)),
+        ], 'Free trial');
+    }
+
+    /** Messages included in a paid subscription plan. Valid for the term this order item paid for. Once per order item. */
+    public function grantPlan(Order $order, OrderItem $item, int $messages, ?\Carbon\CarbonInterface $expiresAt, ?Payment $payment = null): ?WhatsappPackagePurchase
+    {
+        if ($messages <= 0) {
+            return null;
+        }
+        $reseller = $order->purchaser_type === 'reseller';
+
+        return $this->grant('plan:'.$item->id, [
+            'business_account_id' => $order->business_account_id, 'source' => 'plan', 'order_id' => $order->id, 'order_item_id' => $item->id,
+            'subscription_id' => $item->subscription_id, 'payment_id' => $payment?->id, 'purchaser_type' => $order->purchaser_type ?: 'customer',
+            'purchaser_id' => $reseller ? $order->reseller_id : $order->business_account_id, 'reseller_id' => $reseller ? $order->reseller_id : null,
+            'package_name' => 'Included with '.($item->meta['plan_name'] ?? 'subscription plan'), 'messages_total' => $messages,
+            'expires_at' => $expiresAt && $expiresAt->isFuture() ? $expiresAt : now()->addMonth(),
+        ], 'Plan, order '.$order->number);
+    }
+
+    /** One free balance, identified by $key. Running it again returns the existing balance and adds nothing. */
+    private function grant(string $key, array $attributes, string $note): WhatsappPackagePurchase
+    {
+        return DB::transaction(function () use ($key, $attributes, $note) {
+            if ($existing = WhatsappPackagePurchase::where('grant_key', $key)->lockForUpdate()->first()) {
+                return $existing;
+            }
+            try {
+                $p = WhatsappPackagePurchase::create($attributes + [
+                    'grant_key' => $key, 'messages_used' => 0, 'messages_reserved' => 0, 'amount_paid' => 0, 'status' => 'active', 'starts_at' => now(),
+                ]);
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                return WhatsappPackagePurchase::where('grant_key', $key)->firstOrFail(); // a parallel request added it a moment ago
+            }
+            $this->record($p, 'purchase', $p->messages_total, 'grant:'.$key, null, $note);
 
             return $p;
         });

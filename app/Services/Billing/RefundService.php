@@ -215,7 +215,8 @@ class RefundService
                 $sub = Subscription::whereKey($item->subscription_id)->lockForUpdate()->first();
                 $sub->update(['ai_allowance' => max($sub->ai_used + $sub->ai_reserved, $sub->ai_allowance - (int) ($item->meta['generations'] ?? 0) * $item->quantity)]);
             }
-            if ($item->item_type === 'whatsapp_package' && $full) {
+            // A fully refunded package, or a fully refunded plan with WhatsApp messages included: what is left can't be used.
+            if (in_array($item->item_type, ['whatsapp_package', 'subscription_new', 'subscription_renewal', 'additional_qr'], true) && $full) {
                 app(WhatsappCredits::class)->revoke($item);
             }
             if ($item->item_type === 'acrylic_stand' && $order->physicalOrder && in_array($order->physicalOrder->status, ['order_received', 'design_approved', 'refund_requested'], true) && $full) {

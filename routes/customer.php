@@ -74,7 +74,7 @@ Route::middleware(['auth:web', 'verified', 'account.active', 'noindex', EnsureTe
         Route::get('/whatsapp-clients', [Customer\WhatsappController::class, 'clients'])->name('whatsapp.clients');
         Route::get('/whatsapp-plans', [Customer\WhatsappPlanController::class, 'plans'])->name('whatsapp.plans');
         Route::get('/whatsapp-usage', [Customer\WhatsappPlanController::class, 'usage'])->name('whatsapp.usage');
-        Route::delete('/whatsapp-clients/{client}', [Customer\WhatsappController::class, 'destroy'])->name('whatsapp.clients.destroy');
+        Route::post('/whatsapp-clients/{client}/resend', [Customer\WhatsappController::class, 'resend'])->middleware('throttle:20,1')->name('whatsapp.clients.resend');
 
         Route::resource('campaigns', Customer\CampaignController::class)->except(['destroy']);
         Route::post('/campaigns/{campaign}/status/{status}', [Customer\CampaignController::class, 'status'])->whereIn('status', ['activate', 'pause', 'archive'])->name('campaigns.status');

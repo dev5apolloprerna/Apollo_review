@@ -7,6 +7,9 @@
  */
 return [
     'documents_disk' => env('DOCUMENTS_DISK', 'local'),
+    // Copy (CC) of the "Terms & Conditions accepted" email sent to customers and resellers.
+    // Set TERMS_ACCEPTANCE_CC in .env (several addresses: comma-separated). Empty = no copy.
+    'terms_acceptance_cc' => env('TERMS_ACCEPTANCE_CC', ''),
     'portal_cookies' => [
         'admin' => 'apollo_admin_session',
         'reseller' => 'apollo_reseller_session',

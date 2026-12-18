@@ -14,7 +14,7 @@ class FeedbackController extends Controller
     public function index(Request $request)
     {
         $q = FeedbackSession::whereNotNull('completed_at')
-            ->with('campaign.businessAccount', 'campaign.profile', 'productService')->withCount('drafts')->latest('completed_at');
+            ->with('campaign.businessAccount', 'campaign.profile', 'productService', 'whatsappMessage.client')->withCount('drafts')->latest('completed_at');
 
         if ($account = $request->integer('account')) {
             $q->whereHas('campaign', fn ($c) => $c->where('business_account_id', $account));
@@ -51,8 +51,12 @@ class FeedbackController extends Controller
 
     public function show(FeedbackSession $session)
     {
-        return view('admin.feedback.show', [
-            'session' => $session->load('answers.question', 'drafts', 'campaign.businessAccount', 'campaign.profile', 'productService', 'events'),
-        ]);
+        $session->load('answers.question', 'drafts', 'campaign.businessAccount', 'campaign.profile', 'productService', 'events', 'whatsappMessage.client');
+        // "View full review" popup on the list: only the detail part, same content as the page.
+        if (request()->ajax()) {
+            return response()->view('shared.feedback-modal', ['session' => $session, 'account' => $session->campaign->businessAccount])->header('Cache-Control', 'no-store');
+        }
+
+        return view('admin.feedback.show', ['session' => $session]);
     }
 }

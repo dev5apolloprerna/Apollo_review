@@ -79,6 +79,8 @@ class FulfilmentService
                 $start = $running?->isUsable() ? $running->expires_at : now();
                 $sub = $this->subscriptions->activatePaidTerm(ReviewCampaign::findOrFail($item->review_campaign_id), $plan, $item->total_amount, $source, $order->auto_renew_requested);
                 $item->update(['subscription_id' => $sub->id, 'term_starts_at' => $start, 'term_ends_at' => $sub->expires_at]);
+                // WhatsApp messages included in the plan: what was sold (order snapshot), else the plan as it is now.
+                $this->whatsapp->grantPlan($order, $item, (int) ($item->meta['whatsapp_messages'] ?? $plan->whatsapp_messages ?? 0) * max(1, (int) $item->quantity), $sub->expires_at, $payment);
                 break;
 
             case 'ai_package':

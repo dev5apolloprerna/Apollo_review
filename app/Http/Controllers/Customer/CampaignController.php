@@ -58,15 +58,20 @@ class CampaignController extends Controller
             : 'Campaign created. Now set up its questions.');
     }
 
-    public function show(ReviewCampaign $campaign)
+    public function show(ReviewCampaign $campaign, \App\Services\Whatsapp\ReviewRequestService $requests, \App\Services\Whatsapp\WhatsappCredits $credits)
     {
         $this->own($campaign);
+        $campaign->load('profile.campaigns', 'activeVersion.questions');
+        // "Send on WhatsApp" opens the same Share review link popup as Business Profiles.
+        $shareCampaign = $requests->campaignFor($campaign->profile);
 
         return view('customer.campaigns.show', [
-            'campaign' => $campaign->load('profile', 'activeVersion.questions'),
+            'campaign' => $campaign,
             'subscription' => $this->plans->apply($campaign)->subscription,
             'current' => $this->entitlements->currentFor($campaign),
             'qr' => app(QrCodeService::class)->dataUri($campaign, 400),
+            'share' => ['campaign' => $shareCampaign, 'google' => \App\Services\Whatsapp\ReviewRequestService::googleUrl($campaign->profile, $shareCampaign) !== null],
+            'credits' => $credits->customerSummary($campaign->business_account_id),
         ]);
     }
 

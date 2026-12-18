@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Generates a rating-based questionnaire once (at setup); results are saved and reused, never generated per QR scan.
  *
+ * Questions per rating group: always at least 3 and at most 5 (MIN_PER_RATING / MAX_PER_RATING), checked here when
+ * the AI answers, again when the questions are saved/published (QuestionnaireService) and when they are shown
+ * on the public review page (RatingFlow::capAiFollowUps).
+ *
  * Output order (this becomes the sort_order the customer sees and the order the AI review follows):
  *   1. "How would you rate your overall experience?" — 5-star rating (decides the follow-up questions)
  *   2. Questions + answer options for a GOOD rating   (4–5★)  → show_for = ['good']
@@ -27,6 +31,18 @@ use Illuminate\Support\Facades\Cache;
 class QuestionGenerator
 {
     public const RATING_QUESTION = QuestionnaireService::RATING_QUESTION;
+
+    public const MIN_PER_RATING = 3;
+
+    public const MAX_PER_RATING = 5;
+
+    /** How many questions per rating group to ask the AI for: $requested (or the Admin setting) kept within 3–5. */
+    public static function perRating(?int $requested = null): int
+    {
+        $n = $requested ?: Setting::int('questionnaire.ai_questions_per_rating', 4);
+
+        return max(self::MIN_PER_RATING, min(self::MAX_PER_RATING, $n));
+    }
 
     public function __construct(private OpenAiClient $client, private TemplateSelector $templates) {}
 
@@ -53,15 +69,15 @@ class QuestionGenerator
     }
 
     /**
+     * @param  int|null  $count  questions per rating group (kept within 3–5; default: Admin setting, 4)
      * @param  QuestionTemplate|null  $reference  template to build on; defaults to the business's default template
      * @return array<int,array<string,mixed>> validated question definitions (rating question first)
      */
     public function generate(BusinessProfile $profile, ?int $count = null, ?string $language = null, ?QuestionTemplate $reference = null): array
     {
-        $count = $count ?? Setting::int('questionnaire.default_questions', 5);
-        $maxFollowUps = Setting::int('questionnaire.max_followup_questions', 6);
-        // Questions per rating group: about a third of the requested count, within the follow-up limit.
-        $perRating = max(1, min(3, (int) ceil($count / 3), intdiv(max(3, $maxFollowUps), 3)));
+        $perRating = self::perRating($count);
+        $min = self::MIN_PER_RATING;
+        $max = self::MAX_PER_RATING;
         $language ??= $profile->preferred_language;
         $types = array_values(array_diff(config('apollo.question_types'), ['star_rating', 'emoji_rating']));
         $reference ??= $this->templates->defaultFor($profile);
@@ -76,6 +92,8 @@ class QuestionGenerator
             'products_and_services' => $profile->productsServices()->where('is_active', true)->pluck('name')->take(30)->all(),
             'preferred_language' => config('apollo.supported_languages')[$language] ?? 'English',
             'questions_per_rating_group' => $perRating,
+            'min_questions_per_rating_group' => $min,
+            'max_questions_per_rating_group' => $max,
             'supported_question_types' => $types,
         ];
         if ($ref = self::referenceQuestions($reference)) {
@@ -111,7 +129,8 @@ class QuestionGenerator
         ];
 
         $instructions = "The customer first gives an overall 1–5 star rating (this question is added automatically — do NOT create a rating question)."
-            ."\nThen create exactly {$perRating} follow-up question(s) for EACH rating_group, in this order: good (4–5 stars), average (3 stars), poor (1–2 stars)."
+            ."\nThen create exactly {$perRating} follow-up questions for EACH rating_group, in this order: good (4–5 stars), average (3 stars), poor (1–2 stars)."
+            ."\nSTRICT LIMIT: every rating_group must have at least {$min} and at most {$max} questions. Never fewer than {$min}, never more than {$max}."
             ."\n- good: what the customer liked (e.g. staff, quality, speed, value, specific services) — these answers are used to write their review."
             ."\n- average: what would have made the experience better."
             ."\n- poor: what went wrong, so the owner can fix it."
@@ -130,17 +149,29 @@ class QuestionGenerator
                 : '')
             ."\nWrite everything in the preferred language.";
 
-        $result = $this->client->structured(
-            'question_generation',
-            Prompts::get('question_generation'),
-            $instructions."\n<business_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n</business_data>",
-            'questionnaire',
-            $schema,
-            // A whole questionnaire is much longer than one review (most of all in Hindi and Gujarati): the review limit would cut it off.
-            ['business_account_id' => $profile->business_account_id, 'business_profile_id' => $profile->id, 'min_output_tokens' => 4000, 'min_timeout' => 60],
-        );
-
-        $questions = self::validate($result['questions'] ?? [], $perRating * 3);
+        $prompt = $instructions."\n<business_data>\n".json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n</business_data>";
+        // One more try when the answer breaks the 3–5 rule (e.g. a group came back with 2 usable questions).
+        for ($attempt = 1; ; $attempt++) {
+            $result = $this->client->structured(
+                'question_generation',
+                Prompts::get('question_generation'),
+                $prompt,
+                'questionnaire',
+                $schema,
+                // A whole questionnaire is much longer than one review (most of all in Hindi and Gujarati): the review limit would cut it off.
+                ['business_account_id' => $profile->business_account_id, 'business_profile_id' => $profile->id, 'min_output_tokens' => 4000, 'min_timeout' => 60],
+            );
+            try {
+                $questions = self::validate($result['questions'] ?? [], $max);
+                self::assertPerRating($questions);
+                break;
+            } catch (AiException $e) {
+                if ($attempt >= 2) {
+                    throw $e;
+                }
+                $prompt .= "\n\nYour previous answer was not accepted: {$e->getMessage()} Return {$perRating} questions (at least {$min}, at most {$max}) for EACH of good, average and poor.";
+            }
+        }
         // Group in a fixed order: good → average → poor (stable within each group).
         $rank = ['good' => 0, 'average' => 1, 'poor' => 2];
         usort($questions, fn ($a, $b) => ($rank[$a['show_for'][0] ?? 'good'] ?? 0) <=> ($rank[$b['show_for'][0] ?? 'good'] ?? 0));
@@ -180,9 +211,14 @@ class QuestionGenerator
         return $out;
     }
 
-    /** Server-side validation of AI output: types, option counts, lengths, limits, rating group. */
-    public static function validate(array $questions, int $limit): array
+    /**
+     * Server-side validation of AI output: types, option counts, lengths, rating group, and at most $perRatingMax
+     * questions per rating group (extra ones are dropped). Questions without a valid rating group are dropped too:
+     * every AI follow-up question belongs to exactly one group.
+     */
+    public static function validate(array $questions, int $perRatingMax = self::MAX_PER_RATING): array
     {
+        $perGroup = ['good' => 0, 'average' => 0, 'poor' => 0];
         $types = config('apollo.question_types');
         $needsOptions = ['single_select', 'multi_select', 'dropdown'];
         $clean = [];
@@ -206,22 +242,49 @@ class QuestionGenerator
                 continue;
             }
             $group = $q['rating_group'] ?? null;
+            if (! isset($perGroup[$group]) || $perGroup[$group] >= $perRatingMax) {
+                continue;
+            }
+            $perGroup[$group]++;
             $clean[] = [
                 'title' => $title,
                 'type' => $type,
                 'options' => in_array($type, $needsOptions, true) ? array_slice($options, 0, 12) : [],
                 'is_required' => (bool) ($q['required'] ?? false),
                 'allow_other' => in_array($type, $needsOptions, true) && $allowOther,
-                'show_for' => in_array($group, ['good', 'average', 'poor'], true) ? [$group] : null,
+                'show_for' => [$group],
             ];
-            if (count($clean) >= $limit) {
-                break;
-            }
         }
         if (! $clean) {
             throw new AiException('invalid_output', 'The AI did not return any usable questions.');
         }
 
         return $clean;
+    }
+
+    /** Every rating group must have 3–5 questions. Throws with a readable reason otherwise. */
+    public static function assertPerRating(array $questions): void
+    {
+        foreach (self::countPerRating($questions) as $group => $n) {
+            if ($n < self::MIN_PER_RATING || $n > self::MAX_PER_RATING) {
+                throw new AiException('invalid_output', sprintf('The AI returned %d question(s) for the %s rating; %d to %d are needed.',
+                    $n, \App\Support\RatingFlow::describe($group), self::MIN_PER_RATING, self::MAX_PER_RATING));
+            }
+        }
+    }
+
+    /** @return array{good:int,average:int,poor:int} */
+    public static function countPerRating(array $questions): array
+    {
+        $out = ['good' => 0, 'average' => 0, 'poor' => 0];
+        foreach ($questions as $q) {
+            foreach ((array) ($q['show_for'] ?? []) as $g) {
+                if (isset($out[$g])) {
+                    $out[$g]++;
+                }
+            }
+        }
+
+        return $out;
     }
 }

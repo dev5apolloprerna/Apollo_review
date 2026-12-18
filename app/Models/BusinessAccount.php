@@ -32,6 +32,18 @@ class BusinessAccount extends Model
         return $this->hasMany(BusinessProfile::class);
     }
 
+    /**
+     * City, State and Country for a new business profile: what was given on the signup page, else (older accounts)
+     * what the first business profile has. Empty values are left out.
+     */
+    public function locationDefaults(): array
+    {
+        $own = array_filter($this->only(['city', 'state', 'country']));
+        $first = $this->profiles()->oldest()->first();
+
+        return $own + array_filter($first?->only(['city', 'state', 'country']) ?? []);
+    }
+
     public function googleAccounts()
     {
         return $this->hasMany(GoogleAccount::class);

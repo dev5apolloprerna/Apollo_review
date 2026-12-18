@@ -6,7 +6,7 @@
             @forelse ($rows as $row)
                 <tr class="hover:bg-slate-50">
                     @foreach ($columns as $fn)<td>{{ $fn($row) }}</td>@endforeach
-                    @isset($link)<td class="text-right"><a href="{{ $link($row) }}" class="text-brand-700 hover:underline">Open →</a></td>@endisset
+                    @isset($link)<td class="text-right">@if ($url = $link($row))<a href="{{ $url }}" class="text-brand-700 hover:underline">Open →</a>@endif</td>@endisset
                 </tr>
             @empty
                 <tr><td colspan="{{ count($columns) + (isset($link) ? 1 : 0) }}" class="py-10 text-center text-slate-400">{{ $empty ?? 'Nothing here yet.' }}</td></tr>

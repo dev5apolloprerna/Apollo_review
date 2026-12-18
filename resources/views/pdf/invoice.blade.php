@@ -29,8 +29,9 @@
 @if (empty($s['is_production_ready']))<div class="box mt" style="border-color:#f59e0b;color:#92400e">SPECIMEN — company tax profile not yet verified for live invoicing.</div>@endif
 
 <table class="mt"><tr>
-    <td class="box" style="width:50%"><span class="b">Bill to</span><br>{{ $r['legal_name'] ?? '' }}<br>{{ $r['address'] ?? '' }}, {{ $r['city'] ?? '' }} {{ $r['pin_code'] ?? '' }}<br>
-        State: {{ $r['state'] ?? '' }} ({{ $r['state_code'] ?? '' }})@if ($gst || ! empty($r['gstin']))<br>GSTIN: {{ $r['gstin'] ?: 'Unregistered' }}@endif</td>
+    <td class="box" style="width:50%"><span class="b">Bill to</span><br>{{ $r['legal_name'] ?? '' }}@if (! empty($r['contact_name']))<br>Attn: {{ $r['contact_name'] }}@endif<br>{{ $r['address'] ?? '' }}, {{ $r['city'] ?? '' }} {{ $r['pin_code'] ?? '' }}<br>
+        State: {{ $r['state'] ?? '' }} ({{ $r['state_code'] ?? '' }})@if ($gst || ! empty($r['gstin']))<br>GSTIN: {{ $r['gstin'] ?: 'Unregistered' }}@endif
+        @if (! empty($r['email']) || ! empty($r['mobile']))<br><span class="small">{{ $r['email'] ?? '' }}{{ ! empty($r['email']) && ! empty($r['mobile']) ? ' · ' : '' }}{{ $r['mobile'] ?? '' }}</span>@endif</td>
     <td class="box"><span class="b">Ship to</span><br>@if ($ship){{ $ship['name'] ?? '' }}<br>{{ $ship['address'] ?? '' }}, {{ $ship['city'] ?? '' }} {{ $ship['pin_code'] ?? '' }}<br>State: {{ $ship['state'] ?? '' }} ({{ $ship['state_code'] ?? '' }})@else Same as billing / online service @endif</td>
 </tr></table>
 

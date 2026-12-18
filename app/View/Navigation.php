@@ -69,9 +69,21 @@ class Navigation
         if (! \App\Models\Setting::bool('google.customer_access')) {
             unset($menu['Google reviews']);
         }
+        // Hidden from the Business Login side menu only. Pages, routes, data and the Admin menu are unchanged.
+        foreach ($menu as $group => $items) {
+            $menu[$group] = array_values(array_filter($items, fn ($item) => ! in_array($item[0], self::HIDDEN_FOR_BUSINESS, true)));
+            if (! $menu[$group]) {
+                unset($menu[$group]);
+            }
+        }
 
         return $menu;
     }
+
+    /** Business side menu items that are hidden (not removed): their pages still work from links inside the app. */
+    public const HIDDEN_FOR_BUSINESS = [
+        'WhatsApp Message Usage', 'AI Review Drafts', 'Analytics', 'AI Usage', 'Buy Additional QR', 'API Access', 'QR Campaigns', 'Questions & Rating Flow',
+    ];
 
     private static function reseller(): array
     {

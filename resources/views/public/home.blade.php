@@ -307,6 +307,7 @@
                         </p>
                         <ul class="plan-features">
                             <li>{{ number_format($plan->ai_allowance) }} AI review drafts per term</li>
+                            @if ($plan->whatsapp_messages)<li>{{ number_format($plan->whatsapp_messages) }} WhatsApp review messages</li>@endif
                             @foreach ($plan->features ?? [] as $f)<li>{{ $f }}</li>@endforeach
                         </ul>
                         <a class="btn btn--block{{ $plan->is_featured ? '' : ' btn--ghost' }}" href="{{ route('register') }}">Start free trial</a>

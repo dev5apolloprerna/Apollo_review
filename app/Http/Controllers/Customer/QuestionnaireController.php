@@ -87,7 +87,7 @@ class QuestionnaireController extends Controller
     public function generate(Request $request, ReviewCampaign $campaign, QuestionGenerator $generator)
     {
         $this->own($campaign);
-        $request->validate(['count' => 'nullable|integer|min:1|max:12', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
+        $request->validate(['count' => 'nullable|integer|min:3|max:5', 'language' => 'nullable|in:'.implode(',', array_keys(config('apollo.supported_languages')))]);
         [$used, $limit] = $generator->usage($campaign->business_account_id);
         if ($used >= $limit) {
             return back()->withErrors(['ai' => 'You have reached this month\'s AI question generation limit. Use a template or add questions manually.']);

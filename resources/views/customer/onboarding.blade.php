@@ -57,6 +57,11 @@
     .mr-onboard .btn-sm { min-height: 40px; }
     .mr-onboard .text-brand-700 { color: var(--plum) !important; }
     .mr-onboard a:focus-visible, .mr-onboard button:focus-visible { outline: 2px solid var(--plum-soft); outline-offset: 3px; }
+    .mr-ob-section { margin-top: 8px; padding: 18px; border: 1px solid #EADDD7; border-radius: 16px; background: #FFFDFC; }
+    .mr-ob-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .mr-ob-section-title { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--plum-deep); }
+    .mr-ob-section-count { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; background: #F3E8DC; color: var(--plum); font-size: 12px; font-weight: 700; }
+    .mr-ob-empty { margin: 4px 0 8px; padding: 12px; border-radius: 12px; background: #FFF7E8; color: #7A5212; font-size: 13px; }
     .mr-ob-item { display: grid; grid-template-columns: minmax(0,1fr) 122px 42px 42px; gap: 8px; align-items: center; padding: 8px; margin-bottom: 8px; border: 1px solid #EADDD7; border-radius: 12px; background: #FAF5F0; }
     .mr-onboard .mr-ob-item .btn-secondary { width: 42px; height: 44px; padding: 0 !important; font-size: 18px; }
     .mr-ob-item .mr-ob-remove:hover { color: #9E2444 !important; background: #F8E4E6 !important; }
@@ -145,7 +150,7 @@
                     <h2 class="mr-ob-heading">Let's get you <em>started.</em></h2>
                 @endif
             </div>
-            <span class="mr-ob-count">Step {{ $step }} of {{ count($steps) }}</span>
+            <span class="mr-ob-count">Step {{ $displayNumber($step) }} of {{ count($steps) }}</span>
         </div>
         <ol class="mr-ob-steps" aria-label="Business setup progress">
             @foreach ($steps as $n => [$label])
@@ -155,7 +160,7 @@
                         @if ($n < $step)
                             <span aria-label="Completed">&#10003;</span>
                         @else
-                            {{ $n }}
+                            {{ $displayNumber($n) }}
                         @endif
                     </span>
                     <span class="mr-ob-step-label">{{ $label }}</span>
@@ -169,37 +174,64 @@
         @if (! $profile && ($prefill['name'] || $prefill['contact_number']))
             <div class="mr-ob-prefilled mt-3"><span aria-hidden="true">&#10003;</span><span>We have filled in the details you already gave us{{ $prefill['email'] ? ' ('.$prefill['email'].')' : '' }}. Check them and complete the rest.</span></div>
         @endif
-        <form method="POST" action="{{ $storeUrl(1) }}" enctype="multipart/form-data" class="mt-6 space-y-4" x-data="{ custom: {{ $val('industry_id') ? 'false' : (old('custom_industry', $profile?->custom_industry) ? 'true' : 'false') }} }">@csrf
+        @php
+            // Products & services are part of this step: the saved list, else the usual ones of the chosen industry.
+            $industryDefaults = $industries->mapWithKeys(fn ($i) => [$i->id => collect((array) $i->default_services)->map(fn ($n) => ['id' => null, 'name' => $n, 'type' => 'service'])
+                ->merge(collect((array) $i->default_products)->map(fn ($n) => ['id' => null, 'name' => $n, 'type' => 'product']))->values()]);
+            $isCustom = ! $val('industry_id') && old('custom_industry', $profile?->custom_industry);
+            $startIndustry = $val('industry_id') ?: ($isCustom ? null : $industries->first()?->id);
+            $savedItems = $profile ? $profile->productsServices()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'type'])->toArray() : [];
+            $startItems = old('items') ? array_values(old('items')) : ($savedItems ?: ($startIndustry ? ($industryDefaults[$startIndustry] ?? []) : []));
+        @endphp
+        <form method="POST" action="{{ $storeUrl(1) }}" enctype="multipart/form-data" class="mt-6 space-y-4"
+              x-data="{ custom: {{ $isCustom ? 'true' : 'false' }}, items: @js($startItems), touched: {{ ($savedItems || old('items')) ? 'true' : 'false' }}, defaults: @js($industryDefaults),
+                        pickIndustry(id) { this.custom = id === ''; if (! this.touched) this.items = JSON.parse(JSON.stringify(this.defaults[id] || [])); } }">@csrf
             <div class="grid gap-4 sm:grid-cols-2">
                 <div><label class="label">Business name</label><input name="name" required class="input" value="{{ $val('name') }}" placeholder="e.g. Smile Dental Clinic"></div>
                 <div><label class="label">Owner / main person name</label><input name="owner_name" class="input" value="{{ $val('owner_name') }}" placeholder="e.g. Dr. Prerna Parekh"><p class="help mt-1">Customers' reviews can thank this person by name.</p></div>
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div><label class="label">Industry</label>
-                    <select name="industry_id" class="input" @change="custom = $event.target.value === ''">
+                    <select name="industry_id" class="input" @change="pickIndustry($event.target.value)">
                         @foreach ($industries as $i)<option value="{{ $i->id }}" @selected($val('industry_id') == $i->id)>{{ $i->icon }} {{ $i->name }}</option>@endforeach
                         <option value="" @selected(! $val('industry_id') && old('custom_industry', $profile?->custom_industry))>Other (type your own)</option>
                     </select></div>
                 <div x-show="custom" x-cloak><label class="label">Your industry</label><input name="custom_industry" class="input" value="{{ old('custom_industry', $profile?->custom_industry) }}"></div>
                 <div><label class="label">Business category</label><input name="category" class="input" value="{{ old('category', $profile?->category) }}" placeholder="e.g. Multi-speciality dental clinic"><p class="help mt-1">Used to suggest questions that fit your business.</p></div>
             </div>
-            <div><label class="label">Description</label><textarea name="description" rows="3" class="input" placeholder="What you do, in a sentence or two">{{ old('description', $profile?->description) }}</textarea></div>
             <div><label class="label">Logo</label>
                 <div style="display:flex;align-items:center;gap:12px">
                     @if ($profile && ($logo = $profile->logoUrl()))<img src="{{ $logo }}" alt="Logo" style="width:52px;height:52px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid #E5D2CF">@endif
                     <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="text-sm">
                 </div></div>
-            <div><label class="label">Address</label><input name="address" class="input" value="{{ $val('address') }}"></div>
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div><label class="label">City</label><input name="city" required class="input" value="{{ $val('city') }}"></div>
-                <div><label class="label">State</label><select name="state" class="input">@foreach ($states as $s)<option @selected($val('state', 'Gujarat') === $s)>{{ $s }}</option>@endforeach</select></div>
-                <div><label class="label">Country</label><input name="country" required class="input" value="{{ $val('country', 'India') }}"></div>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-3">
-                <div><label class="label">Website</label><input name="website" type="url" class="input" value="{{ $val('website') }}" placeholder="https://"></div>
+            {{-- Description, Address, City, State, Country, PIN code and Website are not asked here. City, State and Country come
+                 from the signup page; values already saved are kept. Preferred language is English (read-only) for now. --}}
+            <div class="grid gap-4 sm:grid-cols-2">
                 <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ $val('contact_number') }}"></div>
-                <div><label class="label">Preferred language</label><select name="preferred_language" class="input">@foreach ($languages as $c => $n)<option value="{{ $c }}" @selected($val('preferred_language', 'en') === $c)>{{ $n }}</option>@endforeach</select></div>
+                <div><label class="label">Preferred language</label><input type="hidden" name="preferred_language" value="en"><input class="input" value="English" readonly aria-readonly="true" tabindex="-1" style="background:#F4EEEB;color:#6B5560;cursor:not-allowed"><p class="help mt-1">Review pages are in English for now.</p></div>
             </div>
+
+            {{-- Products & services (was step 2): customers pick the one they experienced. --}}
+            <div class="mr-ob-section" @input="touched = true">
+                <div class="mr-ob-section-head">
+                    <div><h2 class="mr-ob-section-title">Products &amp; services</h2>
+                        <p class="muted">Customers pick the one they experienced, so their review mentions what actually happened. We added the usual ones for your industry — edit, remove or add your own.</p></div>
+                    <span class="mr-ob-section-count" x-text="items.length + (items.length === 1 ? ' item' : ' items')"></span>
+                </div>
+                @error('items')<p class="mt-2 text-sm text-rose-700">{{ $message }}</p>@enderror
+                <template x-for="(it, i) in items" :key="i">
+                    <div class="mr-ob-item">
+                        <input type="hidden" :name="`items[${i}][id]`" :value="it.id">
+                        <input :name="`items[${i}][name]`" x-model="it.name" required maxlength="120" class="input" placeholder="e.g. Teeth cleaning">
+                        <select :name="`items[${i}][type]`" x-model="it.type" class="input"><option value="service">Service</option><option value="product">Product</option></select>
+                        <button type="button" @click="touched = true; i > 0 && ([items[i-1], items[i]] = [items[i], items[i-1]])" class="btn-secondary btn-sm" aria-label="Move up">&#8593;</button>
+                        <button type="button" @click="touched = true; items.splice(i, 1)" class="btn-secondary btn-sm mr-ob-remove" aria-label="Remove">&#10005;</button>
+                    </div>
+                </template>
+                <p x-show="! items.length" x-cloak class="mr-ob-empty">No products or services yet. Add at least one.</p>
+                <button type="button" @click="touched = true; items.push({ id: null, name: '', type: 'service' })" class="btn-secondary btn-sm mr-ob-add mt-2">+ Add product or service</button>
+            </div>
+
             <div class="mr-ob-actions">
                 @if ($isNew)<a href="{{ route('profiles.index') }}" class="btn-secondary">Cancel</a>@endif
                 <button class="btn-primary">Save &amp; continue &#8594;</button>
@@ -231,7 +263,7 @@
         <form method="POST" action="{{ $storeUrl(3) }}" class="mt-6 space-y-4" x-data="{ url: @js(old('google_review_url', $profile->google_review_url)) }">@csrf
             <div><label class="label">Google review URL</label><input name="google_review_url" x-model="url" required class="input" placeholder="https://g.page/r/XXXX/review"></div>
             <a :href="url" target="_blank" rel="noopener" class="text-sm text-brand-700 underline" x-show="url && url.startsWith('https://')">Test Google Review Link &#8599;</a>
-            <div class="mr-ob-actions"><a href="{{ $stepUrl(2) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
+            <div class="mr-ob-actions"><a href="{{ $stepUrl(1) }}" class="btn-secondary">Back</a><button class="btn-primary">Save &amp; continue &#8594;</button></div>
         </form>
 
     @elseif ($step === 4)

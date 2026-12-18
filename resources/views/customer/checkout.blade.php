@@ -14,7 +14,7 @@
                     <input type="radio" name="plan" value="{{ $p->id }}" required class="mr-2">
                     <span class="font-semibold">{{ $p->name }}</span>
                     <div class="mt-1 text-2xl font-bold">{{ inr(app(\App\Services\Billing\PricingService::class)->planPrice($p)) }}</div>
-                    <div class="text-xs text-slate-500">{{ $p->duration }} {{ $p->duration_unit }}s · {{ number_format($p->ai_allowance) }} AI drafts @if ($gstOn)· incl. GST @endif</div>
+                    <div class="text-xs text-slate-500">{{ $p->duration }} {{ $p->duration_unit }}s · {{ number_format($p->ai_allowance) }} AI drafts @if ($p->whatsapp_messages)· {{ number_format($p->whatsapp_messages) }} WhatsApp messages @endif @if ($gstOn)· incl. GST @endif</div>
                 </label>
             @endforeach
         </div>
@@ -23,8 +23,8 @@
 @elseif ($billingProfiles->isEmpty())
     <div class="card max-w-2xl">
         <h2 class="h2">Add billing details</h2>
-        <p class="muted">{{ $gstOn ? 'Required for your GST tax invoice.' : 'Required for your invoice.' }}</p>
-        @include('customer.billing.profile-fields', ['profile' => new \App\Models\BillingProfile(['country' => 'India']), 'action' => route('billing-profiles.store'), 'method' => 'POST', 'returnTo' => request()->fullUrl()])
+        <p class="muted">{{ $gstOn ? 'Required for your GST tax invoice.' : 'Required for your invoice.' }} We filled in the details you already gave us — check them, edit if needed and add what is missing.</p>
+        @include('customer.billing.profile-fields', ['profile' => $billingPrefill, 'action' => route('billing-profiles.store'), 'method' => 'POST', 'returnTo' => request()->getRequestUri()])
     </div>
 @else
 <form method="POST" action="{{ route('checkout.store') }}" class="grid gap-6 lg:grid-cols-3">@csrf
@@ -35,9 +35,13 @@
             <div class="mt-3 space-y-2">
                 @foreach ($billingProfiles as $b)
                     <label class="flex items-start gap-3 rounded-lg p-3 ring-1 ring-slate-200"><input type="radio" name="billing_profile_id" value="{{ $b->id }}" @checked(request('billing_profile_id', $billingProfiles->first()->id) == $b->id) onchange="location.search = new URLSearchParams({...Object.fromEntries(new URLSearchParams(location.search)), billing_profile_id: this.value})">
-                        <span class="text-sm"><strong>{{ $b->legal_name }}</strong>@if ($b->gstin) · GSTIN {{ $b->gstin }}@endif<br>{{ $b->address }}, {{ $b->city }}, {{ $b->state }} {{ $b->pin_code }}</span></label>
+                        <span class="min-w-0 flex-1 text-sm"><strong>{{ $b->legal_name }}</strong>@if ($b->gstin) · GSTIN {{ $b->gstin }}@endif
+                            @if ($b->contact_name)<br>Contact: {{ $b->contact_name }}@endif
+                            <br>{{ $b->email }}@if ($b->mobile) · {{ $b->mobile }}@endif
+                            <br>{{ $b->address }}, {{ $b->city }}, {{ $b->state }} {{ $b->pin_code }}</span>
+                        <a href="{{ route('billing-profiles.edit', ['billing_profile' => $b->id, 'return_to' => request()->getRequestUri()]) }}" class="shrink-0 text-sm font-semibold text-brand-700 hover:underline">Edit</a></label>
                 @endforeach
-                <a href="{{ route('billing-profiles.create') }}" class="text-sm text-brand-700">+ Add billing profile</a>
+                <a href="{{ route('billing-profiles.create', ['return_to' => request()->getRequestUri()]) }}" class="text-sm text-brand-700">+ Add billing profile</a>
             </div>
         </div>
         @if ($preview && collect($preview['items'])->contains('item_type', 'acrylic_stand') || collect($cart)->contains(fn ($c) => in_array($c['type'], ['acrylic_stand', 'combo'])))
