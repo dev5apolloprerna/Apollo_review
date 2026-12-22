@@ -40,6 +40,9 @@ class InvoiceService
             if (app()->isProduction() && empty($supplier['is_production_ready'])) {
                 throw new \DomainException('Company tax profile is not marked production-ready; live invoices are blocked.');
             }
+            // From 21 Dec 2026: the customer's GSTIN line is printed only when the customer gave a GST number
+            // (taken from their saved billing details when the order was placed). Invoices issued before keep their old layout.
+            $supplier['customer_gstin_only_if_given'] = true;
             $taxedItems = $order->items->where('item_type', '!=', 'wallet_topup');
             $seq = $this->sequence->next($supplier['invoice_prefix'] ?: 'AR', $order->paid_at ?? now());
 

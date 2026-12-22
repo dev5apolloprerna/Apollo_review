@@ -23,7 +23,8 @@ class PolicyController extends Controller
     public function edit(Request $request, PolicyPage $policy)
     {
         $hasDraft = PolicyDrafts::exists($policy->slug);
-        $draft = $hasDraft && $request->boolean('draft') ? PolicyDrafts::render($policy->slug) : null;
+        // Dynamic draft: {{placeholders}} are filled in on the website from the current settings (App\Support\PolicyContent).
+        $draft = $hasDraft && $request->boolean('draft') ? PolicyDrafts::template($policy->slug) : null;
 
         return view('admin.policies.edit', ['policy' => $policy->load('versions', 'currentVersion'), 'hasDraft' => $hasDraft, 'draft' => $draft]);
     }

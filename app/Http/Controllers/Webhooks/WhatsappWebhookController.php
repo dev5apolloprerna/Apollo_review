@@ -58,7 +58,10 @@ class WhatsappWebhookController extends Controller
                     $text = mb_strtolower(trim($m['text']['body'] ?? $m['button']['text'] ?? ''));
                     if (in_array($text, ['stop', 'unsubscribe', 'stop promotions'], true)) {
                         // All businesses send from the same number, so STOP applies to every one of them.
-                        WhatsappClient::where('mobile', Mobile::normalize($m['from'] ?? ''))->whereNull('opted_out_at')->update(['opted_out_at' => now()]);
+                        // "from" is the full international number (e.g. 919876543210); clients are saved as country code + number.
+                        if ($parts = Mobile::split($m['from'] ?? '')) {
+                            WhatsappClient::where('country_code', $parts[0])->where('mobile', $parts[1])->whereNull('opted_out_at')->update(['opted_out_at' => now()]);
+                        }
                     }
                 }
             }

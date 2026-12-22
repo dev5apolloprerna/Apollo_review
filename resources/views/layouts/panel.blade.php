@@ -1017,11 +1017,13 @@
 
         @php
             // Highlight the single best match: exact URL (incl. ?filters) > exact page > longest parent page (e.g. /feedback for /feedback/abc).
+            // Admin hubs (Subscription Management, Billing & Invoices, …): every tab page of a hub highlights the hub's entry.
             $current = url()->current(); $full = request()->fullUrl(); $activeUrl = null; $best = 0;
+            $currentHub = \App\View\Navigation::currentHub($portal);
             foreach ($nav as $navItems) {
                 foreach ($navItems as $i) {
                     $u = route($i[1], $i[2] ?? []); $p = rtrim(strtok($u, '?'), '/'); $hasQuery = str_contains($u, '?');
-                    $score = $full === $u ? 3000 : (! $hasQuery && $current === $p ? 2000 : (! $hasQuery && str_starts_with($current, $p.'/') ? strlen($p) : 0));
+                    $score = ($currentHub && ($i[5] ?? null) === $currentHub['key']) ? 5000 : ($full === $u ? 3000 : (! $hasQuery && $current === $p ? 2000 : (! $hasQuery && str_starts_with($current, $p.'/') ? strlen($p) : 0)));
                     if ($score > $best) { $best = $score; $activeUrl = $u; }
                 }
             }
@@ -1243,9 +1245,17 @@
                 @include('customer.partials.renewal-banner')
             @endif
 
+            @if ($currentHub ?? null)
+                @include('shared.hub-tabs', ['hubNav' => $currentHub])
+            @endif
+
             @yield('content')
 
         </main>
+
+        <footer class="mr-panel-footer" style="padding: 8px 16px 20px; text-align: center; font-size: 12px; color: #94a3b8;">
+            Powered By Apollo Infotech
+        </footer>
 
     </div>
 

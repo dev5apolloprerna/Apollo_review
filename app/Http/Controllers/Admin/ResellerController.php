@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiAllowancePackage;
 use App\Models\Order;
 use App\Models\PhysicalProduct;
 use App\Models\Reseller;
@@ -39,7 +38,7 @@ class ResellerController extends Controller
     {
         return [
             'plan' => SubscriptionPlan::where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'regular_price', 'offer_price']),
-            'ai_package' => AiAllowancePackage::where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'price']),
+            // AI generation packages: no reseller discount (removed from the reseller form, 21 Dec 2026).
             'whatsapp_package' => \App\Models\WhatsappPackage::onSale()->get(['id', 'name', 'price']),
             'physical_product' => PhysicalProduct::where('is_available', true)->get(['id', 'name', 'regular_price', 'offer_price']),
         ];

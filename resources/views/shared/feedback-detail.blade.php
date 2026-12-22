@@ -15,7 +15,7 @@
                 @if ($waClient = $session->whatsappClientName())
                     <p class="mt-1 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800 ring-1 ring-emerald-200">
                         <span>💬 From WhatsApp review link</span><span>·</span><span>Client: <strong>{{ $waClient }}</strong></span>
-                        @if ($session->whatsappMessage?->client?->mobile)<span class="text-emerald-700">{{ \App\Services\Whatsapp\WhatsappCloud::international($session->whatsappMessage->client->mobile) }}</span>@endif
+                        @if ($session->whatsappMessage?->client?->mobile)<span class="text-emerald-700">{{ $session->whatsappMessage->client->internationalMobile() }}</span>@endif
                     </p>
                 @endif
                 <div class="muted">@if ($session->customer_name)<span class="font-medium text-slate-700">{{ $session->customer_name }}</span> · @endif{{ $session->campaign->name }} · {{ $session->completed_at?->format('d M Y, h:i A') }}@if ($session->productService) · {{ $session->productService->name }}@endif · {{ strtoupper($session->language) }}</div>

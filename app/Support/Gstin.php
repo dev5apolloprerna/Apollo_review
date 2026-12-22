@@ -54,4 +54,10 @@ final class Gstin
     ];
 
     public const UNION_TERRITORIES_WITHOUT_LEGISLATURE = ['04', '26', '31', '35', '38'];
+
+    /** Name of a place-of-supply code; 96 = a customer outside India ("Other Country", GST portal code). */
+    public static function placeName(?string $code): string
+    {
+        return self::STATES[(string) $code] ?? ((string) $code === '96' ? 'Other Country' : '');
+    }
 }

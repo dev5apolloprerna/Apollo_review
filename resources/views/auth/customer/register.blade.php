@@ -173,36 +173,68 @@
             Mobile number
         </label>
 
-        <div class="mr-input-wrap">
+        {{-- Country code (India +91 by default) + mobile number. Stored as users.country_code + users.mobile. --}}
+        <div style="display:flex;gap:8px">
 
-            <svg class="mr-input-icon"
-                 viewBox="0 0 24 24"
-                 fill="none"
-                 stroke="currentColor"
-                 stroke-width="1.7"
-                 stroke-linecap="round"
-                 stroke-linejoin="round"
-                 aria-hidden="true">
+            {{-- Compact "+91" button; the native dropdown on top of it opens the full list (country names). --}}
+            <div class="mr-cc{{ $errors->has('country_code') ? ' is-invalid' : '' }}">
+                <span class="mr-cc-label" aria-hidden="true">+{{ \App\Support\Mobile::code(old('country_code')) }}</span>
+                <svg class="mr-cc-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                @include('shared.country-code-select', [
+                    'selected' => old('country_code'), 'id' => 'country_code', 'label' => 'Country code', 'class' => 'mr-cc-native',
+                    'onchange' => "this.parentNode.querySelector('.mr-cc-label').textContent = '+' + this.value",
+                ])
+            </div>
 
-                <rect x="7" y="2" width="10" height="20" rx="2"/>
-                <path d="M11 18h2"/>
+            <div class="mr-input-wrap" style="flex:1;min-width:0">
 
-            </svg>
+                <svg class="mr-input-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
 
-            <input
-                id="mobile"
-                name="mobile"
-                type="tel"
-                inputmode="numeric"
-                maxlength="10"
-                value="{{ old('mobile') }}"
-                placeholder="Enter 10-digit mobile number"
-                required
-                autocomplete="tel"
-                class="mr-input @error('mobile') is-invalid @enderror"
-            >
+                    <rect x="7" y="2" width="10" height="20" rx="2"/>
+                    <path d="M11 18h2"/>
+
+                </svg>
+
+                <input
+                    id="mobile"
+                    name="mobile"
+                    type="tel"
+                    inputmode="numeric"
+                    maxlength="16"
+                    pattern="[0-9]{10}"
+                    title="Enter a 10-digit mobile number"
+                    {{-- Digits only, 10 at most: a pasted "+91 98765 43210" or "098765 43210" becomes 9876543210. --}}
+                    oninput="var d = this.value.replace(/\D/g, ''), cc = (document.getElementById('country_code') || {}).value || '91'; if (d.length > 10 && d.indexOf(cc) === 0) d = d.slice(cc.length); if (d.length > 10 && d[0] === '0') d = d.replace(/^0+/, ''); this.value = d.slice(0, 10)"
+                    value="{{ old('mobile') }}"
+                    placeholder="10-digit number"
+                    required
+                    autocomplete="tel-national"
+                    class="mr-input @error('mobile') is-invalid @enderror"
+                >
+
+            </div>
 
         </div>
+
+        <style>
+            .mr-cc { position: relative; flex: 0 0 84px; height: 50px; display: flex; align-items: center; gap: 4px; padding: 0 10px 0 14px; background: #FFFDFC; border: 1px solid #E5D2CF; border-radius: 10px; font-size: 14px; font-weight: 600; color: #4A1D2F; }
+            .mr-cc.is-invalid { border-color: #B91C1C; }
+            .mr-cc:focus-within { border-color: #682D43; box-shadow: 0 0 0 3px #682D431A; }
+            .mr-cc-label { flex: 1; }
+            .mr-cc-caret { width: 14px; height: 14px; color: #947F85; }
+            .mr-cc-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
+        </style>
+
+        @error('country_code')
+            <p class="mr-field-error">{{ $message }}</p>
+        @enderror
 
         @error('mobile')
             <p class="mr-field-error">{{ $message }}</p>
@@ -257,7 +289,7 @@
 
     <div class="grid gap-4 sm:grid-cols-2">
 
-        <div class="mr-field">
+        <div class="mr-field" data-gst-field>
             <label for="gstin">GST number <span style="font-weight:400;opacity:.7">(optional)</span></label>
             <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
                 <input id="gstin" name="gstin" type="text" value="{{ old('gstin') }}" placeholder="15-character GSTIN" maxlength="15" autocomplete="off" oninput="this.value = this.value.toUpperCase()" class="mr-input @error('gstin') is-invalid @enderror">
@@ -280,13 +312,15 @@
     <div class="grid gap-4 sm:grid-cols-2">
 
         <div class="mr-field">
-            <label for="state">State <span style="font-weight:400;opacity:.7">(optional)</span></label>
-            <div class="mr-input-wrap"><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            <label for="state">State / region <span style="font-weight:400;opacity:.7">(optional)</span></label>
+            <div class="mr-input-wrap" data-state-box><svg class="mr-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
                 <select id="state" name="state" autocomplete="address-level1" class="mr-input @error('state') is-invalid @enderror" style="width:100%;height:52px;padding:0 14px 0 42px;background:#FFFDFC;border:1px solid #E5D2CF;border-radius:10px;font-size:14px">
                     <option value="">Select state</option>
                     @foreach ($states as $s)<option value="{{ $s }}" @selected(old('state') === $s)>{{ $s }}</option>@endforeach
                 </select>
             </div>
+            {{-- Outside India: the state is typed (shown instead of the list by shared/location-toggle). --}}
+            <input id="state_text" name="state" type="text" value="{{ old('state') }}" placeholder="State / province / region" maxlength="100" disabled style="display:none !important" class="mr-input @error('state') is-invalid @enderror">
             @error('state')<p class="mr-field-error">{{ $message }}</p>@enderror
         </div>
 
@@ -565,4 +599,5 @@
 
 </p>
 
+@include('shared.location-toggle')
 @endsection

@@ -69,5 +69,5 @@
     @include('shared.stat', ['label' => 'Wallet', 'value' => inr($wallet)])
 </div>
 <h2 class="h2 mb-3 mt-8">Customers</h2>
-@include('shared.table', ['rows' => $customers, 'columns' => ['Business' => fn ($a) => $a->name, 'Owner' => fn ($a) => $a->owner?->email, 'Mobile' => fn ($a) => $a->owner?->mobile, 'Status' => fn ($a) => badge($a->status)], 'link' => fn ($a) => route('admin.customers.show', $a)])
+@include('shared.table', ['rows' => $customers, 'columns' => ['Business' => fn ($a) => $a->name, 'Owner' => fn ($a) => $a->owner?->email, 'Mobile' => fn ($a) => $a->owner?->displayMobile(), 'Status' => fn ($a) => badge($a->status)], 'link' => fn ($a) => route('admin.customers.show', $a)])
 @endsection

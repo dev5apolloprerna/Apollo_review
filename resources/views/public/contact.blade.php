@@ -7,7 +7,7 @@
         @if (! empty($content['body_html']))<div class="prose mt-4">{!! $content['body_html'] !!}</div>@endif
         <dl class="mt-6 space-y-2 text-sm">
             <div><dt class="font-semibold">Company</dt><dd>{{ $site['company'] ?? 'Apollo Infotech' }}, {{ $site['address'] ?? 'Gujarat, India' }}</dd></div>
-            @if (! empty($site['support_email']))<div><dt class="font-semibold">Email</dt><dd>{{ $site['support_email'] }}</dd></div>@endif
+            @if (! empty($site['support_email']) && $site['support_email'] !== 'support@example.com')<div><dt class="font-semibold">Email</dt><dd>{{ $site['support_email'] }}</dd></div>@endif
             @if (! empty($site['support_phone']))<div><dt class="font-semibold">Phone</dt><dd>{{ $site['support_phone'] }}</dd></div>@endif
         </dl>
     </div>

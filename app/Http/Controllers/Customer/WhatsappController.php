@@ -19,12 +19,14 @@ class WhatsappController extends Controller
         $this->own($profile);
         $data = $request->validateWithBag('whatsapp', [
             'client_name' => 'required|string|max:60',
-            'mobile' => ['required', 'string', 'max:20', fn ($a, $v, $fail) => preg_match('/^[6-9]\d{9}$/', (string) Mobile::normalize($v)) ? null : $fail('Enter a valid 10-digit Indian mobile number.')],
+            'country_code' => Mobile::codeRule(),
+            'mobile' => ['required', 'string', 'max:20', fn ($a, $v, $fail) => Mobile::isValid(Mobile::normalize($v, $request->input('country_code')), $request->input('country_code')) ? null : $fail(Mobile::invalidMessage($request->input('country_code')))],
             'review_type' => 'required|in:'.implode(',', array_keys(WhatsappMessage::TYPES)),
             'consent' => 'accepted',
         ], ['consent.accepted' => 'Please confirm that the client agreed to get this message.']);
 
-        $message = $service->send($profile, $request->user('web'), trim($data['client_name']), Mobile::normalize($data['mobile']), $data['review_type']);
+        $cc = Mobile::code($data['country_code'] ?? null);
+        $message = $service->send($profile, $request->user('web'), trim($data['client_name']), Mobile::normalize($data['mobile'], $cc), $data['review_type'], $cc);
 
         return $this->result($message, $data['client_name']);
     }
@@ -46,7 +48,7 @@ class WhatsappController extends Controller
             return $fail('The business of the last message no longer exists. Use “Share review link” and choose a business.');
         }
 
-        return $this->result($service->send($profile, $request->user('web'), $client->name, $client->mobile, $last->review_type), $client->name);
+        return $this->result($service->send($profile, $request->user('web'), $client->name, $client->mobile, $last->review_type, $client->country_code), $client->name);
     }
 
     private function result(WhatsappMessage $message, string $name)

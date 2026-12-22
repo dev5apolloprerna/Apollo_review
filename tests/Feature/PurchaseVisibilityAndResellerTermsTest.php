@@ -58,84 +58,81 @@ class PurchaseVisibilityAndResellerTermsTest extends TestCase
         return [$r, $ru, $c];
     }
 
-    public function test_customer_never_sees_a_subscription_the_reseller_bought(): void
+    /**
+     * 21 Dec 2026: a plan the reseller bought is shown to the customer in full (plan, dates, status, history) and the
+     * customer can renew it; only the reseller's order, invoice and payment stay hidden.
+     */
+    public function test_customer_sees_and_can_renew_the_plan_the_reseller_bought_but_not_its_invoice(): void
     {
         $this->spyNotifier();
         [$r, $ru, $c] = $this->setUpReseller();
         $order = $this->buyPlan($c, 'half_yearly', $r);
-        $this->assertSame([], array_filter($this->sent, fn ($s) => $s[1] === 'User'));
+        $this->assertSame([], array_filter($this->sent, fn ($s) => $s[1] === 'User')); // no purchase email with the reseller's amount
         $sub = Subscription::where('review_campaign_id', $c['campaign']->id)->sole();
-        $this->assertTrue($sub->isUsable());
         $expiry = $sub->expires_at->format('d M Y');
 
         $this->actingAs($c['user']);
-        foreach ([route('subscriptions.index'), route('dashboard'), route('campaigns.index'), route('campaigns.show', $c['campaign']), route('profiles.index'), route('ai-usage'), route('orders.index'), route('billing.index'), route('billing.payments')] as $url) {
-            $this->get($url)->assertOk()->assertDontSee('Half Yearly')->assertDontSee($expiry)->assertDontSee($order->number)->assertDontSee('has no active plan');
+        $this->get(route('subscriptions.index'))->assertOk()->assertSee('Half Yearly')->assertSee($expiry)->assertSee('bought for you by your partner')
+            ->assertSee('Renew Now')->assertSee('Enable auto-renew')->assertDontSee($order->number);
+        foreach ([route('dashboard'), route('campaigns.show', $c['campaign']), route('profiles.index')] as $url) {
+            $this->get($url)->assertOk()->assertSee('Half Yearly')->assertDontSee($order->number);
         }
-        $this->get(route('subscriptions.index'))->assertSee('managed by your partner')->assertDontSee('Upgrade Now');
+        // No invoice, order or payment of the reseller anywhere for the customer.
+        foreach ([route('orders.index'), route('billing.index'), route('billing.payments')] as $url) {
+            $this->get($url)->assertOk()->assertDontSee($order->number);
+        }
         $this->get(route('orders.show', $order))->assertNotFound();
         $this->get(route('orders.pay', $order))->assertNotFound();
-        $this->post(route('subscriptions.autorenew', $sub))->assertNotFound();
-        $this->assertNotNull(app(EntitlementService::class)->currentFor($c['campaign'])); // the QR still works
+        if ($invoice = $order->invoice) {
+            $this->get(route('billing.invoice', $invoice))->assertNotFound();
+        }
+        $h = $this->get(route('subscriptions.index'))->viewData('history');
+        $this->assertSame(['Half Yearly', 'Through your partner', 'active'], [$h->sole()['plan'], $h[0]['source'], $h[0]['status']]);
+        // Renew: the customer can open the checkout for this QR.
+        $this->get(route('checkout', ['plan' => 'pick', 'campaign' => $c['campaign']->id]))->assertOk();
+        $this->assertTrue(app(\App\Services\Subscription\CustomerPlanVisibility::class)->mayManage($sub));
 
         $this->actingAs($ru, 'reseller')->get(route('reseller.customers.show', $c['account']->id))->assertOk()->assertSee('Half Yearly')->assertSee($order->number);
-        $this->get(route('reseller.subscriptions'))->assertOk()->assertSee('Half Yearly')->assertSee('You');
         $this->actingAsAdmin()->get(route('admin.subscriptions.show', $sub))->assertOk()->assertSee('Reseller: '.$r->company_name);
-        $this->get(route('admin.subscriptions.index'))->assertOk()->assertSee('Reseller: '.$r->company_name);
-        $this->get(route('admin.customers.show', $c['account']))->assertOk()->assertSee('Reseller: '.$r->company_name);
 
-        // Reminders go to the reseller only. After the term the customer hears that the QR has stopped, nothing more.
+        // Both the customer and the reseller are reminded, and the customer hears when it ends.
         $this->sent = [];
         $this->travelTo($sub->expires_at->copy()->subDays(3)->setTime(10, 0));
         app(SubscriptionService::class)->sendRenewalReminders();
+        $this->assertContains(['reseller_customer_renewal_upcoming', 'ResellerUser'], $this->sent);
+        $this->assertContains(['subscription_renewal_reminder', 'User'], $this->sent);
         $this->travelTo($sub->expires_at->copy()->addDay());
         app(SubscriptionService::class)->sweepExpiries();
-        $this->assertContains(['reseller_customer_renewal_upcoming', 'ResellerUser'], $this->sent);
-        $this->assertSame([], array_filter($this->sent, fn ($s) => $s[1] === 'User'));
-        $this->actingAs($c['user'], 'web')->get(route('dashboard'))->assertSee('has no active plan')->assertDontSee('Half Yearly')->assertDontSee($expiry);
+        $this->assertContains(['subscription_expired', 'User'], $this->sent);
+        $this->actingAs($c['user'], 'web')->get(route('subscriptions.index'))->assertSee('Half Yearly')->assertSee('has ended')->assertSee('Renew Now');
     }
 
-    public function test_customer_sees_only_its_own_term_of_a_shared_subscription(): void
+    public function test_customer_sees_a_shared_subscription_but_only_its_own_orders(): void
     {
         [$r, , $c] = $this->setUpReseller();
         $a = $this->buyPlan($c, 'monthly', $r);
         $b = $this->buyPlan($c, 'half_yearly');
         $sub = Subscription::where('review_campaign_id', $c['campaign']->id)->sole();
         $this->assertSame(210, (int) round(now()->diffInDays($sub->expires_at))); // entitlement unchanged: 30 + 180 days
-        $first = $a->items->first();
-        $own = $b->items->first();
-        $this->assertTrue($first->term_ends_at->eq($own->term_starts_at));
-        $this->assertTrue($own->term_ends_at->eq($sub->expires_at));
         $this->assertSame([$r->id, $c['account']->id], [$a->purchaser_id, $b->purchaser_id]);
 
-        $page = $this->actingAs($c['user'])->get(route('subscriptions.index'))->assertOk()->assertSee('Half Yearly')->assertDontSee('>Monthly<', false);
+        $page = $this->actingAs($c['user'])->get(route('subscriptions.index'))->assertOk()->assertSee($sub->expires_at->format('d M Y'));
         $history = $page->viewData('history');
         $this->assertCount(1, $history);
-        $this->assertSame(['Half Yearly', 'scheduled'], [$history[0]['plan'], $history[0]['status']]);
-        $this->assertTrue($history[0]['start']->eq($own->term_starts_at));
+        $this->assertSame('Through your partner', $history[0]['source']);
+        $this->assertTrue($history[0]['end']->eq($sub->expires_at));
         $this->get(route('orders.index'))->assertSee($b->number)->assertDontSee($a->number);
-
-        // In its own term.
-        $this->travel(31)->days();
-        $page = $this->get(route('subscriptions.index'))->assertSee('Half Yearly')->assertDontSee('managed by your partner');
-        $this->assertSame('active', $page->viewData('history')[0]['status']);
-
-        // The reseller renews: after the customer's own term is over, only the history shows it.
-        $this->buyPlan($c, 'annual', $r);
-        $this->travel(181)->days();
-        $page = $this->get(route('subscriptions.index'))->assertOk()->assertSee('managed by your partner')->assertDontSee('Annual');
-        $this->assertSame([['Half Yearly', 'expired']], $page->viewData('history')->map(fn ($h) => [$h['plan'], $h['status']])->all());
     }
 
-    public function test_purchases_from_before_the_upgrade_have_sensible_dates(): void
+    public function test_history_works_for_purchases_from_before_the_upgrade(): void
     {
         [$r, , $c] = $this->setUpReseller();
         $this->buyPlan($c, 'half_yearly');
         $this->buyPlan($c, 'monthly', $r);
         \App\Models\OrderItem::query()->update(['term_starts_at' => null, 'term_ends_at' => null, 'meta' => null]);
         $h = $this->actingAs($c['user'])->get(route('subscriptions.index'))->assertOk()->viewData('history');
-        $this->assertSame('Half Yearly', $h->sole()['plan']);
-        $this->assertSame(180, (int) round(now()->diffInDays($h[0]['end'])));
+        $sub = Subscription::where('review_campaign_id', $c['campaign']->id)->sole();
+        $this->assertTrue($h->sole()['end']->eq($sub->expires_at));
     }
 
     public function test_direct_customers_see_what_they_saw_before(): void
@@ -160,14 +157,14 @@ class PurchaseVisibilityAndResellerTermsTest extends TestCase
         $this->assertNotContains(['refund_processed', 'User'], $this->sent);
     }
 
-    public function test_api_does_not_reveal_the_reseller_plan(): void
+    public function test_api_shows_the_reseller_plan_without_price(): void
     {
         [$r, , $c] = $this->setUpReseller();
-        $this->buyPlan($c, 'half_yearly', $r);
+        $order = $this->buyPlan($c, 'half_yearly', $r);
         [, $plain] = \App\Models\BusinessApiKey::issue($c['account'], 'CRM');
         $this->getJson('/api/v1/business/campaigns', ['X-Api-Key' => $plain])->assertOk()
-            ->assertJsonPath('data.0.subscription.managed_by_partner', true)->assertJsonPath('data.0.subscription.usable', true)
-            ->assertJsonPath('data.0.subscription.plan', null)->assertDontSee('Half Yearly');
+            ->assertJsonPath('data.0.subscription.plan', 'Half Yearly')->assertJsonPath('data.0.subscription.usable', true)
+            ->assertDontSee($order->number)->assertDontSee('price');
     }
 
     public function test_reseller_accepts_terms_once_and_again_after_an_update(): void

@@ -69,7 +69,7 @@ class Resources
                 'delete_blocked' => fn ($row) => $row->isOrdered() ? 'This package has already been ordered, so it cannot be deleted. Switch off “Active” instead.' : null,
                 'columns' => ['name', 'messages', 'price', 'validity_days', 'is_active', 'reseller_eligible'], 'fields' => [
                     'name' => ['text', 'Package name', 'required|string|max:120'], 'messages' => ['int', 'Number of WhatsApp messages', 'required|integer|min:1|max:10000000'],
-                    'price' => ['money', 'Price (₹, GST-inclusive)', 'required'], 'validity_days' => ['int', 'Validity (days from purchase)', 'required|integer|min:1|max:3650'],
+                    'price' => ['money', 'Price (₹, GST-inclusive)', 'required'], 'validity_days' => ['int', 'Validity (days from purchase; 0 = never expires)', 'required|integer|min:0|max:3650'],
                     'description' => ['textarea', 'Description', 'nullable|string|max:1000'], 'is_active' => ['bool', 'Active (businesses can buy it)', ''],
                     'reseller_eligible' => ['bool', 'Resellers can buy it for their customers', ''], 'sort_order' => ['int', 'Sort order', 'required|integer|min:0'],
                 ]],

@@ -29,7 +29,7 @@ class WhatsappController extends Controller
                 'Date' => fn ($p) => $p->created_at->format('d M Y'), 'Business' => fn ($p) => $p->businessAccount?->name, 'Package' => fn ($p) => $p->package_name,
                 'Purchased by' => fn ($p) => $p->purchaser_type === 'reseller' ? 'Reseller: '.$p->reseller?->company_name : 'Customer',
                 'Messages' => fn ($p) => number_format($p->messages_total), 'Used' => fn ($p) => number_format($p->messages_used), 'Available' => fn ($p) => $p->displayStatus() === 'active' ? number_format($p->remaining()) : '0',
-                'Amount' => fn ($p) => inr($p->amount_paid), 'Transaction ID' => fn ($p) => $p->payment?->gateway_payment_id ?? ($p->order?->payment_method === 'wallet' ? 'Wallet' : '—'), 'Expires' => fn ($p) => $p->expires_at->format('d M Y'), 'Status' => fn ($p) => badge($p->displayStatus()),
+                'Amount' => fn ($p) => inr($p->amount_paid), 'Transaction ID' => fn ($p) => $p->payment?->gateway_payment_id ?? ($p->order?->payment_method === 'wallet' ? 'Wallet' : '—'), 'Expires' => fn ($p) => $p->expiryLabel(), 'Status' => fn ($p) => badge($p->displayStatus()),
             ],
             'link' => fn ($p) => route('admin.customers.show', $p->business_account_id),
         ]);
@@ -37,15 +37,20 @@ class WhatsappController extends Controller
 
     public function index(Request $request, WhatsappCloud $whatsapp)
     {
+        // The page shows only the client list. The Meta connection check (template, number health) is no longer
+        // at the top and runs only when asked for (?check=1), so the list opens without calling Meta.
+        $check = $request->boolean('check');
         $template = $problem = null;
-        try {
-            $template = $whatsapp->template();
-            WhatsappCloud::components($template, ['customer_name' => 'Test', 'business_name' => 'Test', 'review_link' => url('/w/test')]);
-        } catch (WhatsappException $e) {
-            $problem = $e->getMessage();
+        if ($check) {
+            try {
+                $template = $whatsapp->template();
+                WhatsappCloud::components($template, ['customer_name' => 'Test', 'business_name' => 'Test', 'review_link' => url('/w/test')]);
+            } catch (WhatsappException $e) {
+                $problem = $e->getMessage();
+            }
         }
         $health = $healthProblem = null;
-        if ($whatsapp->isConfigured()) {
+        if ($check && $whatsapp->isConfigured()) {
             try {
                 $health = $whatsapp->health();
             } catch (WhatsappException $e) {
@@ -57,7 +62,7 @@ class WhatsappController extends Controller
         $search = trim((string) $request->query('q'));
 
         return view('admin.whatsapp', [
-            'template' => $template, 'problem' => $problem, 'health' => $health, 'healthProblem' => $healthProblem, 'reports' => $reports,
+            'check' => $check, 'template' => $template, 'problem' => $problem, 'health' => $health, 'healthProblem' => $healthProblem, 'reports' => $reports,
             'messages' => WhatsappMessage::with('client.businessAccount', 'profile')
                 ->when($search !== '', fn ($q) => $q->whereHas('client', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('mobile', 'like', "%{$search}%")))
                 ->latest('id')->paginate(40)->withQueryString(),

@@ -22,7 +22,7 @@
     <td class="r"><h1>{{ $title }}</h1>
         <div class="mt">Invoice No: <span class="b">{{ $invoice->number }}</span><br>Date: {{ $invoice->issued_at->format('d-m-Y') }}<br>
         Financial year: 20{{ substr($invoice->financial_year, 0, 2) }}-{{ substr($invoice->financial_year, 2) }}<br>Order: {{ $p['order_number'] ?? $invoice->order_id }}<br>
-        @if ($gst)Place of supply: {{ $states[$invoice->place_of_supply] ?? '' }} ({{ $invoice->place_of_supply }})<br>Reverse charge: {{ $invoice->reverse_charge ? 'Yes' : 'No' }}@endif</div>
+        @if ($gst)Place of supply: {{ \App\Support\Gstin::placeName($invoice->place_of_supply) }} ({{ $invoice->place_of_supply }})<br>Reverse charge: {{ $invoice->reverse_charge ? 'Yes' : 'No' }}@endif</div>
         @if ($invoice->irn)<div class="small mt">IRN: {{ $invoice->irn }}<br>Ack No: {{ $invoice->ack_no }} · {{ $invoice->ack_date?->format('d-m-Y') }}</div>@endif
     </td>
 </tr></table>
@@ -30,7 +30,7 @@
 
 <table class="mt"><tr>
     <td class="box" style="width:50%"><span class="b">Bill to</span><br>{{ $r['legal_name'] ?? '' }}@if (! empty($r['contact_name']))<br>Attn: {{ $r['contact_name'] }}@endif<br>{{ $r['address'] ?? '' }}, {{ $r['city'] ?? '' }} {{ $r['pin_code'] ?? '' }}<br>
-        State: {{ $r['state'] ?? '' }} ({{ $r['state_code'] ?? '' }})@if ($gst || ! empty($r['gstin']))<br>GSTIN: {{ $r['gstin'] ?: 'Unregistered' }}@endif
+        State: {{ $r['state'] ?? '' }} ({{ $r['state_code'] ?? '' }})@if (! empty($r['country']) && ! \App\Support\Location::isIndia($r['country'])), {{ $r['country'] }}@endif @if (! empty($r['gstin']) || ($gst && empty($s['customer_gstin_only_if_given'])))<br>GSTIN: {{ $r['gstin'] ?: 'Unregistered' }}@endif
         @if (! empty($r['email']) || ! empty($r['mobile']))<br><span class="small">{{ $r['email'] ?? '' }}{{ ! empty($r['email']) && ! empty($r['mobile']) ? ' · ' : '' }}{{ $r['mobile'] ?? '' }}</span>@endif</td>
     <td class="box"><span class="b">Ship to</span><br>@if ($ship){{ $ship['name'] ?? '' }}<br>{{ $ship['address'] ?? '' }}, {{ $ship['city'] ?? '' }} {{ $ship['pin_code'] ?? '' }}<br>State: {{ $ship['state'] ?? '' }} ({{ $ship['state_code'] ?? '' }})@else Same as billing / online service @endif</td>
 </tr></table>

@@ -31,4 +31,16 @@ class WhatsappPackage extends Model
     {
         return OrderItem::where('item_type', 'whatsapp_package')->where('item_id', $this->id)->exists() || $this->purchases()->exists();
     }
+
+    /** Validity 0 = the messages never expire (21 Dec 2026). */
+    public function neverExpires(): bool
+    {
+        return (int) $this->validity_days <= 0;
+    }
+
+    /** "valid 365 days" / "no expiry" for screens and invoice lines. */
+    public function validityLabel(): string
+    {
+        return $this->neverExpires() ? 'no expiry' : 'valid '.$this->validity_days.' days';
+    }
 }

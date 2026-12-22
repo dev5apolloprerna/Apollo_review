@@ -11,22 +11,22 @@
         profile: @js((string) ($reopen ? old('share_profile') : $firstProfile?->id)),
         name: @js($reopen ? (string) old('client_name') : ''),
         mobile: @js($reopen ? (string) old('mobile') : ''),
-        openFor(d) { if (d && d.profile) this.profile = String(d.profile); this.name = (d && d.name) || ''; this.mobile = (d && d.mobile) || ''; this.$refs.share.showModal(); },
+        cc: @js($reopen ? \App\Support\Mobile::code(old('country_code')) : \App\Support\Mobile::DEFAULT_COUNTRY),
+        openFor(d) { if (d && d.profile) this.profile = String(d.profile); this.name = (d && d.name) || ''; this.mobile = (d && d.mobile) || ''; this.cc = (d && d.cc) || @js(\App\Support\Mobile::DEFAULT_COUNTRY); this.$refs.share.showModal(); },
     }" @share-link.window="openFor($event.detail)" @if ($reopen) x-init="$nextTick(() => $refs.share.showModal())" @endif>
 
-<div class="mb-2 flex flex-wrap items-center justify-between gap-3"><h1 class="h1">WhatsApp clients</h1>
+{{-- Only the client list: no heading, balance line or summary card above it (21 Dec 2026). The balance is on WhatsApp Message Plans. --}}
+@if ($waBag->any() && ! $reopen)<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{{ $waBag->first() }}</div>@endif
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <form class="flex w-full max-w-md gap-2"><input name="q" value="{{ request('q') }}" class="input" placeholder="Name or mobile" aria-label="Search clients"><button class="btn-secondary">Search</button></form>
     @if ($summary['can_send'] && $profiles->isNotEmpty())
         <button type="button" class="btn-primary" @click="openFor({ profile })">Share review link</button>
     @elseif ($profiles->isNotEmpty())
         <button type="button" disabled class="btn-primary" title="{{ \App\Services\Whatsapp\WhatsappCredits::EMPTY_MESSAGE }}">Share review link</button>
     @endif
 </div>
-<p class="muted mb-4">Clients you sent a review link to. <a class="text-brand-700 underline" href="{{ route('whatsapp.usage') }}">{{ $summary['partner'] ? 'Message usage' : number_format($summary['available']).' messages available' }}</a></p>
-@unless ($summary['can_send'])@include('shared.whatsapp-empty')@endunless
-@if ($waBag->any() && ! $reopen)<div class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{{ $waBag->first() }}</div>@endif
-<form class="mb-4 flex max-w-md gap-2"><input name="q" value="{{ request('q') }}" class="input" placeholder="Name or mobile"><button class="btn-secondary">Search</button></form>
 @include('shared.table', ['rows' => $clients, 'columns' => [
-    'Client' => fn ($c) => $c->name, 'Mobile' => fn ($c) => \App\Services\Whatsapp\WhatsappCloud::international($c->mobile), 'Business' => fn ($c) => $c->latestMessage?->profile?->name ?? '—',
+    'Client' => fn ($c) => $c->name, 'Mobile' => fn ($c) => $c->internationalMobile(), 'Business' => fn ($c) => $c->latestMessage?->profile?->name ?? '—',
     'Review type' => fn ($c) => \App\Models\WhatsappMessage::TYPES[$c->latestMessage?->review_type] ?? '—',
     'Link opened' => fn ($c) => $c->latestMessage?->opened_at ? 'Yes' : 'No',
     // WhatsApp review tracking (GUID): "submitted" only after the client actually submitted the review from the link.

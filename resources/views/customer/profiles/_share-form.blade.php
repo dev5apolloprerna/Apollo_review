@@ -21,7 +21,13 @@
     @if ($mine && $bag->has('whatsapp'))<p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{{ $bag->first('whatsapp') }}</p>@endif
     <div><label class="label" for="cn-{{ $p->id }}{{ $bind ? '-c' : '' }}">Client name</label><input id="cn-{{ $p->id }}{{ $bind ? '-c' : '' }}" name="client_name" required maxlength="60" autocomplete="off" class="input" value="{{ $mine ? old('client_name') : '' }}" @if ($bind) x-model="name" @endif>
         @if ($mine && $bag->has('client_name'))<p class="mt-1 text-xs text-red-600">{{ $bag->first('client_name') }}</p>@endif</div>
-    <div><label class="label" for="cm-{{ $p->id }}{{ $bind ? '-c' : '' }}">WhatsApp number</label><input id="cm-{{ $p->id }}{{ $bind ? '-c' : '' }}" name="mobile" type="tel" required maxlength="16" autocomplete="off" class="input" placeholder="10-digit mobile" value="{{ $mine ? old('mobile') : '' }}" @if ($bind) x-model="mobile" @endif>
+    <div><label class="label" for="cm-{{ $p->id }}{{ $bind ? '-c' : '' }}">WhatsApp number</label>
+        {{-- Country code + number: the message goes to +<code><number>. India (+91) is selected by default. --}}
+        <div class="flex gap-2">
+            @include('shared.country-code-select', ['selected' => $mine ? old('country_code') : null, 'class' => 'input w-36 shrink-0', 'label' => 'WhatsApp country code'] + ($bind ? ['xModel' => 'cc'] : []))
+            <input id="cm-{{ $p->id }}{{ $bind ? '-c' : '' }}" name="mobile" type="tel" required maxlength="16" autocomplete="off" class="input min-w-0 flex-1" placeholder="Mobile number" value="{{ $mine ? old('mobile') : '' }}" @if ($bind) x-model="mobile" @endif>
+        </div>
+        @if ($mine && $bag->has('country_code'))<p class="mt-1 text-xs text-red-600">{{ $bag->first('country_code') }}</p>@endif
         @if ($mine && $bag->has('mobile'))<p class="mt-1 text-xs text-red-600">{{ $bag->first('mobile') }}</p>@endif</div>
     <fieldset class="space-y-2"><legend class="label">What should the link open?</legend>
         <label class="flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 ring-slate-200"><input type="radio" name="review_type" value="ai" class="mt-1" @checked($type === 'ai')>

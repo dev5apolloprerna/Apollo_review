@@ -1,6 +1,7 @@
-{{-- The QR runs on a plan the reseller bought. Only that fact is shown: no plan name, price, dates or history. $c: campaign --}}
-@if ($c->plan_managed)
+{{-- The current or last term of this QR was bought for the business by its reseller (partner). The plan details are
+     shown as usual and the business can renew it; only the reseller's invoice and price are not shown. $c: campaign --}}
+@if ($c->partner_bought ?? false)
     <p class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">{{ $c->plan_running
-        ? 'This QR is active. Its plan is managed by your partner, so you do not need to pay for it.'
-        : 'This QR has no active plan. Contact your partner, or buy a plan yourself.' }}</p>
+        ? 'This plan was bought for you by your partner. You can renew it yourself at any time.'
+        : 'This plan was bought for you by your partner and has ended. Renew it yourself, or contact your partner.' }}</p>
 @endif

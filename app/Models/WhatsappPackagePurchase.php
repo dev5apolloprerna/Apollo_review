@@ -43,7 +43,8 @@ class WhatsappPackagePurchase extends Model
     /** Paid for and not expired. May be used up. */
     public function scopeRunning(Builder $q): Builder
     {
-        return $q->where('status', 'active')->where('expires_at', '>', now());
+        // expires_at empty = a package without expiry (validity 0).
+        return $q->where('status', 'active')->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
     /** What the business itself bought. Packages a reseller bought for it are never shown to the business. */
@@ -67,9 +68,15 @@ class WhatsappPackagePurchase extends Model
     {
         return match (true) {
             $this->status === 'revoked' => 'refunded',
-            $this->expires_at->isPast() => 'expired',
+            $this->expires_at?->isPast() === true => 'expired',
             $this->remaining() === 0 => 'used_up',
             default => 'active',
         };
+    }
+
+    /** "21 Dec 2027", or "No expiry" for a package without expiry. */
+    public function expiryLabel(): string
+    {
+        return $this->expires_at ? $this->expires_at->format('d M Y') : 'No expiry';
     }
 }
