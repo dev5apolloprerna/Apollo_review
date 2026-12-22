@@ -12,6 +12,9 @@
     .legal ul, .legal ol { margin: 0 0 14px; padding-left: 22px; }
     .legal ul { list-style: disc; } .legal ol { list-style: decimal; }
     .legal li { margin: 5px 0; }
+    .legal table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: 15px; }
+    .legal th, .legal td { border: 1px solid #EADDD7 !important; padding: 8px 12px !important; text-align: left; vertical-align: top; }
+    .legal th { background: #F8F3EE !important; color: #4A1D2F; }
     .legal a { color: #7E3A55; text-decoration: underline; text-underline-offset: 2px; }
     .legal strong, .legal b { font-weight: 700; }
     .legal code { background: #F3E8DC; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
@@ -26,7 +29,8 @@
     <article class="legal">
         <h1>{{ $policy->title }}</h1>
         <div class="legal-meta">Version {{ $policy->currentVersion->version }} · Effective {{ $policy->currentVersion->effective_date->format('d M Y') }} · Last updated {{ $policy->currentVersion->created_at->format('d M Y') }}</div>
-        {!! $policy->currentVersion->content !!}
+        {{-- {{placeholders}} (company, email, trial days …) are filled from the current settings. --}}
+        {!! \App\Support\PolicyContent::render($policy->currentVersion->content) !!}
     </article>
 </div>
 @endsection

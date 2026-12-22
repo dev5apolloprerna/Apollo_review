@@ -124,6 +124,11 @@ class CustomerPaymentController extends Controller
         $d = $request->validate(['razorpay_payment_id' => 'required|string', 'razorpay_order_id' => 'required|string', 'razorpay_signature' => 'required|string']);
         $ok = $payments->handleCheckoutCallback($order, $d['razorpay_payment_id'], $d['razorpay_order_id'], $d['razorpay_signature']);
 
+        if ($order->items()->where('item_type', 'acrylic_stand')->exists()) {
+            return redirect()->route('reseller.sales', 'acrylic_stand')->with('status', $ok
+                ? 'Payment received ('.$order->number.'). The acrylic stand order is confirmed; Apollo will print and ship it.'
+                : 'Payment is being confirmed. The stand order is confirmed automatically as soon as it is verified.');
+        }
         if ($order->items()->where('item_type', 'whatsapp_package')->exists()) {
             return redirect()->route('reseller.customers.whatsapp', $order->business_account_id)->with('status', $ok
                 ? 'Payment received ('.$order->number.'). The WhatsApp messages were added to this customer.'

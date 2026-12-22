@@ -37,6 +37,15 @@ class PolicyDrafts
         ]);
     }
 
+    /**
+     * The draft as stored for publishing from 21 Dec 2026: with {{placeholders}} that App\Support\PolicyContent fills in
+     * every time the page is shown (dynamic company / contact details and settings).
+     */
+    public static function template(string $slug): string
+    {
+        return (string) file_get_contents(resource_path("policies/{$slug}.html"));
+    }
+
     public static function render(string $slug): string
     {
         $site = Page::where('key', 'site')->first()?->content ?? [];

@@ -70,11 +70,11 @@ class WhatsappCloud
      * @param  string|null  $reference  our own id; Meta repeats it in every delivery report of this message
      * @return array{id:string,held:bool} WhatsApp message id, and whether Meta is holding the message back for a quality check
      */
-    public function sendReviewRequest(string $mobile, array $values, ?string $reference = null): array
+    public function sendReviewRequest(string $mobile, array $values, ?string $reference = null, ?string $countryCode = null): array
     {
         $template = $this->template();
         $json = $this->call('post', config('whatsapp.meta.phone_number_id').'/messages', [
-            'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => self::international($mobile), 'type' => 'template',
+            'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => self::international($mobile, $countryCode), 'type' => 'template',
             'template' => ['name' => $template['name'], 'language' => ['code' => $template['language']], 'components' => self::components($template, $values)],
         ] + ($reference ? ['biz_opaque_callback_data' => $reference] : []));
 
@@ -84,10 +84,15 @@ class WhatsappCloud
         ];
     }
 
-    /** 9876543210 → +919876543210. Works the same for WhatsApp and WhatsApp Business recipients. */
-    public static function international(string $mobile): string
+    /**
+     * 9876543210 → +919876543210 (country code chosen with the number; without one, WHATSAPP_DEFAULT_COUNTRY_CODE / 91).
+     * Works the same for WhatsApp and WhatsApp Business recipients.
+     */
+    public static function international(string $mobile, ?string $countryCode = null): string
     {
-        return '+'.preg_replace('/\D+/', '', (string) config('whatsapp.default_country_code', '91')).$mobile;
+        $cc = preg_replace('/\D+/', '', (string) ($countryCode ?: config('whatsapp.default_country_code', '91')));
+
+        return '+'.$cc.$mobile;
     }
 
     /** Fill the template's own variables ({{1}} or {{customer_name}}) with the client, business and link. */

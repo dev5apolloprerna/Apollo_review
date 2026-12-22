@@ -20,7 +20,7 @@
             <h2 class="h2">{{ $p->name }}</h2>
             <div class="mt-2 text-2xl font-bold">{{ inr($p->price) }}</div>
             <p class="text-xs text-slate-500">{{ gst_enabled() ? 'Includes GST' : 'No GST charged' }}</p>
-            <ul class="mt-4 space-y-1 text-sm"><li><strong>{{ number_format($p->messages) }}</strong> WhatsApp messages</li><li>Valid for {{ $p->validity_days }} days</li></ul>
+            <ul class="mt-4 space-y-1 text-sm"><li><strong>{{ number_format($p->messages) }}</strong> WhatsApp messages</li><li>{{ $p->neverExpires() ? 'No expiry' : 'Valid for '.$p->validity_days.' days' }}</li></ul>
             @if ($p->description)<p class="muted mt-3 text-sm">{{ $p->description }}</p>@endif
             <div class="mt-auto pt-4"><a href="{{ route('checkout', ['whatsapp_package' => $p->id]) }}" class="btn-primary w-full">{{ $purchases->contains('whatsapp_package_id', $p->id) ? 'Renew' : 'Buy now' }}</a></div>
         </div>

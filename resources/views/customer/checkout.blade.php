@@ -93,7 +93,7 @@
                 <div class="flex justify-between border-t pt-2 text-lg font-bold"><dt>Total</dt><dd>{{ inr($preview['total_amount']) }}</dd></div>
             </dl>
             @if ($gstOn)
-                <p class="mt-2 text-xs text-slate-500">Place of supply: {{ \App\Support\Gstin::STATES[$preview['place_of_supply']] ?? $preview['place_of_supply'] }}. Prices include GST.</p>
+                <p class="mt-2 text-xs text-slate-500">Place of supply: {{ \App\Support\Gstin::placeName($preview['place_of_supply']) ?: $preview['place_of_supply'] }}. Prices include GST.</p>
             @endif
             <button class="btn-primary mt-4 w-full">Proceed to secure payment</button>
         @endif

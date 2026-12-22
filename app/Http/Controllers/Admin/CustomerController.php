@@ -14,12 +14,13 @@ use App\Services\Subscription\EntitlementService;
 use App\Services\Subscription\ExtensionService;
 use App\View\Cells;
 use Illuminate\Http\Request;
+use Illuminate\Support\HtmlString;
 
 class CustomerController extends Controller
 {
     public function index(Request $request)
     {
-        $q = BusinessAccount::with('owner', 'resellerAssignment.reseller')->withCount('campaigns')->latest();
+        $q = BusinessAccount::with(['owner', 'resellerAssignment.reseller', 'profiles' => fn ($p) => $p->select('id', 'business_account_id', 'name')->oldest()])->withCount('campaigns')->latest();
         if ($s = $request->query('q')) {
             $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhereHas('users', fn ($u) => $u->where('email', 'like', "%{$s}%")->orWhere('mobile', 'like', "%{$s}%")));
         }
@@ -135,29 +136,56 @@ class CustomerController extends Controller
         return back()->with('status', 'Complimentary subscription granted.');
     }
 
+    /** QR campaigns of all customers. ?account= / ?profile= narrow the list to one customer / one business profile. */
     public function campaigns(Request $request)
     {
         $q = ReviewCampaign::with('businessAccount', 'profile')->whereHas('businessAccount')->latest();
         if ($s = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('public_id', $s));
+            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('public_id', $s)
+                ->orWhereHas('businessAccount', fn ($a) => $a->where('name', 'like', "%{$s}%"))->orWhereHas('profile', fn ($p) => $p->where('name', 'like', "%{$s}%")));
         }
+        [$filter, $q] = $this->narrow($request, $q);
 
-        return view('admin.simple-table', ['title' => 'QR campaigns', 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
-            'Campaign' => fn ($c) => $c->name, 'Public ID' => fn ($c) => $c->public_id, 'Customer' => fn ($c) => $c->businessAccount->name,
-            'Profile' => fn ($c) => $c->profile ? Cells::business($c->profile, null, 28, $c->profile->trashed() ? '(deleted)' : null) : null, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
-        ], 'link' => fn ($c) => route('admin.customers.show', $c->business_account_id)]);
+        return view('admin.simple-table', ['title' => 'QR campaigns', 'filter' => $filter, 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
+            'Campaign' => fn ($c) => $c->name, 'Public ID' => fn ($c) => $c->public_id, 'Customer' => fn ($c) => $this->customerLink($c->businessAccount),
+            'Business profile' => fn ($c) => $c->profile ? Cells::business($c->profile, null, 28, $c->profile->trashed() ? '(deleted)' : null) : null, 'Status' => fn ($c) => label($c->status), 'Created' => fn ($c) => $c->created_at->format('d M Y'),
+        ], 'link' => fn ($c) => route('admin.customers.show', $c->business_account_id).'#campaigns']);
     }
 
+    /** Business profiles of all customers, with a link to each profile's QR campaigns. ?account= narrows to one customer. */
     public function profiles(Request $request)
     {
-        $q = BusinessProfile::with('businessAccount', 'industry')->whereHas('businessAccount')->latest();
+        $q = BusinessProfile::with('businessAccount', 'industry')->withCount('campaigns')->whereHas('businessAccount')->latest();
         if ($s = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('slug', 'like', "%{$s}%")->orWhere('city', 'like', "%{$s}%"));
+            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('slug', 'like', "%{$s}%")->orWhere('city', 'like', "%{$s}%")
+                ->orWhereHas('businessAccount', fn ($a) => $a->where('name', 'like', "%{$s}%")));
+        }
+        [$filter, $q] = $this->narrow($request, $q, false);
+
+        return view('admin.simple-table', ['title' => 'Business profiles', 'filter' => $filter, 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
+            'Profile' => fn ($p) => Cells::business($p, null, 30, $p->slug ? '/'.$p->slug : null), 'Customer' => fn ($p) => $this->customerLink($p->businessAccount), 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry,
+            'QR codes' => fn ($p) => $p->campaigns_count,
+            'City' => fn ($p) => $p->city, 'Language' => fn ($p) => $p->preferred_language, 'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
+        ], 'link' => fn ($p) => route('admin.customers.show', $p->business_account_id).'#profiles']);
+    }
+
+    /** Applies ?account= (and ?profile= for campaigns) and returns a "Showing …" note for the page. */
+    private function narrow(Request $request, $q, bool $byProfile = true): array
+    {
+        $filter = null;
+        if ($byProfile && ($id = $request->integer('profile')) && ($profile = BusinessProfile::withTrashed()->find($id))) {
+            $q->where('business_profile_id', $profile->id);
+            $filter = 'business profile “'.$profile->name.'”';
+        } elseif (($id = $request->integer('account')) && ($account = BusinessAccount::find($id))) {
+            $q->where('business_account_id', $account->id);
+            $filter = 'customer “'.$account->name.'”';
         }
 
-        return view('admin.simple-table', ['title' => 'Business profiles', 'rows' => $q->paginate(40)->withQueryString(), 'columns' => [
-            'Profile' => fn ($p) => Cells::business($p, null, 30, $p->slug ? '/'.$p->slug : null), 'Customer' => fn ($p) => $p->businessAccount->name, 'Industry' => fn ($p) => $p->industry?->name ?? $p->custom_industry,
-            'City' => fn ($p) => $p->city, 'Language' => fn ($p) => $p->preferred_language, 'Active' => fn ($p) => $p->is_active ? 'Yes' : 'No',
-        ], 'link' => fn ($p) => route('admin.customers.show', $p->business_account_id)]);
+        return [$filter, $q];
+    }
+
+    private function customerLink(?BusinessAccount $account): ?HtmlString
+    {
+        return $account ? new HtmlString('<a href="'.e(route('admin.customers.show', $account)).'" class="text-brand-700 hover:underline">'.e($account->name).'</a>') : null;
     }
 }

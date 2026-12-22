@@ -22,7 +22,7 @@
     <div>
         <a href="{{ route('reseller.customers.show', $account->id) }}" class="text-sm text-emerald-700">← {{ $account->name }}</a>
         <h1 class="h1 mt-1">Set up customer — {{ $account->name }}</h1>
-        <p class="muted">{{ $account->owner?->name }} · {{ $account->owner?->email }} · {{ $account->owner?->mobile }}</p>
+        <p class="muted">{{ $account->owner?->name }} · {{ $account->owner?->email }} · {{ $account->owner?->displayMobile() }}</p>
     </div>
     <a href="{{ route('reseller.customers.feedback', $account->id) }}" class="btn-secondary">⭐ All reviews & answers</a>
 </div>
@@ -67,16 +67,11 @@
             </select>
         </div>
         <div><label class="label">Other industry (if not in the list)</label><input name="custom_industry" class="input" value="{{ old('custom_industry', $profile->custom_industry) }}"></div>
-        <div><label class="label">Review page language</label>
-            <select name="preferred_language" class="input">
-                @foreach ($languages as $c => $n)
-                    <option value="{{ $c }}" @selected(old('preferred_language', $profile->preferred_language ?: 'en') === $c)>{{ $n }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="sm:col-span-2"><label class="label">Address</label><input name="address" class="input" value="{{ old('address', $profile->address) }}"></div>
+        {{-- English only for now (21 Dec 2026), same as the business's own form: shown read-only, always saved as English. --}}
+        <div><label class="label">Review page language</label><input type="hidden" name="preferred_language" value="en"><input class="input bg-slate-50 text-slate-500" value="English" readonly disabled aria-readonly="true" tabindex="-1">
+            <p class="help">Only English is available for now.</p></div>
+        {{-- Address and Website removed from the reseller business form (21 Dec 2026); saved values are kept. --}}
         <div><label class="label">Contact number</label><input name="contact_number" class="input" value="{{ old('contact_number', $profile->exists ? $profile->contact_number : $account->owner?->mobile) }}"></div>
-        <div><label class="label">Website</label><input name="website" class="input" value="{{ old('website', $profile->website) }}" placeholder="https://"></div>
         <div class="sm:col-span-2"><label class="label">Google review link</label><input name="google_review_url" required class="input" value="{{ old('google_review_url', $profile->google_review_url) }}" placeholder="https://g.page/r/XXXX/review">
             <p class="help">Google Business Profile → “Ask for reviews” → copy the link. 4–5★ customers are sent here.</p></div>
         <div><label class="label">Logo (optional)</label>

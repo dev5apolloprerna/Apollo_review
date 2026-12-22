@@ -8,7 +8,7 @@
     </div>
 </div>
 @include('shared.table', ['rows' => $customers, 'columns' => [
-    'Business' => fn ($a) => $a->name, 'Owner' => fn ($a) => $a->owner?->name, 'Mobile' => fn ($a) => $a->owner?->mobile, 'Email' => fn ($a) => $a->owner?->email,
+    'Business' => fn ($a) => $a->name, 'Owner' => fn ($a) => $a->owner?->name, 'Mobile' => fn ($a) => $a->owner?->displayMobile(), 'Email' => fn ($a) => $a->owner?->email,
     'Status' => fn ($a) => badge($a->status), 'Access' => fn ($a) => $a->reseller_access_allowed ? 'Granted' : 'Revoked by customer',
 ], 'link' => fn ($a) => route('reseller.customers.show', $a->id), 'empty' => 'No customers yet — share your referral link or add a customer.'])
 @endsection

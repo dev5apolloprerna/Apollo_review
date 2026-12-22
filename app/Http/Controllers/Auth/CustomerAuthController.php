@@ -93,35 +93,33 @@ class CustomerAuthController extends Controller
     {
         abort_if(Setting::bool('google.customer_access'), 405);
         // Same canonical format as reseller-added customers, so "+91 98…" and "98…" count as the same number.
-        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower(trim((string) $request->input('email'))),
+        // Country code from the dropdown (India +91 by default); the number is saved without it.
+        $cc = Mobile::code($request->input('country_code'));
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile'), $cc), 'email' => strtolower(trim((string) $request->input('email'))),
             'gstin' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('gstin'))) ?: null]);
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'business_name' => 'required|string|max:160',
             'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190|unique:users,email',
-            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
+            'country_code' => Mobile::codeRule(),
+            // Signup: always exactly 10 digits (21 Dec 2026), whatever the country code; India also starts with 6–9.
+            'mobile' => ['required', fn ($a, $v, $fail) => preg_match('/^\d{10}$/', (string) $v) && ($cc !== Mobile::DEFAULT_COUNTRY || Mobile::isValid($v, $cc)) ? null
+                : $fail($cc === Mobile::DEFAULT_COUNTRY ? Mobile::invalidMessage($cc) : 'Enter a 10-digit mobile number (without +'.$cc.').'), 'unique:users,mobile'],
             'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
             'accept_terms' => 'accepted',
             'accept_privacy' => 'accepted',
             'referral_code' => 'nullable|string|max:20',
             // Optional for the free trial: City, State, Country and GST number.
-            'city' => 'nullable|string|max:100',
-            'state' => 'nullable|string|in:'.implode(',', Gstin::STATES),
-            'country' => 'nullable|string|max:80',
-            'gstin' => ['nullable', 'string', 'size:15', function ($a, $v, $fail) use ($request) {
-                $code = $request->filled('state') ? array_search($request->input('state'), Gstin::STATES, true) : null;
-                if (! Gstin::isValid($v, $code ?: null)) {
-                    $fail($code ? 'This GST number is not valid or does not match the selected state.' : 'This GST number is not valid.');
-                }
-            }],
-        ], ['mobile.regex' => 'Enter a valid 10-digit Indian mobile number.', 'mobile.unique' => 'This mobile number is already registered.', 'gstin.size' => 'A GST number has 15 characters.']);
+            // City, State, Country, GST: India = state list + GST check; other country = typed state / city, no GST.
+        ] + \App\Support\Location::rules($request) + [
+        ], ['mobile.unique' => 'This mobile number is already registered.', 'gstin.size' => 'A GST number has 15 characters.']);
 
-        $user = DB::transaction(function () use ($data, $request, $policies) {
+        $user = DB::transaction(function () use ($data, $request, $policies, $cc) {
             $account = BusinessAccount::create(['name' => $data['business_name']] + array_filter([
                 'city' => trim((string) ($data['city'] ?? '')), 'state' => $data['state'] ?? null,
-                'country' => trim((string) ($data['country'] ?? '')) ?: 'India', 'gstin' => $data['gstin'] ?? null,
+                'country' => \App\Support\Location::country($data['country'] ?? null), 'gstin' => $data['gstin'] ?? null,
             ], fn ($v) => $v !== null && $v !== ''));
-            $user = new User(['name' => $data['name'], 'email' => $data['email'], 'mobile' => $data['mobile'], 'password' => $data['password']]);
+            $user = new User(['name' => $data['name'], 'email' => $data['email'], 'country_code' => $cc, 'mobile' => $data['mobile'], 'password' => $data['password']]);
             $user->business_account_id = $account->id;
             $user->role = 'owner';
             $user->save();

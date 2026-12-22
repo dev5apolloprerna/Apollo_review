@@ -64,6 +64,11 @@ Route::middleware(['auth:reseller', 'noindex'])->group(function () {
         Route::get('/customer-payments/{order}/pay', [Reseller\CustomerPaymentController::class, 'pay'])->name('customer-payments.pay');
         Route::post('/customer-payments/{order}/callback', [Reseller\CustomerPaymentController::class, 'callback'])->name('customer-payments.callback');
 
+        // Acrylic QR stand the reseller orders and pays for a customer (paid on the same payment pages).
+        Route::get('/acrylic-stand', [Reseller\StandController::class, 'index'])->name('stand.index');
+        Route::get('/customers/{account}/acrylic-stand', [Reseller\StandController::class, 'form'])->whereNumber('account')->name('customers.stand');
+        Route::post('/customers/{account}/acrylic-stand', [Reseller\StandController::class, 'store'])->whereNumber('account')->middleware('throttle:20,10')->name('customers.stand.store');
+
         // WhatsApp message packages the reseller buys for a customer (paid on the same payment pages).
         Route::get('/whatsapp-packages', [Reseller\WhatsappPackageController::class, 'index'])->name('whatsapp.index');
         Route::get('/customers/{account}/whatsapp', [Reseller\WhatsappPackageController::class, 'show'])->whereNumber('account')->name('customers.whatsapp');

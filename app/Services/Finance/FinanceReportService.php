@@ -138,7 +138,7 @@ class FinanceReportService
                 'Reseller ID' => $i->order->reseller?->code, 'Reseller name' => $i->order->reseller?->company_name, 'Sales channel' => $i->order->channel,
                 'Customer GSTIN' => $i->recipient_snapshot['gstin'] ?? '', 'Registration status' => $i->is_b2b ? 'Registered' : 'Unregistered',
                 'State' => $i->recipient_snapshot['state'] ?? '', 'State code' => $i->recipient_snapshot['state_code'] ?? '',
-                'Place of supply' => $i->place_of_supply.'-'.(Gstin::STATES[$i->place_of_supply] ?? ''), 'B2B/B2C' => $i->is_b2b ? 'B2B' : 'B2C',
+                'Place of supply' => $i->place_of_supply.'-'.Gstin::placeName($i->place_of_supply), 'B2B/B2C' => $i->is_b2b ? 'B2B' : 'B2C',
                 'Product/service' => $it->description, 'HSN/SAC' => $it->hsn_sac, 'Quantity' => $it->quantity,
                 'Unit price' => $it->unit_price / 100, 'Gross value' => $it->gross_amount / 100, 'Discount' => $it->discount_amount / 100,
                 'Taxable amount' => $it->taxable_amount / 100, 'GST rate' => (float) $it->gst_rate,
@@ -242,7 +242,7 @@ class FinanceReportService
 
         return Invoice::whereBetween('issued_at', [$from, $to])->groupBy('place_of_supply')
             ->selectRaw('place_of_supply, COUNT(*) invoices, SUM(taxable_amount) taxable, SUM(cgst_amount) cgst, SUM(sgst_amount) sgst, SUM(igst_amount) igst, SUM(total_amount) total')
-            ->get()->map(fn ($r) => ['State code' => $r->place_of_supply, 'State' => Gstin::STATES[$r->place_of_supply] ?? '', 'Invoices' => $r->invoices, 'Taxable' => $r->taxable / 100, 'CGST' => $r->cgst / 100, 'SGST/UTGST' => $r->sgst / 100, 'IGST' => $r->igst / 100, 'Total' => $r->total / 100]);
+            ->get()->map(fn ($r) => ['State code' => $r->place_of_supply, 'State' => Gstin::placeName($r->place_of_supply), 'Invoices' => $r->invoices, 'Taxable' => $r->taxable / 100, 'CGST' => $r->cgst / 100, 'SGST/UTGST' => $r->sgst / 100, 'IGST' => $r->igst / 100, 'Total' => $r->total / 100]);
     }
 
     /** Per-dimension contribution: GST-excl revenue − gateway − AI − support − commission − fulfilment. */

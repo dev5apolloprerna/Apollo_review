@@ -1,8 +1,22 @@
 @extends('layouts.admin')
 @section('title', 'WhatsApp Clients')
 @section('content')
-<div class="card mb-6">
-    <h2 class="h2">Connection</h2>
+{{-- Only the client list on top (21 Dec 2026). The Meta connection check is below the list and runs on request. --}}
+<form class="mb-4 flex max-w-md gap-2"><input name="q" value="{{ request('q') }}" class="input" placeholder="Name or mobile" aria-label="Search clients"><button class="btn-secondary">Search</button></form>
+@include('shared.table', ['rows' => $messages, 'columns' => [
+    'Client' => fn ($m) => $m->client->name, 'Mobile' => fn ($m) => $m->client->internationalMobile(), 'Customer account' => fn ($m) => $m->client->businessAccount?->name, 'Business profile' => fn ($m) => $m->profile?->name,
+    'Review type' => fn ($m) => \App\Models\WhatsappMessage::TYPES[$m->review_type] ?? $m->review_type, 'Status' => fn ($m) => badge($m->displayStatus()),
+    'Review' => fn ($m) => $m->review_status === 'completed' ? new \Illuminate\Support\HtmlString('<span class="badge-green">Submitted</span>') : ($m->review_status === 'pending' ? new \Illuminate\Support\HtmlString('<span class="badge-amber">Pending</span>') : $m->reviewStatusLabel()),
+    'Link opened' => fn ($m) => $m->opened_at?->format('d M Y, h:i A') ?? '—',
+    'Sent on' => fn ($m) => $m->created_at->format('d M Y, h:i A'), 'Error' => fn ($m) => $m->error ? trim($m->error_code.' '.$m->error) : '—',
+], 'empty' => 'No WhatsApp messages yet.'])
+
+<details id="connection" class="card mt-6" @if ($check) open @endif>
+    <summary class="cursor-pointer font-semibold">WhatsApp connection check</summary>
+    @if (! $check)
+        <p class="mt-3 text-sm text-slate-600">Checks the Meta template, the sending number and delivery reports. <a href="{{ request()->fullUrlWithQuery(['check' => 1]) }}#connection" class="text-brand-700 hover:underline">Run the check</a></p>
+    @else
+
     @if ($problem)
         <p class="mt-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $problem }}</p>
     @elseif ($template['status'] === 'UNCHECKED')
@@ -32,12 +46,7 @@
 
 @endforeach</div>
     @endif
-</div>
-<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 class="h1">Clients and messages</h1>
-    <form class="flex gap-2"><input name="q" value="{{ request('q') }}" class="input" placeholder="Name or mobile"><button class="btn-secondary">Search</button></form></div>
-@include('shared.table', ['rows' => $messages, 'columns' => [
-    'Client' => fn ($m) => $m->client->name, 'Mobile' => fn ($m) => \App\Services\Whatsapp\WhatsappCloud::international($m->client->mobile), 'Customer account' => fn ($m) => $m->client->businessAccount?->name, 'Business profile' => fn ($m) => $m->profile?->name,
-    'Review type' => fn ($m) => \App\Models\WhatsappMessage::TYPES[$m->review_type] ?? $m->review_type, 'Status' => fn ($m) => badge($m->displayStatus()), 'Link opened' => fn ($m) => $m->opened_at?->format('d M Y, h:i A') ?? '—',
-    'Sent on' => fn ($m) => $m->created_at->format('d M Y, h:i A'), 'Error' => fn ($m) => $m->error ? trim($m->error_code.' '.$m->error) : '—',
-], 'empty' => 'No WhatsApp messages yet.'])
+
+    @endif
+</details>
 @endsection

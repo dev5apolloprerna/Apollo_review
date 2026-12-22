@@ -2,7 +2,7 @@
 @section('title', $account->name)
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-3">
-    <div><h1 class="h1">{{ $account->name }}</h1><p class="muted">{{ $account->owner?->name }} · {{ $account->owner?->email }} · {{ $account->owner?->mobile }}</p></div>
+    <div><h1 class="h1">{{ $account->name }}</h1><p class="muted">{{ $account->owner?->name }} · {{ $account->owner?->email }} · {{ $account->owner?->displayMobile() }}</p></div>
     <div class="flex flex-wrap gap-2">
         @if ($canManage)
             <a href="{{ route('reseller.customers.setup', $account->id) }}" class="btn bg-emerald-700 text-white">⚙️ Set up profile, questions & QR</a>
@@ -10,6 +10,7 @@
         @endif
         <a href="{{ route('reseller.customers.pay', $account->id) }}" class="btn-secondary">Pay subscription / renewal</a>
         <a href="{{ route('reseller.customers.whatsapp', $account->id) }}" class="btn-secondary">WhatsApp package</a>
+        <a href="{{ route('reseller.customers.stand', $account->id) }}" class="btn-secondary">🪧 Acrylic stand</a>
         @if (current_reseller()->wallet_enabled)<a href="{{ route('reseller.purchase.form', $account->id) }}" class="btn-secondary">Purchase with wallet</a>@endif
     </div>
 </div>

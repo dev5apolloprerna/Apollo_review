@@ -58,7 +58,7 @@ class WhatsappCredits
         $total = $this->available($accountId);
 
         return $sum + [
-            'current' => $own()->running()->whereRaw('messages_total > messages_used + messages_reserved')->orderBy('expires_at')->orderBy('id')->first()
+            'current' => $own()->running()->whereRaw('messages_total > messages_used + messages_reserved')->orderByRaw('expires_at IS NULL')->orderBy('expires_at')->orderBy('id')->first()
                 ?? $own()->where('status', 'active')->latest('id')->first(),
             'can_send' => $total > 0,
             'partner' => $total > $sum['available'],
@@ -77,7 +77,7 @@ class WhatsappCredits
     public function reserve(int $accountId): ?WhatsappPackagePurchase
     {
         $purchase = WhatsappPackagePurchase::where('business_account_id', $accountId)->running()
-            ->orderBy('expires_at')->orderBy('id')->lockForUpdate()->get()->first(fn ($p) => $p->remaining() > 0);
+            ->orderByRaw('expires_at IS NULL')->orderBy('expires_at')->orderBy('id')->lockForUpdate()->get()->first(fn ($p) => $p->remaining() > 0);
         $purchase?->increment('messages_reserved');
 
         return $purchase;
@@ -95,7 +95,7 @@ class WhatsappCredits
             } elseif ($m?->credit_status === 'released') {
                 // Reported as failed (or never confirmed) and delivered after all: charge it now, if there is a credit.
                 $p = WhatsappPackagePurchase::where('business_account_id', $m->business_account_id)->running()
-                    ->orderBy('expires_at')->orderBy('id')->lockForUpdate()->get()->first(fn ($x) => $x->remaining() > 0);
+                    ->orderByRaw('expires_at IS NULL')->orderBy('expires_at')->orderBy('id')->lockForUpdate()->get()->first(fn ($x) => $x->remaining() > 0);
                 $key = 'late:'.$m->id;
             }
             if (! isset($p)) {
@@ -143,7 +143,7 @@ class WhatsappCredits
                 'payment_id' => $payment?->id, 'purchaser_type' => $order->purchaser_type, 'purchaser_id' => $reseller ? $order->reseller_id : $order->business_account_id,
                 'reseller_id' => $reseller ? $order->reseller_id : null, 'package_name' => $item->meta['package_name'], 'messages_total' => $messages,
                 'messages_used' => 0, 'messages_reserved' => 0, 'amount_paid' => $item->total_amount, 'status' => 'active',
-                'starts_at' => now(), 'expires_at' => now()->addDays((int) $item->meta['validity_days']),
+                'starts_at' => now(), 'expires_at' => (int) ($item->meta['validity_days'] ?? 0) > 0 ? now()->addDays((int) $item->meta['validity_days']) : null, // 0 = never expires
             ]);
             $this->record($p, 'purchase', $messages, 'purchase:'.$item->id, null, 'Order '.$order->number);
 

@@ -6,13 +6,13 @@
     <form method="POST" action="{{ route('admin.policies.publish', $policy) }}" class="card space-y-3 lg:col-span-2">@csrf
         <h2 class="h2">Publish a new version</h2>
         @if ($draft)
-            <p class="rounded bg-amber-50 p-3 text-xs text-amber-900">The ready draft is loaded below and is not live yet. Read it, change what you need, then publish.@if (str_contains($draft, \App\Support\PolicyDrafts::MARKER)) Some company details are missing: fill in every <strong>[ADD …]</strong>, or save them in <a class="underline" href="{{ route('admin.pages.edit', 'site') }}">Site identity &amp; footer</a> and load the draft again.@endif</p>
+            <p class="rounded bg-amber-50 p-3 text-xs text-amber-900">The ready draft is loaded below and is not live yet. Read it, change what you need, then publish. Words like <code>&#123;&#123;company&#125;&#125;</code> are filled in automatically on the website from <a class="underline" href="{{ route('admin.pages.edit', 'site') }}">Site identity &amp; footer</a> and System Settings, so the policy stays correct when those change.</p>
         @elseif ($hasDraft)
             <p><a href="{{ route('admin.policies.edit', ['policy' => $policy, 'draft' => 1]) }}" class="btn-secondary btn-sm">Load ready draft</a></p>
         @endif
         <textarea name="content" rows="20" class="input font-mono text-xs">{{ old('content', $draft ?? $policy->currentVersion?->content) }}</textarea>
         @if ($draft)
-            <details class="rounded-lg ring-1 ring-slate-200"><summary class="cursor-pointer p-3 text-sm font-medium">Read it as it will look on the website</summary><div class="prose prose-slate max-w-none p-4">{!! clean($draft) !!}</div></details>
+            <details class="rounded-lg ring-1 ring-slate-200"><summary class="cursor-pointer p-3 text-sm font-medium">Read it as it will look on the website</summary><div class="prose prose-slate max-w-none p-4">{!! \App\Support\PolicyContent::render(clean($draft)) !!}</div></details>
         @endif
         <p class="help">HTML is sanitised on save. Each save creates an immutable version; past acceptances keep pointing at the version the user accepted.</p>
         <div class="flex flex-wrap items-center gap-4"><div><label class="label">Effective date</label><input type="date" name="effective_date" required value="{{ now()->toDateString() }}" class="input"></div>
@@ -30,6 +30,8 @@
             <input type="number" name="sort_order" value="{{ $policy->sort_order }}" class="input">
             <button class="btn-secondary btn-sm">Save settings</button>
         </form>
+        <div class="card"><h2 class="h2">Dynamic details</h2><p class="help">Use these in the text; the website shows the current value.</p>
+            <dl class="mt-2 space-y-1 text-xs">@foreach (\App\Support\PolicyContent::HELP as $token => $meaning)<div><dt class="inline font-mono font-semibold">{{ $token }}</dt> <dd class="inline text-slate-500">{{ $meaning }}</dd></div>@endforeach</dl></div>
         <div class="card"><h2 class="h2">Version history</h2><ul class="mt-2 text-sm">@foreach ($policy->versions->sortByDesc('version') as $v)<li>v{{ $v->version }} · effective {{ $v->effective_date->format('d M Y') }} · {{ $v->created_at->format('d M Y') }}{{ $v->requires_reacceptance ? ' · re-acceptance' : '' }}</li>@endforeach</ul></div>
     </div>
 </div>

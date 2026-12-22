@@ -23,7 +23,7 @@
 @include('shared.table', ['rows' => $items, 'columns' => [
     'Paid on' => fn ($i) => $i->order->paid_at?->format('d M Y'),
     'Customer' => fn ($i) => $i->order->businessAccount?->name,
-    'Mobile' => fn ($i) => $i->order->businessAccount?->owner?->mobile,
+    'Mobile' => fn ($i) => $i->order->businessAccount?->owner?->displayMobile(),
     'QR / plan' => fn ($i) => ($i->campaign?->name ?? '—').' · '.($i->meta['plan_code'] ?? ''),
     'Paid by' => fn ($i) => $i->order->purchaser_type === 'reseller' ? 'You' : 'Customer',
     'Paid via' => fn ($i) => $i->order->auto_renew_requested && $i->order->payments->firstWhere('status', 'captured') ? 'Auto-renew / card' : label($i->order->payment_method ?? 'gateway'),

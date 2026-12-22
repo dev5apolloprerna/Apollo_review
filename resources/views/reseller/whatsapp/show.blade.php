@@ -18,7 +18,7 @@
                 <input type="radio" name="package_id" value="{{ $p->id }}" required class="mr-2" @checked(old('package_id') == $p->id)><span class="font-semibold">{{ $p->name }}</span>
                 <div class="mt-1 text-2xl font-bold">{{ inr($p->net) }}</div>
                 @if ($p->net < $p->price)<div class="text-xs text-slate-500">Customer price {{ inr($p->price) }}</div>@endif
-                <div class="mt-2 text-sm">{{ number_format($p->messages) }} messages · {{ $p->validity_days }} days</div>
+                <div class="mt-2 text-sm">{{ number_format($p->messages) }} messages · {{ $p->validityLabel() }}</div>
                 @if ($p->description)<p class="muted mt-2 text-sm">{{ $p->description }}</p>@endif
             </label>
         @endforeach
@@ -33,6 +33,6 @@
 @include('shared.table', ['rows' => $purchases, 'columns' => [
     'Purchased' => fn ($p) => $p->created_at->format('d M Y'), 'Package' => fn ($p) => $p->package_name, 'Paid by' => fn ($p) => $p->purchaser_type === 'reseller' ? 'You' : 'Customer',
     'Messages' => fn ($p) => number_format($p->messages_total), 'Used' => fn ($p) => number_format($p->messages_used), 'Amount' => fn ($p) => inr($p->amount_paid),
-    'Transaction ID' => fn ($p) => $p->purchaser_type === 'reseller' ? ($p->payment?->gateway_payment_id ?? 'Wallet') : '—', 'Expires' => fn ($p) => $p->expires_at->format('d M Y'), 'Status' => fn ($p) => badge($p->displayStatus()),
+    'Transaction ID' => fn ($p) => $p->purchaser_type === 'reseller' ? ($p->payment?->gateway_payment_id ?? 'Wallet') : '—', 'Expires' => fn ($p) => $p->expiryLabel(), 'Status' => fn ($p) => badge($p->displayStatus()),
 ], 'empty' => 'No WhatsApp packages for this customer yet.'])
 @endsection

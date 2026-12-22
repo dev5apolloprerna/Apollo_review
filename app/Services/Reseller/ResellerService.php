@@ -3,7 +3,6 @@
 namespace App\Services\Reseller;
 
 use App\Models\Admin;
-use App\Models\AiAllowancePackage;
 use App\Models\BusinessAccount;
 use App\Models\PhysicalProduct;
 use App\Models\Reseller;
@@ -112,7 +111,7 @@ class ResellerService
     {
         $valid = [
             'plan' => SubscriptionPlan::pluck('id')->all(),
-            'ai_package' => AiAllowancePackage::pluck('id')->all(),
+            // AI generation packages are no longer part of the reseller discount form (21 Dec 2026).
             'whatsapp_package' => \App\Models\WhatsappPackage::pluck('id')->all(),
             'physical_product' => PhysicalProduct::pluck('id')->all(),
         ];
@@ -265,7 +264,8 @@ class ResellerService
             abort(403);
         }
         $data['email'] = strtolower($data['email']);
-        $data['mobile'] = Mobile::normalize($data['mobile']);
+        $data['country_code'] = Mobile::code($data['country_code'] ?? null);
+        $data['mobile'] = Mobile::normalize($data['mobile'], $data['country_code']);
         if (User::where('mobile', $data['mobile'])->exists()) {
             throw ValidationException::withMessages(['mobile' => 'This mobile number is already registered with Apollo Review. Each customer can be added only once — contact support if you believe this customer should be yours.']);
         }
@@ -279,8 +279,12 @@ class ResellerService
 
         try {
             $user = DB::transaction(function () use ($reseller, $data, $password) {
-                $account = BusinessAccount::create(['name' => $data['business_name']]);
-                $user = new User(['name' => $data['owner_name'], 'email' => $data['email'], 'mobile' => $data['mobile'], 'password' => $password]);
+                // City / State / Country / GST asked on the reseller's "Add customer" form, as on the signup page.
+                $account = BusinessAccount::create(['name' => $data['business_name']] + array_filter([
+                    'city' => trim((string) ($data['city'] ?? '')), 'state' => $data['state'] ?? null,
+                    'country' => \App\Support\Location::country($data['country'] ?? null), 'gstin' => $data['gstin'] ?? null,
+                ], fn ($v) => $v !== null && $v !== ''));
+                $user = new User(['name' => $data['owner_name'], 'email' => $data['email'], 'country_code' => $data['country_code'], 'mobile' => $data['mobile'], 'password' => $password]);
                 $user->business_account_id = $account->id;
                 $user->role = 'owner';
                 $user->must_change_password = true;

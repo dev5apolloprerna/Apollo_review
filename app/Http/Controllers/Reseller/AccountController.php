@@ -46,8 +46,7 @@ class AccountController extends Controller
 
     public function billing(Request $request)
     {
-        $data = $request->validate(\App\Http\Controllers\Customer\BillingProfileController::rules($request));
-        $data['state'] = Gstin::STATES[$data['state_code']];
+        $data = \App\Http\Controllers\Customer\BillingProfileController::location($request->validate(\App\Http\Controllers\Customer\BillingProfileController::rules($request)));
         $data['gstin'] = $data['gstin'] ? strtoupper($data['gstin']) : null;
         current_reseller()->billingProfiles()->updateOrCreate(['is_default' => true], $data + ['is_default' => true]);
 

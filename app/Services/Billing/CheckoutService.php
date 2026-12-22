@@ -153,8 +153,8 @@ class CheckoutService
         if (! empty($item['campaign_id'])) {
             $campaign = ReviewCampaign::where('business_account_id', $accountId)->findOr($item['campaign_id'], fn () => throw ValidationException::withMessages(['cart' => 'Campaign not found.']));
         }
-        if ($resellerPays && ! in_array($item['type'], ['plan', 'whatsapp_package'], true)) {
-            throw ValidationException::withMessages(['cart' => 'Only subscriptions, renewals and WhatsApp packages can be paid for a customer here.']);
+        if ($resellerPays && ! in_array($item['type'], ['plan', 'whatsapp_package', 'acrylic_stand'], true)) {
+            throw ValidationException::withMessages(['cart' => 'Only subscriptions, renewals, WhatsApp packages and acrylic stands can be paid for a customer here.']);
         }
 
         switch ($item['type']) {
@@ -215,7 +215,7 @@ class CheckoutService
 
                 // Everything needed after payment is copied here, so later changes to the package do not matter.
                 return [['item_type' => 'whatsapp_package', 'item_id' => $pkg->id,
-                    'description' => "{$pkg->name}: ".number_format($pkg->messages)." WhatsApp messages, valid {$pkg->validity_days} days", 'tax_category_code' => 'whatsapp_messages',
+                    'description' => "{$pkg->name}: ".number_format($pkg->messages)." WhatsApp messages, {$pkg->validityLabel()}", 'tax_category_code' => 'whatsapp_messages',
                     'quantity' => 1, 'unit_price' => $price, 'discount' => $discount,
                     'meta' => ['package_name' => $pkg->name, 'messages' => $pkg->messages, 'validity_days' => $pkg->validity_days]
                         + ($resellerPays ? ['paid_by_reseller' => true, 'reseller_discount' => $discount] : [])]];
@@ -228,10 +228,13 @@ class CheckoutService
                 }
                 $design = $this->design($item, $campaign);
                 $price = $wallet ? $this->requireWholesale($reseller, 'physical_product', $product->id, $qty) : $this->pricing->productPrice($product);
+                // Reseller paying online for its customer: its stand discount comes off up front (as for plans and WhatsApp packages).
+                $discount = $resellerPays ? $this->pricing->resellerDiscount($reseller, 'acrylic_stand', $product->id, $price, $qty) : 0;
 
                 return [['item_type' => 'acrylic_stand', 'item_id' => $product->id, 'campaign_id' => $campaign->id,
                     'description' => "{$product->name} (4×6 in, 3 mm acrylic) with QR for \"{$campaign->name}\"", 'tax_category_code' => $product->tax_category_code,
-                    'quantity' => $qty, 'unit_price' => $price, 'meta' => ['design_id' => $design->id, 'shipping_charge' => $product->shipping_charge]]];
+                    'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount,
+                    'meta' => ['design_id' => $design->id, 'shipping_charge' => $product->shipping_charge] + ($resellerPays ? ['paid_by_reseller' => true, 'reseller_discount' => $discount] : [])]];
 
             case 'combo':
                 $combo = collect($this->pricing->combos())->firstWhere('code', $item['code']) ?? throw ValidationException::withMessages(['cart' => 'Offer not found.']);

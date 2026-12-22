@@ -74,7 +74,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->get('/w/'.$m->token)->assertRedirect($c['campaign']->fresh()->publicUrl().'?wa='.$m->review_guid);
         $this->assertNotNull($m->fresh()->opened_at);
         $this->get(route('whatsapp.clients'))->assertOk()->assertSee('Kush')->assertSee('+919876543210');
-        $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertOk()->assertSee('Ready to send')->assertSee('Kush')
+        $this->actingAsAdmin()->get(route('admin.whatsapp.index', ['check' => 1]))->assertOk()->assertSee('Ready to send')->assertSee('Kush')
             ->assertSee('+91 90000 00000')->assertSee('WhatsApp account: There is an error with the payment method.')->assertSee('No delivery report received yet')->assertSee('Awaiting Delivery');
     }
 
@@ -90,7 +90,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $c = $this->business();
         $this->share($c)->assertSessionHasErrorsIn('whatsapp', 'whatsapp');
         Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/messages'));
-        $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertOk()->assertSee('cannot check which website the button opens');
+        $this->actingAsAdmin()->get(route('admin.whatsapp.index', ['check' => 1]))->assertOk()->assertSee('cannot check which website the button opens');
 
         config(['whatsapp.templates.review_request.button_confirmed' => true]);
         $this->actingAs($c['user'], 'web');
@@ -100,7 +100,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
             ['type' => 'header', 'parameters' => [['type' => 'text', 'text' => 'Kush']]],
             ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => [['type' => 'text', 'text' => $token]]],
         ]]);
-        $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertOk()->assertSee('alerts')->assertSee('could not be checked');
+        $this->actingAsAdmin()->get(route('admin.whatsapp.index', ['check' => 1]))->assertOk()->assertSee('alerts')->assertSee('could not be checked');
     }
 
     public function test_direct_review_opens_this_profiles_google_page(): void
@@ -175,7 +175,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->fakeMeta($t);
         $this->share($this->business())->assertSessionHasErrorsIn('whatsapp', 'whatsapp');
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '/messages'));
-        $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertOk()->assertSee('change the button URL type to Dynamic');
+        $this->actingAsAdmin()->get(route('admin.whatsapp.index', ['check' => 1]))->assertOk()->assertSee('change the button URL type to Dynamic');
     }
 
     public function test_named_variables_and_root_button_address(): void
@@ -209,7 +209,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
 
         $hook(['messages' => [['from' => '919876543210', 'text' => ['body' => 'Stop']]]])->assertOk();
         $this->share($this->business())->assertSessionHasErrorsIn('whatsapp', 'mobile');
-        $this->actingAsAdmin()->get(route('admin.whatsapp.index'))->assertSee('Delivery reports are arriving');
+        $this->actingAsAdmin()->get(route('admin.whatsapp.index', ['check' => 1]))->assertSee('Delivery reports are arriving');
     }
 
     public function test_business_cannot_delete_a_client_but_can_resend(): void
@@ -282,19 +282,24 @@ class WhatsappAndPolicyDraftTest extends TestCase
         $this->get(route('termscondition'))->assertOk();
         $this->get(route('admin.policies.edit', $terms))->assertOk()->assertSee('Load ready draft');
 
+        // From 21 Dec 2026 the draft is dynamic: {{placeholders}} are filled in on the website from the site settings.
         $draft = $this->get(route('admin.policies.edit', ['policy' => $terms, 'draft' => 1]))->assertOk()->viewData('draft');
-        $this->assertStringContainsString('[ADD SUPPORT EMAIL]', $draft);
-        $this->post(route('admin.policies.publish', $terms), ['content' => $draft, 'effective_date' => '2026-12-16'])->assertSessionHasErrors('content');
+        $this->assertStringContainsString('{{email_link}}', $draft);
+        $this->assertStringNotContainsString('[ADD', $draft);
+        $this->post(route('admin.policies.publish', $terms), ['content' => '<p>[ADD SUPPORT EMAIL]</p>', 'effective_date' => '2026-12-16'])->assertSessionHasErrors('content');
 
-        $site = Page::where('key', 'site')->first();
-        $site->update(['content' => ['address' => '1 Test Road, Ahmedabad 380001', 'support_email' => 'help@apollo.test', 'support_phone' => '9876543210'] + $site->content]);
-        foreach (['terms-and-conditions' => 'AI-generated replies', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'All sales are final'] as $slug => $text) {
+        foreach (['terms-and-conditions' => 'AI-generated replies', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'no payment is refunded'] as $slug => $text) {
             $policy = PolicyPage::where('slug', $slug)->first();
             $draft = $this->get(route('admin.policies.edit', ['policy' => $policy, 'draft' => 1]))->viewData('draft');
-            $this->assertStringNotContainsString('[ADD', $draft);
-            $this->assertStringNotContainsString('{{', $draft);
             $this->post(route('admin.policies.publish', $policy), ['content' => $draft, 'effective_date' => '2026-12-16'])->assertSessionHasNoErrors();
-            $this->get(route('policy', $slug))->assertOk()->assertSee('help@apollo.test')->assertSee($text)->assertDontSee('Draft template');
+            $this->get(route('policy', $slug))->assertOk()->assertSee($text)->assertSee('Contact us page')->assertDontSee('{{')->assertDontSee('Draft template');
+        }
+        // The support email is set later: every published policy shows it at once, without a new version.
+        $site = Page::where('key', 'site')->first();
+        $site->update(['content' => ['address' => '1 Test Road, Ahmedabad 380001', 'support_email' => 'help@apollo.test', 'support_phone' => '9876543210'] + $site->content]);
+        \Illuminate\Support\Once::flush();
+        foreach (['terms-and-conditions', 'privacy-policy', 'refund-and-cancellation-policy'] as $slug) {
+            $this->get(route('policy', $slug))->assertOk()->assertSee('help@apollo.test');
         }
         $this->get(route('termscondition'))->assertRedirect(route('policy', 'terms-and-conditions'));
         $this->get(route('privacypolicy'))->assertOk()->assertSee('help@apollo.test');
@@ -304,7 +309,7 @@ class WhatsappAndPolicyDraftTest extends TestCase
     {
         $update = require database_path('migrations/2026_12_17_000002_publish_website_policies.php');
         $update->up();
-        foreach (['terms-and-conditions' => 'not refundable', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'We do not offer returns, refunds or exchanges'] as $slug => $text) {
+        foreach (['terms-and-conditions' => 'not refundable', 'privacy-policy' => 'WhatsApp review requests', 'refund-and-cancellation-policy' => 'free trial'] as $slug => $text) {
             $this->get(route('policy', $slug))->assertOk()->assertSee($text)->assertSee('Version 2')->assertSee('/contact')
                 ->assertDontSee('[ADD')->assertDontSee('{{')->assertDontSee('Draft template');
         }

@@ -1468,7 +1468,9 @@
 
             &copy; {{ date('Y') }} My Reviews.
 
-            Powered by Apollo Infotech.
+            Powered By Apollo Infotech.
+
+            <br>AI review generation will not be fetched by Google.
 
         </footer>
 
@@ -1501,7 +1503,7 @@
             </div>
         </div>
     </main>
-    <footer class="mr-auth-footer">&copy; {{ date('Y') }} My Reviews. Powered by Apollo Infotech. &middot; {{ $tag }}</footer>
+    <footer class="mr-auth-footer">&copy; {{ date('Y') }} My Reviews. Powered By Apollo Infotech. &middot; {{ $tag }}<br>AI review generation will not be fetched by Google.</footer>
 </div>
 
 @endif

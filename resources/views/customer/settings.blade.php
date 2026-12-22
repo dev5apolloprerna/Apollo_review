@@ -7,7 +7,13 @@
         <div><label class="label">Name</label><input name="name" value="{{ $user->name }}" class="input" required></div>
         <div><label class="label">Business name</label><input name="business_name" value="{{ $account->name }}" class="input" required></div>
         <div><label class="label">Email</label><input value="{{ $user->email }}" disabled class="input bg-slate-50"></div>
-        <div><label class="label">Mobile</label><input name="mobile" value="{{ $user->mobile }}" class="input" @required($user->mobile)></div>
+        <div><label class="label" for="mobile">Mobile</label>
+            <div class="flex gap-2">
+                @include('shared.country-code-select', ['selected' => old('country_code', $user->country_code), 'class' => 'input w-36 shrink-0'])
+                <input id="mobile" name="mobile" type="tel" value="{{ old('mobile', $user->mobile) }}" class="input min-w-0 flex-1" @required($user->mobile)>
+            </div>
+            @error('country_code')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            @error('mobile')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
         <button class="btn-primary">Save</button>
     </form>
     <form method="POST" action="{{ route('settings.password') }}" class="card space-y-4">@csrf @method('PUT')

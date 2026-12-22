@@ -136,7 +136,7 @@
         @endif
         <div class="foot__support">
             <h4>Support</h4>
-            @if (! empty($site['support_email']))<a class="foot__mail" href="mailto:{{ $site['support_email'] }}">{{ $site['support_email'] }}</a>@endif
+            @if (! empty($site['support_email']) && $site['support_email'] !== 'support@example.com')<a class="foot__mail" href="mailto:{{ $site['support_email'] }}">{{ $site['support_email'] }}</a>@endif
             @if (! empty($site['support_phone']))<a class="foot__phone" href="tel:{{ preg_replace('/[^\d+]/', '', $site['support_phone']) }}">{{ $site['support_phone'] }}</a>@endif
             @if ($isCustomer)
                 <a class="foot__cta" href="{{ route('dashboard') }}">Go to dashboard →</a>
@@ -147,8 +147,8 @@
     </div>
 
     <div class="foot__base">
-        <p>© {{ date('Y') }} {{ $company }} · {{ $address }}</p>
-        <p>Apollo Review does not publish reviews on behalf of customers and does not guarantee search rankings.</p>
+        <p>© {{ date('Y') }} {{ $company }} · {{ $address }} · Powered By Apollo Infotech</p>
+        <p>AI review generation will not be fetched by Google. Apollo Review does not publish reviews on behalf of customers and does not guarantee search rankings.</p>
     </div>
 </footer>
 
@@ -159,4 +159,4 @@
 @stack('scripts_before_header')
 <script src="{{ $home('js/header.js') }}"></script>
 
-@endsection
+@endsection

@@ -10,6 +10,7 @@ use App\Models\WhatsappClient;
 use App\Models\WhatsappMessage;
 use App\Services\Subscription\EntitlementService;
 use App\Support\SafeRedirect;
+use App\Support\Mobile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,8 +35,10 @@ class ReviewRequestService
         return SafeRedirect::isAllowedGoogleReviewUrl($url) ? $url : null;
     }
 
-    public function send(BusinessProfile $profile, User $user, string $name, string $mobile, string $type): WhatsappMessage
+    /** $mobile is the number without country code; $countryCode the calling code chosen with it ("91" when empty). */
+    public function send(BusinessProfile $profile, User $user, string $name, string $mobile, string $type, ?string $countryCode = null): WhatsappMessage
     {
+        $countryCode = Mobile::code($countryCode);
         $fail = fn (string $field, string $message) => throw ValidationException::withMessages([$field => $message])->errorBag('whatsapp');
         if (! $this->whatsapp->isConfigured()) {
             $missing = array_keys(array_filter(['WHATSAPP_TOKEN' => blank(config('whatsapp.meta.access_token')), 'WHATSAPP_PHONE_NUMBER_ID' => blank(config('whatsapp.meta.phone_number_id')), 'WHATSAPP_TEMPLATE_NAME' => blank(config('whatsapp.templates.review_request.name'))]));
@@ -57,25 +60,25 @@ class ReviewRequestService
             $fail('whatsapp', 'Another message is being sent. Please try again in a few seconds.');
         }
         try {
-            $client = WhatsappClient::where('business_account_id', $profile->business_account_id)->where('mobile', $mobile)->first();
+            $client = WhatsappClient::where('business_account_id', $profile->business_account_id)->where('country_code', $countryCode)->where('mobile', $mobile)->first();
             // Every business sends from the same number, so a STOP given to one applies to all.
-            if (WhatsappClient::where('mobile', $mobile)->whereNotNull('opted_out_at')->exists()) {
+            if (WhatsappClient::where('country_code', $countryCode)->where('mobile', $mobile)->whereNotNull('opted_out_at')->exists()) {
                 $fail('mobile', 'This client replied STOP and does not want WhatsApp messages.');
             }
             if ($client && $client->messages()->where('business_profile_id', $profile->id)->where('status', '!=', 'failed')->where('created_at', '>', now()->subDay())->exists()) {
                 $fail('mobile', 'A review request was already sent to this client in the last 24 hours.');
             }
             // Meta: retrying a person who reached the marketing limit within 24 hours only extends the block.
-            if (WhatsappMessage::where('error_code', '131049')->where('updated_at', '>', now()->subDay())->whereHas('client', fn ($q) => $q->where('mobile', $mobile))->exists()) {
+            if (WhatsappMessage::where('error_code', '131049')->where('updated_at', '>', now()->subDay())->whereHas('client', fn ($q) => $q->where('country_code', $countryCode)->where('mobile', $mobile))->exists()) {
                 $fail('mobile', 'WhatsApp limited marketing messages to this person (code 131049). Please wait 24 hours before trying again.');
             }
             // The credit is held and the message is recorded together, before Meta is called.
-            $message = DB::transaction(function () use ($profile, $campaign, $user, $client, $name, $mobile, $type) {
+            $message = DB::transaction(function () use ($profile, $campaign, $user, $client, $name, $mobile, $type, $countryCode) {
                 $purchase = $this->credits->reserve($profile->business_account_id);
                 if (! $purchase) {
                     return null;
                 }
-                $client ??= new WhatsappClient(['business_account_id' => $profile->business_account_id, 'mobile' => $mobile]);
+                $client ??= new WhatsappClient(['business_account_id' => $profile->business_account_id, 'country_code' => $countryCode, 'mobile' => $mobile]);
                 $client->fill(['name' => $name, 'consent_at' => now()])->save();
 
                 return WhatsappMessage::create([
@@ -88,7 +91,7 @@ class ReviewRequestService
                 $fail('whatsapp', WhatsappCredits::EMPTY_MESSAGE);
             }
             try {
-                $sent = $this->whatsapp->sendReviewRequest($mobile, ['customer_name' => $name, 'business_name' => $profile->name, 'review_link' => $message->link()], $message->token);
+                $sent = $this->whatsapp->sendReviewRequest($mobile, ['customer_name' => $name, 'business_name' => $profile->name, 'review_link' => $message->link()], $message->token, $countryCode);
                 $message->markAccepted($sent['id'], $sent['held'] ? WhatsappMessage::HELD : null);
             } catch (WhatsappException $e) {
                 if ($e->uncertain) {

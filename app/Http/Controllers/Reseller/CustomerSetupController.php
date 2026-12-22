@@ -144,17 +144,17 @@ class CustomerSetupController extends Controller
         $data = $request->validate([
             'profile_id' => 'nullable|integer',
             'name' => 'required|string|max:160', 'owner_name' => 'nullable|string|max:120', 'industry_id' => 'nullable|exists:industries,id', 'custom_industry' => 'nullable|required_without:industry_id|string|max:100',
-            // Description, City, State and PIN code were removed from the business form; values already saved stay untouched.
+            // Description, City, State, PIN code, Address and Website were removed from the business form; values already saved stay untouched.
             'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-            'address' => 'nullable|string|max:255',
-            'contact_number' => 'nullable|string|max:20', 'website' => 'nullable|url|max:190',
-            'preferred_language' => 'required|in:'.implode(',', array_keys(config('apollo.supported_languages'))),
+            'contact_number' => 'nullable|string|max:20',
+            // English only for now (21 Dec 2026): the field is read-only and the server always saves English.
             'google_review_url' => ['required', 'string', 'max:500', fn ($a, $v, $f) => SafeRedirect::isAllowedGoogleReviewUrl($v) ? null : $f('Enter the https Google review link (g.page, search.google.com or maps.app.goo.gl).')],
         ]);
         $profileId = $data['profile_id'] ?? null;
         unset($data['logo'], $data['profile_id']);
         $ownerName = \App\Support\OwnerName::pull($data);
         $data['country'] = 'India';
+        $data['preferred_language'] = 'en';
 
         if ($profileId) {
             $profile = $this->profile($acc, (int) $profileId);
@@ -167,7 +167,8 @@ class CustomerSetupController extends Controller
             if ($acc->profiles()->count() >= $this->entitlements->profileAllowance($acc)) {
                 throw ValidationException::withMessages(['name' => 'This customer already has the maximum number of business profiles.']);
             }
-            $profile = $acc->profiles()->create($data);
+            // A new business takes City / State / Country from the customer's account (asked on "Add customer"), as after signup.
+            $profile = $acc->profiles()->create(array_merge($data, array_filter(['city' => $acc->city, 'state' => $acc->state, 'country' => $acc->country])));
             // Start with the industry's usual services / products; the reseller can edit them in step 2.
             if ($profile->industry) {
                 foreach (array_merge((array) $profile->industry->default_services, (array) $profile->industry->default_products) as $i => $name) {

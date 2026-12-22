@@ -32,9 +32,35 @@
         </div>
     @endforeach
     </div>
-    <button class="btn-primary">Save</button>
+    @php
+        $canDelete = $row->exists && ($r['deletable'] ?? false);
+        $deleteBlocked = $canDelete && isset($r['delete_blocked']) ? $r['delete_blocked']($row) : null;
+    @endphp
+    {{-- Save and Delete in one row at the bottom of the card. Delete posts the separate form below (forms cannot be nested). --}}
+    <div class="mr-form-actions">
+        <button class="btn-primary">Save</button>
+        @if ($canDelete)
+            <div class="mr-delete-wrap">
+                @if ($deleteBlocked)
+                    <span class="mr-delete-note">{{ $deleteBlocked }}</span>
+                    <button type="button" class="mr-btn-delete" disabled title="{{ $deleteBlocked }}">🗑 Delete</button>
+                @else
+                    <button type="submit" form="delete-record" class="mr-btn-delete">🗑 Delete</button>
+                @endif
+            </div>
+        @endif
+    </div>
 </form>
-@if ($row->exists && ($r['deletable'] ?? false))
-    <form method="POST" action="{{ route('admin.resources.destroy', [$r['key'], $row->id]) }}" class="mt-4" data-confirm="Delete permanently?">@csrf @method('DELETE')<button class="text-sm text-rose-600">Delete</button></form>
+@if ($canDelete && ! $deleteBlocked)
+    <form id="delete-record" method="POST" action="{{ route('admin.resources.destroy', [$r['key'], $row->id]) }}" data-confirm="Delete “{{ $row->name ?? $row->title ?? $row->code ?? 'this record' }}” permanently? This cannot be undone.">@csrf @method('DELETE')</form>
 @endif
+<style>
+    .mr-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--mr-border, #EADDD7); }
+    .mr-delete-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
+    .mr-delete-note { max-width: 28rem; font-size: 12px; line-height: 1.4; color: #64748b; text-align: right; }
+    .mr-btn-delete { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px; border: 1px solid #FCA5A5; background: #FFF5F5; color: #B91C1C; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+    .mr-btn-delete:hover:not(:disabled) { background: #B91C1C; border-color: #B91C1C; color: #fff; }
+    .mr-btn-delete:focus-visible { outline: 3px solid #FECACA; outline-offset: 2px; }
+    .mr-btn-delete:disabled { opacity: .55; cursor: not-allowed; }
+</style>
 @endsection

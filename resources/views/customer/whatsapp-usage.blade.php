@@ -14,7 +14,7 @@
             <dl class="mt-4 space-y-2 text-sm">
                 <div class="flex justify-between gap-2"><dt class="muted">Package</dt><dd class="font-semibold">{{ $current->package_name }}</dd></div>
                 <div class="flex justify-between gap-2"><dt class="muted">Purchased on</dt><dd>{{ $current->created_at->format('d M Y') }}</dd></div>
-                <div class="flex justify-between gap-2"><dt class="muted">Expires on</dt><dd>{{ $current->expires_at->format('d M Y') }}</dd></div>
+                <div class="flex justify-between gap-2"><dt class="muted">Expires on</dt><dd>{{ $current->expiryLabel() }}</dd></div>
                 <div class="flex justify-between gap-2"><dt class="muted">Status</dt><dd>{{ badge($current->displayStatus()) }}</dd></div>
             </dl>
         @else

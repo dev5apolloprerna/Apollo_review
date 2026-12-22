@@ -27,6 +27,15 @@
     @if ($metrics['wallet'] !== null)@include('shared.stat', ['label' => 'Wallet balance', 'value' => inr($metrics['wallet'])])@endif
     @include('shared.stat', ['label' => 'Acrylic stand orders', 'value' => $metrics['stand_orders']])
 </div>
+{{-- The acrylic stand is offered to the reseller right on the dashboard (21 Dec 2026). --}}
+@if ($stand = \App\Models\PhysicalProduct::where('is_available', true)->where('reseller_eligible', true)->first())
+    <div class="card mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4"><span class="text-4xl" aria-hidden="true">🪧</span>
+            <div><div class="font-semibold">{{ $stand->name }}</div>
+                <div class="text-sm text-slate-600">Printed with your customer's name, logo and QR code. From {{ inr($stand->offer_price ?? $stand->regular_price) }} per stand; your discount is applied at checkout.</div></div></div>
+        <a href="{{ route('reseller.stand.index') }}" class="btn bg-emerald-700 text-white">Buy acrylic stand</a>
+    </div>
+@endif
 <div class="mt-6 flex flex-wrap gap-2">
     <a href="{{ route('reseller.customers.create') }}" class="btn-primary">+ Add customer</a>
     <a href="{{ route('reseller.expiring') }}" class="btn-secondary">Expiring subscriptions</a>

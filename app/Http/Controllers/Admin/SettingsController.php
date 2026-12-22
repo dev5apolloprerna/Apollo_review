@@ -14,9 +14,20 @@ use Illuminate\Validation\ValidationException;
 
 class SettingsController extends Controller
 {
+    /** Settings shown on a tab of another Admin section (?group=…). Without ?group the page shows every setting, as before. */
+    public const SECTIONS = [
+        'subscriptions' => ['title' => 'Free trial & renewal settings', 'groups' => ['Free trial', 'Subscriptions', 'WhatsApp']],
+    ];
+
     public function index(Request $request)
     {
-        return view('admin.settings', ['groups' => SettingsSchema::all(), 'values' => collect(SettingsSchema::flat())->map(fn ($d, $k) => Setting::get($k, $d['default'])),
+        $groups = SettingsSchema::all();
+        $section = self::SECTIONS[(string) $request->query('group')] ?? null;
+        if ($section) {
+            $groups = array_intersect_key($groups, array_flip($section['groups']));
+        }
+
+        return view('admin.settings', ['groups' => $groups, 'section' => $section, 'values' => collect(SettingsSchema::flat())->map(fn ($d, $k) => Setting::get($k, $d['default'])),
             'canRestricted' => $request->user('admin')->hasPermission('tax.settings')]);
     }
 
@@ -24,7 +35,13 @@ class SettingsController extends Controller
     {
         $admin = $request->user('admin');
         $changed = [];
+        // A page that shows only some groups sends their names, so unticked checkboxes of the groups that
+        // were not on the page are not switched off. No names sent = the full settings page (all groups).
+        $onPage = array_filter((array) $request->input('_groups', []), 'is_string');
         foreach (SettingsSchema::flat() as $key => $def) {
+            if ($onPage && ! in_array($def['group'], $onPage, true)) {
+                continue;
+            }
             $field = str_replace('.', '__', $key);
             if (! $request->has($field) && $def['type'] !== 'bool') {
                 continue;

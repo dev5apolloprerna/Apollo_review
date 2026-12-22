@@ -1,8 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'System Settings')
+@section('title', ($section ?? null) ? 'Subscription Management' : 'System Settings')
 @section('content')
-<h1 class="h1 mb-4">Commercial & system settings</h1>
+<h1 class="h1 mb-4">{{ ($section ?? null) ? $section['title'] : 'Commercial & system settings' }}</h1>
 <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-6">@csrf @method('PUT')
+    @if ($section ?? null)
+        {{-- Only these groups are saved, so settings that are not on this page keep their values. --}}
+        @foreach (array_keys($groups) as $g)<input type="hidden" name="_groups[]" value="{{ $g }}">@endforeach
+    @endif
     @foreach ($groups as $group => $items)
         <div class="card">
             <h2 class="h2">{{ $group }}</h2>
@@ -25,5 +29,5 @@
     @endforeach
     <button class="btn-primary">Save settings</button>
 </form>
-<p class="mt-4 text-sm text-slate-500">Plans, prices, AI packages, coupons, GST categories and the acrylic stand are managed from their own Catalogue pages. Changing a price never alters already-paid subscriptions (each purchase stores an immutable snapshot).</p>
+<p class="mt-4 text-sm text-slate-500">@if ($section ?? null)All other settings are in <a href="{{ route('admin.settings.index') }}" class="text-brand-700 hover:underline">System Settings</a>. @endif Plans, WhatsApp packages and coupons are managed in Subscription Management; GST categories in Finance & Tax; the acrylic stand in Catalogue. Changing a price never alters already-paid subscriptions (each purchase stores an immutable snapshot).</p>
 @endsection

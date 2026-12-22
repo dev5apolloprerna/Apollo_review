@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Notifier;
 use App\Services\Reseller\ResellerService;
 use App\Services\Subscription\EntitlementService;
+use App\Support\Gstin;
 use App\Support\Mobile;
 use Illuminate\Http\Request;
 
@@ -54,22 +55,30 @@ class CustomerController extends Controller
 
     public function create()
     {
-        return view('reseller.customers.create');
+        return view('reseller.customers.create', ['states' => Gstin::STATES]);
     }
 
     public function store(Request $request, ResellerService $service)
     {
-        $request->merge(['mobile' => Mobile::normalize($request->input('mobile')), 'email' => strtolower((string) $request->input('email'))]);
+        // Country code from the dropdown (India +91 by default); the number is saved without it.
+        $cc = Mobile::code($request->input('country_code'));
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile'), $cc), 'email' => strtolower((string) $request->input('email')),
+            'gstin' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('gstin'))) ?: null]);
+        // Same fields and rules as the customer signup page (21 Dec 2026): 10-digit mobile, optional GST / City / State / Country.
         $data = $request->validate([
             'business_name' => 'required|string|max:160', 'owner_name' => 'required|string|max:120',
             'email' => (app()->isProduction() ? 'required|email:rfc,dns' : 'required|email:rfc').'|max:190',
-            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
+            'country_code' => Mobile::codeRule(),
+            'mobile' => ['required', fn ($a, $v, $fail) => preg_match('/^\d{10}$/', (string) $v) && ($cc !== Mobile::DEFAULT_COUNTRY || Mobile::isValid($v, $cc)) ? null
+                : $fail($cc === Mobile::DEFAULT_COUNTRY ? Mobile::invalidMessage($cc) : 'Enter a 10-digit mobile number (without +'.$cc.').'), 'unique:users,mobile'],
+            // City, State, Country, GST: India = state list + GST check; other country = typed state / city, no GST.
+        ] + \App\Support\Location::rules($request) + [
         ], [
-            'mobile.regex' => 'Enter a valid 10-digit Indian mobile number.',
+            'gstin.size' => 'A GST number has 15 characters.',
             // Deliberately does not say which reseller owns the number.
             'mobile.unique' => 'This mobile number is already registered with Apollo Review. Each customer can be added only once — contact support if this customer should be yours.',
         ]);
-        $result = $service->createCustomer(current_reseller(), $data);
+        $result = $service->createCustomer(current_reseller(), ['country_code' => $cc] + $data);
 
         return redirect()->route('reseller.customers.show', $result['user']->business_account_id)
             ->with('new_login', $this->flashLogin($result))

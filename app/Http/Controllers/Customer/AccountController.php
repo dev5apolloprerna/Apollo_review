@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Services\AuditLogger;
+use App\Support\Mobile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -31,8 +32,13 @@ class AccountController extends Controller
     {
         $user = $request->user('web');
         // Accounts created with Google have no mobile number yet; it is optional until they add one.
-        $data = $request->validate(['name' => 'required|string|max:120', 'mobile' => [$user->mobile ? 'required' : 'nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile,'.$user->id], 'business_name' => 'required|string|max:160']);
-        $user->update(['name' => $data['name'], 'mobile' => $data['mobile'] ?? $user->mobile]);
+        // Country code from the dropdown (India +91 by default); the number is saved without it.
+        $cc = Mobile::code($request->input('country_code', $user->country_code));
+        $request->merge(['mobile' => Mobile::normalize($request->input('mobile'), $cc)]);
+        $data = $request->validate(['name' => 'required|string|max:120', 'country_code' => Mobile::codeRule(),
+            'mobile' => [$user->mobile ? 'required' : 'nullable', fn ($a, $v, $fail) => Mobile::isValid($v, $cc) ? null : $fail(Mobile::invalidMessage($cc)), 'unique:users,mobile,'.$user->id],
+            'business_name' => 'required|string|max:160']);
+        $user->update(['name' => $data['name']] + (empty($data['mobile']) ? [] : ['mobile' => $data['mobile'], 'country_code' => $cc]));
         current_business()->update(['name' => $data['business_name']]);
 
         return back()->with('status', 'Profile updated.');
